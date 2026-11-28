@@ -194,13 +194,14 @@ public sealed class UserDiscoveryDialog : GameWindow
                    + " 「[놓쳤을 때]」 아래 줄은 졌을 때입니다. 놓치면 다음에 또 만나고, 「[게임 오버]」를 두면 게임이 끝납니다."
                    + " 「[아이템] 이름」은 아이템을 줍니다(아래 「아이템 넣기…」로 고릅니다). 「[그림]」 · 「[동영상]」은 위에서 올린 것을 띄웁니다."
                    + " 「[효과음] 번호」는 효과음을 냅니다(아래 「효과음 넣기…」로 들어 보고 고릅니다)."
+                   + " 「[날짜 경과] 5~9」는 미케네 발굴처럼 날짜를 넘깁니다(「5」면 5일, 「5~9」면 그 사이에서 굴립니다)."
                    + " 「(예제) 파르테논 신전」을 보세요.",
         });
         // 장면에 줄을 넣는 단추들 — 장면 칸 옆에 두면 창 밖으로 잘려 아래 줄에 둔다.
         _form.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Margin = new Thickness(90, 0, 0, 8),
-            Children = { Edit("아이템 넣기…", InsertItem), Edit("육상전 넣기…", InsertLand), Edit("효과음 넣기…", InsertSound) },
+            Children = { Edit("아이템 넣기…", InsertItem), Edit("육상전 넣기…", InsertLand), Edit("효과음 넣기…", InsertSound), Edit("날짜 경과 넣기", InsertDays) },
         });
         _share.Children.Add(Line("출처", _credit));
         _share.Children.Add(new TextBlock
@@ -505,6 +506,7 @@ public sealed class UserDiscoveryDialog : GameWindow
         // 효과음은 번호로 들고 「[효과음] 2 총격」처럼 라벨을 붙여 보인다.
         "sound" => UserDiscoveries.SoundPart(line.Text) is int part ? SoundPickerDialog.SceneLine(part) : $"[효과음] {line.Text}",
         "lose" => "[놓쳤을 때]",
+        "days" => $"[날짜 경과] {line.Text}",
         _ => string.IsNullOrWhiteSpace(line.Speaker) ? line.Text : $"{line.Speaker}: {line.Text}",
     };
 
@@ -527,6 +529,7 @@ public sealed class UserDiscoveryDialog : GameWindow
                 lines.Add(new("item", null, ItemRef(s[5..].Trim())));
             }
             else if (s == "[게임 오버]") lines.Add(new("gameover"));
+            else if (s.StartsWith("[날짜 경과]")) lines.Add(new("days", null, s[7..].Trim()));
             else if (s.StartsWith("[효과음]"))
             {
                 // 라벨은 보이기만 하는 것 — 번호만 든다. 번호가 없으면 적은 그대로 두고 「저장」에서 알린다.
@@ -705,6 +708,11 @@ public sealed class UserDiscoveryDialog : GameWindow
             if (line.Kind == "sound" && UserDiscoveries.SoundPart(line.Text) == null)
             {
                 Tell($"「[효과음] {line.Text}」 — 효과음 번호는 0~{UserDiscoveries.SoundParts - 1} 입니다. 「효과음 넣기…」로 골라 주세요.");
+                return;
+            }
+            if (line.Kind == "days" && UserDiscoveries.DaysRange(line.Text) == null)
+            {
+                Tell($"「[날짜 경과] {line.Text}」 — 날수는 「5」 나 「5~9」 처럼 1~{UserDiscoveries.MaxDays} 사이로 적어 주세요.");
                 return;
             }
         }
@@ -924,10 +932,24 @@ public sealed class UserDiscoveryDialog : GameWindow
     private void InsertItemLine(string name)
     {
         string line = $"[아이템] {name}";
+        InsertSceneLine(line);
+        Tell($"장면에 「{line}」 을 넣었습니다 — 이긴 갈래 등 원하는 자리로 옮기고 「저장」을 눌러 주세요.");
+    }
+
+    /// <summary>「[날짜 경과] 5~9」 줄(미케네 발굴과 같은 날수)을 장면의 커서 자리 줄 뒤에 넣는다(요청).</summary>
+    private void InsertDays()
+    {
+        const string line = "[날짜 경과] 5~9";
+        InsertSceneLine(line);
+        Tell($"장면에 「{line}」 을 넣었습니다 — 날수를 고치고(「5」면 5일, 「5~9」면 그 사이에서 굴립니다) 「저장」을 눌러 주세요.");
+    }
+
+    /// <summary>한 줄을 장면의 커서 자리 줄 뒤에 넣는다.</summary>
+    private void InsertSceneLine(string line)
+    {
         int at = _scene.CaretIndex, end = _scene.Text.IndexOf('\n', Math.Min(at, _scene.Text.Length));
         if (end < 0) _scene.Text = _scene.Text.TrimEnd('\n') + (_scene.Text.Length > 0 ? "\n" : "") + line;
         else _scene.Text = _scene.Text.Insert(end + 1, line + "\n");
-        Tell($"장면에 「{line}」 을 넣었습니다 — 이긴 갈래 등 원하는 자리로 옮기고 「저장」을 눌러 주세요.");
     }
 
     /// <summary>

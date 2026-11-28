@@ -106,7 +106,7 @@ public sealed class DisevEditorDialog : GameWindow
     /// <summary>지금 파트에 슬롯(조건 덩이 + 본문 덩이)을 더한다.</summary>
     private readonly Button _addSlot = Bar("슬롯 추가");
 
-    /// <summary>더할 명령 갈래 — 지금은 동영상 재생 · DSTILL 그림 둘이다(<see cref="AddKinds"/>).</summary>
+    /// <summary>더할 명령 갈래(<see cref="AddKinds"/>) — 동영상 · DSTILL 그림 · 발견물 열고 닫기 · 날짜 경과.</summary>
     private readonly ComboBox _addKind = new() { Width = 150, Margin = new Thickness(6, 0, 4, 0), VerticalContentAlignment = VerticalAlignment.Center };
 
     /// <summary>더할 명령의 값 — 갈래에 따라 동영상 번호 · DSTILL 그림 번호를 고른다.</summary>
@@ -125,7 +125,14 @@ public sealed class DisevEditorDialog : GameWindow
         (DisevCall.OpenDiscovery, "발견물 열기"),
         (DisevCall.CloseDiscovery, "발견물 닫기"),
         (DisevCall.DiscoveryOpenIs, "발견물 열림 조건"),
+        // 날짜 경과(「32」) — 미케네 · 페르세폴리스 발굴이 5~9일을 넘기는 명령이다(요청).
+        (DisevCall.AdvanceDays, "날짜 경과"),
     ];
+
+    /// <summary>「날짜 경과」 값 칸 — 고정 날수와 미케네식 범위. Id 는 목록 차례, 식은 <see cref="ValueChoice.Expr"/> 에 든다.</summary>
+    private static readonly (int From, int To)[] DayChoices =
+        [(1, 1), (2, 2), (3, 3), (5, 5), (7, 7), (10, 10), (14, 14), (20, 20), (30, 30), (60, 60),
+         (3, 5), (5, 9), (10, 19), (20, 39)];
 
     /// <summary>발견물을 값으로 받는 명령인지 — 값 칸이 발견물 목록이 되고 인자 이름이 Discovery 다.</summary>
     private static bool TakesDiscovery(DisevCall call) =>
@@ -1136,7 +1143,19 @@ public sealed class DisevEditorDialog : GameWindow
         var call = AddKinds[Math.Clamp(_addKind.SelectedIndex, 0, AddKinds.Length - 1)].Call;
         var choices = new List<ValueChoice>();
 
-        if (TakesDiscovery(call))
+        if (call == DisevCall.AdvanceDays)
+        {
+            for (int i = 0; i < DayChoices.Length; i++)
+            {
+                var (from, to) = DayChoices[i];
+                var expr = to > from
+                    ? new System.Text.Json.Nodes.JsonObject { ["Random"] = new System.Text.Json.Nodes.JsonObject { ["From"] = from, ["Width"] = to - from + 1 } }
+                    : new System.Text.Json.Nodes.JsonObject { ["Const"] = from };
+                string text = to > from ? $"{from}~{to}일 (굴림){(from == 5 && to == 9 ? " · 미케네" : "")}" : $"{from}일";
+                choices.Add(new ValueChoice(i, text, expr));
+            }
+        }
+        else if (TakesDiscovery(call))
         {
             foreach (var d in (_names?.Discoveries ?? []).OrderBy(d => d.Id))
                 choices.Add(new ValueChoice(d.Id, $"{d.Id} · {d.Name}"));
@@ -1175,7 +1194,8 @@ public sealed class DisevEditorDialog : GameWindow
     }
 
     /// <summary>값 칸 한 줄.</summary>
-    private sealed record ValueChoice(int Id, string Text)
+    /// <param name="Expr">값이 식인 명령(날짜 경과)의 식 — 있으면 Id 대신 이것을 인자로 넣는다.</param>
+    private sealed record ValueChoice(int Id, string Text, System.Text.Json.Nodes.JsonNode? Expr = null)
     {
         public override string ToString() => Text;
     }
@@ -1260,7 +1280,9 @@ public sealed class DisevEditorDialog : GameWindow
             var line = new DisevLine
             {
                 Call = call,
-                Args = new System.Text.Json.Nodes.JsonObject { [TakesDiscovery(call) ? "Discovery" : "Id"] = value.Id },
+                Args = value.Expr is { } expr
+                    ? new System.Text.Json.Nodes.JsonObject { ["Days"] = expr.DeepClone() }
+                    : new System.Text.Json.Nodes.JsonObject { [TakesDiscovery(call) ? "Discovery" : "Id"] = value.Id },
             };
             int where = below ? at + 1 : at;
             if (!below)
@@ -1270,7 +1292,7 @@ public sealed class DisevEditorDialog : GameWindow
                 lines[at].Label = null;
             }
             lines.Insert(where, line);
-            message = $"파트 {SelectedPart} 에 「{kindText} {value.Id}」 을 {(below ? "아래" : "위")}로 넣었습니다";
+            message = $"파트 {SelectedPart} 에 「{kindText} {(value.Expr != null ? value.Text : value.Id)}」 을 {(below ? "아래" : "위")}로 넣었습니다";
             select = where;
         }
 

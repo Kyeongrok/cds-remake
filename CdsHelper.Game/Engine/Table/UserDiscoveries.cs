@@ -182,6 +182,21 @@ public static class UserDiscoveries
         return m.Success && int.TryParse(m.Value, out int part) && part >= 0 && part < SoundParts ? part : null;
     }
 
+    /// <summary>날짜 경과 줄에 둘 수 있는 가장 긴 날수.</summary>
+    public const int MaxDays = 365;
+
+    /// <summary>
+    /// 「[날짜 경과]」 줄의 날수 — 「5」 면 5일, 「5~9」 면 5~9일 가운데 굴린다(「일」은 붙여도 된다). 어긋나면 null.
+    /// </summary>
+    public static (int From, int To)? DaysRange(string text)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(text.Trim(), @"^(\d+)\s*일?\s*(?:[~\-]\s*(\d+)\s*일?)?$");
+        if (!m.Success || !int.TryParse(m.Groups[1].Value, out int from)) return null;
+        int to = m.Groups[2].Success && int.TryParse(m.Groups[2].Value, out int t) ? t : from;
+        if (to < from) (from, to) = (to, from);
+        return from >= 1 && to <= MaxDays ? (from, to) : null;
+    }
+
     /// <summary>잠겼는지 — 비밀번호를 걸어 두면 그것을 모르는 사람은 불러와도 고치지 못한다.</summary>
     public static bool IsLocked(Entry entry) => entry.Lock.Length > 0;
 
@@ -556,6 +571,19 @@ public static class UserDiscoveries
                 // 효과음은 파트 번호로 들고 사운드 ID(파트 + 28)로 낸다 — 원본 대본의 「0E 03」과 같다. 어긋난 번호면 건너뛴다.
                 case "sound" when SoundPart(line.Text) is int part:
                     body.Add(new JsonObject { ["OpCode"] = "0E 03", ["Call"] = "PlaySound", ["Args"] = new JsonObject { ["Id"] = part + WaveBank.FirstSoundId } });
+                    break;
+                // 날짜 경과 — 미케네 · 페르세폴리스의 발굴처럼 며칠이 지난다(「32」). 범위면 그 사이에서 굴린다.
+                case "days" when DaysRange(line.Text) is var (from, to):
+                    body.Add(new JsonObject
+                    {
+                        ["OpCode"] = "32", ["Call"] = "AdvanceDays",
+                        ["Args"] = new JsonObject
+                        {
+                            ["Days"] = to > from
+                                ? new JsonObject { ["Random"] = new JsonObject { ["From"] = from, ["Width"] = to - from + 1 } }
+                                : new JsonObject { ["Const"] = from },
+                        },
+                    });
                     break;
             }
         }
