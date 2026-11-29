@@ -2086,16 +2086,37 @@ public sealed class WorldMapWindow : Window
             try { next?.Invoke(); }
             finally { if (!_asking && !_host.SeaBlocked) _host.Paused = false; }
         });
-        menu.Open(() => new GameMenu("", null,
-            ("함대정보", () => { next = () => FleetInfoDialog.Show(this, _game.Player, CoordLine(), _game.Items,
-                                                                 c => GameInfo.CargoLabel(_game, c),
-                                                                 (w, c) => GoodsInfoDialog.Show(w, _game, c.Kind, c.Shelf), _game);
-                                 menu.Close(); }),
-            ("실린 짐", () => { next = () => FleetInfoDialog.ShowCargo(this, _game.Player, c => GameInfo.CargoLabel(_game, c),
-                                                                     (w, c) => GoodsInfoDialog.Show(w, _game, c.Kind, c.Shelf), _game);
-                                menu.Close(); }),
-            ("취소", menu.Close)), at);
+        // 줄은 설정 창 「빠른 메뉴」 탭에서 고른 것을 그 차례로 세운다(요청). 고르면 메뉴를 닫은 뒤에 연다.
+        var rows = new List<(string, Action?)>();
+        foreach (string name in GameSettings.QuickMenuItems)
+            if (QuickAction(name) is { } open)
+                rows.Add((name, () => { next = open; menu.Close(); }));
+        rows.Add(("취소", menu.Close));
+        menu.Open(() => new GameMenu("", null, [.. rows]), at);
     }
+
+    /// <summary>빠른 메뉴 한 줄이 여는 판. 모르는 이름이거나 지금 못 여는 것(모드로 켜는 발견물 지도)이면 null.</summary>
+    private Action? QuickAction(string name) => name switch
+    {
+        "함대정보" => () => FleetInfoDialog.Show(this, _game.Player, CoordLine(), _game.Items,
+                                              c => GameInfo.CargoLabel(_game, c),
+                                              (w, c) => GoodsInfoDialog.Show(w, _game, c.Kind, c.Shelf), _game),
+        "실린 짐" => () => FleetInfoDialog.ShowCargo(this, _game.Player, c => GameInfo.CargoLabel(_game, c),
+                                                  (w, c) => GoodsInfoDialog.Show(w, _game, c.Kind, c.Shelf), _game),
+        "인물정보" => () => PersonInfoMenu.ShowByKey(this, _game),
+        "소지품정보" => () => BelongingsDialog.Show(this, _game.Player, _game.Items, _game.ItemText, _game.ItemPictures,
+                                                  GameInfo.DiscoveryNames(_game), _game),
+        "힌트정보" => () => ShowHints(this),
+        "계약정보" => ShowContract,
+        "후원자정보" => () => ShowPatrons(this),
+        "항해지도" => () => SeaChartDialog.ShowWorld(this, _host, _game.Player.Explored),
+        "주변지도" => () => SeaChartDialog.ShowAround(this, _host, _game.Discoveries, _game.Player,
+                                                    _game.CityVisible, SurveyLevel()),
+        "항해일지" => ShowLogbook,
+        "세계지도" => ShowLiveMap,
+        "발견물 지도" => GameSettings.ShowDiscoveryMapMenu ? ShowDiscoveryMap : null,
+        _ => null,
+    };
 
     /// <summary>
     /// 함대 속도를 노트로 — 한 눈금에 나아갈 칸 수 × 하루 눈금(48) × 한 칸의 해리(8.64) ÷ 24 시간.

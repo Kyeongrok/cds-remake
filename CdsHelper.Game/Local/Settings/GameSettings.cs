@@ -119,6 +119,9 @@ public sealed class GameSettingsData
     /// <summary>항해 화면 오른쪽 위에 빠른 메뉴 단추(함대정보 · 실린 짐)를 띄울지. 원본에 없는 것이라 꺼 두고 시작한다.</summary>
     public bool SeaQuickMenu { get; set; }
 
+    /// <summary>빠른 메뉴에 세울 줄(이름, 차례대로). 비었으면 기본(함대정보 · 실린 짐)이다. 설정 창 「빠른 메뉴」 탭에서 고친다(요청).</summary>
+    public List<string>? QuickMenu { get; set; }
+
     /// <summary>지도가 배를 늘 한가운데에 두고 따라 흐를지. 원본은 가장자리에서 넘기므로 꺼 두고 시작한다.</summary>
     public bool ShipCentered { get; set; }
 
@@ -1256,6 +1259,23 @@ public static class GameSettings
     {
         get => Get(d => d.SeaQuickMenu);
         set => Set(d => d.SeaQuickMenu = value);
+    }
+
+    /// <summary>빠른 메뉴에 넣을 수 있는 줄 — 항해 중 커맨드 「정보」 · 「지도를 본다」와 보조 창에서 골랐다. 이름이 곧 열쇠다.</summary>
+    public static readonly string[] QuickMenuChoices =
+        ["함대정보", "실린 짐", "인물정보", "소지품정보", "힌트정보", "계약정보", "후원자정보",
+         "항해지도", "주변지도", "항해일지", "세계지도", "발견물 지도"];
+
+    /// <summary>빠른 메뉴 기본 줄.</summary>
+    public static readonly string[] DefaultQuickMenu = ["함대정보", "실린 짐"];
+
+    /// <summary>빠른 메뉴에 세울 줄(차례대로). 모르는 이름은 걸러 낸다. 하나도 없으면 기본이다.</summary>
+    public static IReadOnlyList<string> QuickMenuItems
+    {
+        get => Get(d => d.QuickMenu) is { Count: > 0 } list
+            ? [.. list.Where(n => Array.IndexOf(QuickMenuChoices, n) >= 0)]
+            : DefaultQuickMenu;
+        set => Set(d => d.QuickMenu = [.. value]);
     }
 
     /// <summary>항해 일수 — 항해 중 지도 왼쪽 위 동그라미에 출항한 지 며칠인지 띄운다. 모드 창에서 켜고 끈다.</summary>

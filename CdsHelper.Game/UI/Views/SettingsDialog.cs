@@ -74,14 +74,17 @@ public sealed class SettingsDialog : GameWindow
         general.Children.Add(_gullRow);
         general.Children.Add(_updateRow);
         var navigation = NavigationPage();
+        var quick = QuickMenuPage();
 
+        // 탭을 더하려면 이 표에 (이름, 판)을 한 줄 넣으면 된다 — 판들은 한 칸에 겹쳐 두고, 가장 큰 판에 창 크기를 맞춰
+        // 탭을 바꿔도 창이 출렁이지 않는다(모드 창과 같은 꼴, 요청).
+        (string, FrameworkElement)[] tabs = [("일반", general), ("네비게이션", navigation), ("빠른 메뉴", quick)];
         var pages = new Grid();
-        pages.Children.Add(general);
-        pages.Children.Add(navigation);
+        foreach (var (_, page) in tabs) pages.Children.Add(page);
 
         var stack = new StackPanel();
         stack.Children.Add(title);
-        stack.Children.Add(Tabs([("일반", general), ("네비게이션", navigation)]));
+        stack.Children.Add(Tabs(tabs));
         stack.Children.Add(pages);
         stack.Children.Add(new StackPanel
         {
@@ -117,7 +120,7 @@ public sealed class SettingsDialog : GameWindow
             foreach (var (head, p) in heads)
             {
                 bool on = ReferenceEquals(p, page);
-                p.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+                p.Visibility = on ? Visibility.Visible : Visibility.Hidden;   // Hidden — 자리를 지켜 창 크기가 그대로다
                 head.Background = on ? new SolidColorBrush(Color.FromArgb(0x60, 0xFF, 0xFF, 0xFF)) : Brushes.Transparent;
                 ((TextBlock)head.Child).Opacity = on ? 1 : 0.6;
             }
@@ -215,6 +218,85 @@ public sealed class SettingsDialog : GameWindow
                                 () => GameSettings.AutoRouteWidth, v => GameSettings.AutoRouteWidth = v));
         page.Children.Add(Slide("항로 짙기", GameSettings.MinAutoRouteOpacity, GameSettings.MaxAutoRouteOpacity, GameSettings.AutoRouteOpacityStep,
                                 () => GameSettings.AutoRouteOpacity, v => GameSettings.AutoRouteOpacity = v));
+        return page;
+    }
+
+    /// <summary>
+    /// 「빠른 메뉴」 탭 — 항해 중 ☰ 단추(단축키)로 여는 빠른 메뉴에 무엇을 어떤 차례로 세울지 고친다(요청).
+    /// 위는 지금 세운 줄(▲ ▼ 로 차례를 바꾸고 「빼기」로 걷는다), 아래는 더 넣을 수 있는 줄이다. 고치면 곧바로 적힌다.
+    /// </summary>
+    private static FrameworkElement QuickMenuPage()
+    {
+        var page = new StackPanel { Margin = new Thickness(14, 10, 14, 6), MinWidth = 380 };
+        TextBlock Text(string text, double size = 14, bool bold = false, double opacity = 1) => new()
+        {
+            Text = text, Foreground = GameUi.Text, FontSize = size, Opacity = opacity,
+            FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+            VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap,
+        };
+
+        var show = new CheckBox
+        {
+            Content = "항해 화면 오른쪽 위에 ☰ 단추를 띄운다",
+            IsChecked = GameSettings.SeaQuickMenu,
+            Foreground = GameUi.Text, FontSize = 14, VerticalContentAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 2, 0, 2),
+        };
+        show.Checked += (_, _) => GameSettings.SeaQuickMenu = true;
+        show.Unchecked += (_, _) => GameSettings.SeaQuickMenu = false;
+        page.Children.Add(show);
+        page.Children.Add(Text(string.Format(Lang.T("단축키 {0} 로도 연다 — 단축키는 햄버거 「단축키」 창에서 바꾼다."), GameSettings.QuickKey.Replace("D1", "1")), 12, opacity: 0.75));
+
+        var list = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        page.Children.Add(list);
+
+        void Save(List<string> items) { GameSettings.QuickMenuItems = items; Fill(); }
+
+        void Fill()
+        {
+            list.Children.Clear();
+            var items = GameSettings.QuickMenuItems.ToList();
+            list.Children.Add(Text("메뉴에 세운 줄", 14, bold: true));
+            for (int i = 0; i < items.Count; i++)
+            {
+                int at = i;
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+                row.Children.Add(new TextBlock
+                {
+                    Text = $"{at + 1}. {Lang.T(items[at])}", Foreground = GameUi.Text, FontSize = 14,
+                    Width = 160, VerticalAlignment = VerticalAlignment.Center,
+                });
+                row.Children.Add(new GameButton("▲", at == 0 ? null : () =>
+                {
+                    (items[at - 1], items[at]) = (items[at], items[at - 1]);
+                    Save(items);
+                }, BandStyle.Button, StepWidth));
+                row.Children.Add(new GameButton("▼", at == items.Count - 1 ? null : () =>
+                {
+                    (items[at + 1], items[at]) = (items[at], items[at + 1]);
+                    Save(items);
+                }, BandStyle.Button, StepWidth));
+                // 마지막 한 줄은 못 뺀다 — 비면 기본으로 돌아가 뺀 것이 되살아나 헷갈린다.
+                row.Children.Add(new GameButton("빼기", items.Count <= 1 ? null : () =>
+                {
+                    items.RemoveAt(at);
+                    Save(items);
+                }, BandStyle.Button, 64));
+                list.Children.Add(row);
+            }
+
+            var rest = GameSettings.QuickMenuChoices.Where(n => !items.Contains(n)).ToList();
+            if (rest.Count == 0) return;
+            list.Children.Add(new Border { Height = 8 });
+            list.Children.Add(Text("더 넣을 수 있는 줄", 14, bold: true));
+            var wrap = new WrapPanel { Margin = new Thickness(0, 2, 0, 0), MaxWidth = 420 };
+            foreach (string name in rest)
+                wrap.Children.Add(new GameButton($"+ {Lang.T(name)}", () => { items.Add(name); Save(items); },
+                                                 BandStyle.Button, 130) { Margin = new Thickness(0, 2, 4, 2) });
+            list.Children.Add(wrap);
+            list.Children.Add(Text("「발견물 지도」는 모드 「발견물 지도」를 켰을 때만 메뉴에 선다.", 12, opacity: 0.75));
+        }
+        Fill();
         return page;
     }
 
