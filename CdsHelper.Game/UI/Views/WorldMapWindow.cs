@@ -1050,7 +1050,32 @@ public sealed class WorldMapWindow : Window
             {
                 int city = CityAtCell(x, y);
                 if (city >= 0) CityLibraryDialog.Show(map, _game, city);
-            });
+            },
+            CityPeople: CityPeopleAt,
+            // 해가 바뀌면(후원자 교대 · 여급 등장 · 물러남) · 아내를 맞으면 「스」 · 「여」를 다시 찍는다.
+            PeopleVersion: () => _game.Player.Date.Year * 1000 + _game.Player.SpouseId + 1);
+    }
+
+    /// <summary>
+    /// 세계지도 창 도시 점 위 「스」 · 「여」 — 그 도시에 지금 앉아 있는 후원자, 지금 술집에 나와 있는 여급(요청).
+    /// 여급은 술집과 같은 셈이다(15~40살 · 아내와 마을을 떠난 옛 아내는 빼고). 아직 말을 안 걸어 본 여급은 이름 대신 「?」.
+    /// </summary>
+    private (string[] Sponsors, string[] Barmaids) CityPeopleAt(double x, double y)
+    {
+        int city = CityAtCell(x, y);
+        if (city < 0) return ([], []);
+        var player = _game.Player;
+        int year = player.Date.Year;
+
+        var sponsors = new List<string>();
+        if (_game.Sponsors is { KnowsSeats: true } table)
+            foreach (int building in table.Sponsors.Where(s => s.City == city).Select(s => s.Building).Distinct())
+                if (table.SeatedAt(city, building, year) is { } seated && !sponsors.Contains(seated.Name))
+                    sponsors.Add(seated.Name);
+
+        var maids = (_game.Barmaids?.Working(city, year, id => id == player.SpouseId || player.HasLeftTown(id)) ?? [])
+            .Select(b => player.HasMetBarmaid(b.Id) ? b.Name : "?").ToArray();
+        return ([.. sponsors], maids);
     }
 
     /// <summary>가로로 이어진 칸 자리를 0~2500 으로 접는다.</summary>

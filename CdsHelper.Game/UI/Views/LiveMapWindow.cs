@@ -103,7 +103,9 @@ public sealed class LiveMapWindow : Window
         Action<Window, double, double>? CityPrices = null,
         Func<double, double, string>? SailToSpot = null,
         Func<(IReadOnlyList<(double X, double Y)> Route, int Index)?>? PlannedRoute = null,
-        Action<Window, double, double>? CityLibrary = null);
+        Action<Window, double, double>? CityLibrary = null,
+        Func<double, double, (string[] Sponsors, string[] Barmaids)>? CityPeople = null,
+        Func<int>? PeopleVersion = null);
 
     // CityLibrary — 도서관이 있는 도시 오른쪽 단추 메뉴의 「도서관」(요청, 모드 「도서관 책 보기」를 켰을 때만 보인다).
     // 그 도시 도서관의 책과 실린 힌트를 늘어놓는 창을 띄운다.
@@ -187,6 +189,12 @@ public sealed class LiveMapWindow : Window
     /// <summary>표식 — 화면에서 늘 같은 크기로 보이게 배율마다 다시 놓는다.</summary>
     /// <remarks>Badge: 점 위에 얹는 글자 — 도서관이 있는 도시는 「도」(요청). 없으면 null.</remarks>
     private readonly List<(System.Windows.Shapes.Ellipse Dot, TextBlock? Tag, double X, double Y, double Size, TextBlock? Badge)> _pins = [];
+
+    /// <summary>
+    /// 도시 점 위의 작은 원 — 「스」(지금 앉아 있는 후원자) · 「여」(지금 술집에 나와 있는 여급)(요청). Side 는 −1 왼쪽 · +1 오른쪽,
+    /// CitySize 는 아래 도시 점의 크기(화면 점)다.
+    /// </summary>
+    private readonly List<(System.Windows.Shapes.Ellipse Dot, TextBlock Text, double X, double Y, int Side, double CitySize)> _people = [];
 
     private Border _baseButton = null!, _spotsButton = null!, _yetButton = null!, _cityButton = null!, _followButton = null!;
 
@@ -692,7 +700,7 @@ public sealed class LiveMapWindow : Window
         // 표식 — 찾은 것이 바뀌거나 도시가 서면 다시 찍는다.
         var cities = _src.Cities();
         var spots = _src.Spots();
-        string key = $"{cities.Count}|{spots.Count}|{spots.Count(s => s.Found)}|{parchment}";
+        string key = $"{cities.Count}|{spots.Count}|{spots.Count(s => s.Found)}|{parchment}|{_src.PeopleVersion?.Invoke()}";
         if (key != _marksKey)
         {
             _marksKey = key;
@@ -834,6 +842,7 @@ public sealed class LiveMapWindow : Window
                             IReadOnlyList<(string Name, double X, double Y, bool Found)> spots)
     {
         _pins.Clear();
+        _people.Clear();
         _cityLayer.Children.Clear();
         _yetLayer.Children.Clear();
         _spotLayer.Children.Clear();
@@ -847,6 +856,12 @@ public sealed class LiveMapWindow : Window
             if ((_src.SailToCity != null || _src.CityPrices != null || (_src.CityLibrary != null && c.Library)) && !Picking)
                 AttachCityMenu(_pins[^1].Dot, _pins[^1].Tag, c.X, c.Y, c.Library);
             if (_src.CityClick is { } click && !Picking) AttachCityClick(_pins[^1].Dot, _pins[^1].Tag, c.X, c.Y, click);
+            if (_src.CityPeople?.Invoke(c.X, c.Y) is var (sponsors, maids))
+            {
+                double citySize = c.Library ? 14 : 7;
+                if (sponsors.Length > 0) People(c.X, c.Y, -1, citySize, "스", $"{Lang.T("후원자")}: {string.Join(", ", sponsors)}");
+                if (maids.Length > 0) People(c.X, c.Y, +1, citySize, "여", $"{Lang.T("여급")}: {string.Join(", ", maids)}");
+            }
         }
         foreach (var s in spots)
             Mark(s.Found ? _spotLayer : _yetLayer, s.X, s.Y, 7, s.Found ? Found : Yet, Lang.T(s.Name), Lang.T(s.Name),
@@ -907,6 +922,26 @@ public sealed class LiveMapWindow : Window
         tag.Cursor = Cursors.Hand;
         dot.Cursor = Cursors.Hand;
     }
+
+    /// <summary>도시 점 위에 「스」 · 「여」 작은 원을 얹는다 — 마우스를 올리면 누구인지 뜬다. 한 글자는 번역표를 안 거친다(「스」가 딴 뜻으로 올라 있다) — 일본어면 「ス」 · 「娘」.</summary>
+    private void People(double x, double y, int side, double citySize, string letter, string tip)
+    {
+        var dot = new System.Windows.Shapes.Ellipse { Fill = PeopleInk, Stroke = Brushes.Black, ToolTip = tip };
+        _cityLayer.Children.Add(dot);
+        var text = new TextBlock
+        {
+            Text = Lang.Current.Code == "ja" ? letter == "스" ? "ス" : "娘" : letter, Foreground = Brushes.White, FontWeight = FontWeights.Bold, IsHitTestVisible = false,
+            TextAlignment = TextAlignment.Center,
+        };
+        _cityLayer.Children.Add(text);
+        _people.Add((dot, text, x, y, side, citySize));
+    }
+
+    /// <summary>「스」 · 「여」 원의 색 — 도시 점(주황)과 갈리게 파랑.</summary>
+    private static readonly Brush PeopleInk = Frozen(Color.FromRgb(0x44, 0x72, 0xC4));
+
+    /// <summary>「스」 · 「여」 원의 크기(화면 점).</summary>
+    private const double PeopleSize = 11;
 
     private void Mark(Canvas layer, double x, double y, double size, Brush fill, string tip, string name, Brush? ink = null, string? badge = null)
     {
@@ -1045,6 +1080,22 @@ public sealed class LiveMapWindow : Window
             tag.FontSize = 12 / Z;
             Canvas.SetLeft(tag, x + s / 2 + 2 / Z);
             Canvas.SetTop(tag, y - 8 / Z);
+        }
+        // 「스」 · 「여」 — 도시 점 위 왼쪽 · 오른쪽에 붙인다(그림처럼 아래 점에 살짝 걸치게).
+        foreach (var (dot, text, x, y, side, citySize) in _people)
+        {
+            double s = PeopleSize / Z, under = citySize / Z;
+            double cx = x + side * s * 0.55, cy = y - under / 2 - s * 0.4;
+            dot.Width = dot.Height = s;
+            dot.StrokeThickness = 1 / Z;
+            Canvas.SetLeft(dot, cx - s / 2);
+            Canvas.SetTop(dot, cy - s / 2);
+            text.FontSize = 8 / Z;
+            text.Width = s;
+            text.LineHeight = s;
+            text.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            Canvas.SetLeft(text, cx - s / 2);
+            Canvas.SetTop(text, cy - s / 2);
         }
 
         _pickBox.StrokeThickness = 2 / Z;
