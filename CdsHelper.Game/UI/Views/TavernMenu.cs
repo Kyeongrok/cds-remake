@@ -1000,7 +1000,7 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
                 + "증거품도 함께 보내야 하니 다시 돌려받을 수는 없어요. 괜찮으세요?"), face: face))
             return false;
         patrons.ProxyReport(patron!);
-        TalkDialog.Say(_view, face, "", Heard(her, $"{_player.CallName}님 일이라면 언제든지요."));
+        TalkDialog.Say(_view, face, "", Heard(her, $"{_player.CallName}님의 일이라면 언제든지 도와드릴게요!"));
         return true;
     }
 
