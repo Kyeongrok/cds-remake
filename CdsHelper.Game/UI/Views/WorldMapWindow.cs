@@ -1060,10 +1060,10 @@ public sealed class WorldMapWindow : Window
     /// 세계지도 창 도시 점 위 「스」 · 「여」 — 그 도시에 지금 앉아 있는 후원자, 지금 술집에 나와 있는 여급(요청).
     /// 여급은 술집과 같은 셈이다(15~40살 · 아내와 마을을 떠난 옛 아내는 빼고). 아직 말을 안 걸어 본 여급은 이름 대신 「?」.
     /// </summary>
-    private (string[] Sponsors, string[] Barmaids) CityPeopleAt(double x, double y)
+    private (string[] Sponsors, string[] Barmaids, bool Market) CityPeopleAt(double x, double y)
     {
         int city = CityAtCell(x, y);
-        if (city < 0) return ([], []);
+        if (city < 0) return ([], [], false);
         var player = _game.Player;
         int year = player.Date.Year;
 
@@ -1075,7 +1075,9 @@ public sealed class WorldMapWindow : Window
 
         var maids = (_game.Barmaids?.Working(city, year, id => id == player.SpouseId || player.HasLeftTown(id)) ?? [])
             .Select(b => player.HasMetBarmaid(b.Id) ? b.Name : "?").ToArray();
-        return ([.. sponsors], maids);
+        // 「시」 — 시장(건물 7)이 선 도시(요청).
+        bool market = _game.CityRows?.HasBuilding(city, MarketCode) ?? false;
+        return ([.. sponsors], maids, market);
     }
 
     /// <summary>가로로 이어진 칸 자리를 0~2500 으로 접는다.</summary>
@@ -4818,7 +4820,7 @@ public sealed class WorldMapWindow : Window
     /// 상륙한 자리에서 <see cref="GameMenuHost.Refresh"/> 하면 그대로 승선 줄이 된다.
     /// </summary>
     /// <summary>도시에 드는 문 — 바다에서는 항구(건물 0), 뭍에서는 성문(건물 10).</summary>
-    private const int HarborCode = 0, GateCode = 10;
+    private const int HarborCode = 0, GateCode = 10, MarketCode = 7;
 
     private GameMenu CommandMenuBox()
     {
