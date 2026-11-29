@@ -19,7 +19,7 @@
               "Args": {
                 "City": 190
               },
-              "Note": "도시 조건: 190(한양)"
+              "Note": "도시 조건: 190(한양) — 나선 사건이면 나선 도시"
             },
             {
               "OpCode": "17 10",
@@ -43,7 +43,7 @@
               "Args": {
                 "Year": 1518
               },
-              "Note": "연도 <= 1518 — 물러나기 전"
+              "Note": "연도 <= 1518 — 황형이 물러나기 전"
             },
             {
               "OpCode": "FF",
@@ -65,7 +65,7 @@
               "Call": "Say",
               "Args": {
                 "Person": 286,
-                "Text": "왜구 두목의 배가 부산포 앞바다를 오가며 노략질을 한다 하오． 조정의 수군만으로는 손이 모자라오．"
+                "Text": "왜구 두목의 배가 한양 앞바다까지 올라와 노략질을 한다 하오． 조정의 수군만으로는 손이 모자라오．"
               }
             },
             {
@@ -83,6 +83,84 @@
               },
               "Target": "L_NO",
               "Note": "결과 거짓 시 이동"
+            },
+            {
+              "OpCode": "00 0A",
+              "Call": "Say",
+              "Args": {
+                "Person": 286,
+                "Text": "고맙소！ 놈들은 배가 항구를 나서기만 기다리고 있소． 한양에서 출항하면 곧 마주칠 것이오．"
+              }
+            },
+            {
+              "OpCode": "06",
+              "Call": "AdvanceStep",
+              "Note": "다음 단계"
+            },
+            {
+              "OpCode": "FF",
+              "Call": "End",
+              "Note": "덩이/갈래 끝"
+            },
+            {
+              "OpCode": "00 0A",
+              "Call": "Say",
+              "Args": {
+                "Person": 286,
+                "Text": "그렇소…… 마음이 바뀌거든 이 주점으로 다시 찾아와 주시오．"
+              },
+              "Label": "L_NO"
+            },
+            {
+              "OpCode": "FF",
+              "Call": "End",
+              "Note": "덩이/갈래 끝"
+            }
+          ]
+        ]
+      },
+      {
+        "Index": 1,
+        "Step": 1,
+        "Slots": [
+          {
+            "Condition": 0,
+            "Body": 1
+          },
+          {
+            "Condition": 2,
+            "Body": 3
+          }
+        ],
+        "Chunks": [
+          [
+            {
+              "OpCode": "17 08",
+              "Call": "InCity",
+              "Args": {
+                "City": 190
+              },
+              "Note": "도시 조건: 190(한양) — 나선 사건이면 나선 도시"
+            },
+            {
+              "OpCode": "5F",
+              "Call": "LeftCityBySea",
+              "Note": "배로 도시를 나섰다"
+            },
+            {
+              "OpCode": "FF",
+              "Call": "End",
+              "Note": "덩이/갈래 끝"
+            }
+          ],
+          [
+            {
+              "OpCode": "00 0A",
+              "Call": "Say",
+              "Args": {
+                "Speaker": "부관",
+                "Text": "제독！ 왜구 함대입니다！ 놈들이 이쪽으로 다가옵니다！"
+              }
             },
             {
               "OpCode": "0D 0D",
@@ -104,8 +182,8 @@
               "OpCode": "00 0A",
               "Call": "Say",
               "Args": {
-                "Person": 286,
-                "Text": "놈들의 기세가 만만치 않구려． 함대를 정비해 다시 이 주점으로 와 주시오．"
+                "Speaker": "부관",
+                "Text": "놈들의 기세가 만만치 않습니다． 함대를 정비해 다시 출항합시다．"
               }
             },
             {
@@ -117,10 +195,103 @@
               "OpCode": "00 0A",
               "Call": "Say",
               "Args": {
-                "Person": 286,
-                "Text": "고맙소！ 왜구 두목의 배를 바다에 가라앉혔구려！"
+                "Speaker": "부관",
+                "Text": "왜구 두목의 배를 바다에 가라앉혔습니다！ 한양 주점의 황형 님께 알리러 갑시다．"
               },
               "Label": "L_WIN"
+            },
+            {
+              "OpCode": "06",
+              "Call": "AdvanceStep",
+              "Note": "다음 단계"
+            },
+            {
+              "OpCode": "FF",
+              "Call": "End",
+              "Note": "덩이/갈래 끝"
+            }
+          ],
+          [
+            {
+              "OpCode": "17 08",
+              "Call": "InCity",
+              "Args": {
+                "City": 190
+              },
+              "Note": "도시 조건: 190(한양) — 나선 사건이면 나선 도시"
+            },
+            {
+              "OpCode": "17 10",
+              "Call": "InBuilding",
+              "Args": {
+                "Building": 4
+              },
+              "Note": "건물 조건: 4(술집)"
+            },
+            {
+              "OpCode": "FF",
+              "Call": "End",
+              "Note": "덩이/갈래 끝"
+            }
+          ],
+          [
+            {
+              "OpCode": "00 0A",
+              "Call": "Say",
+              "Args": {
+                "Person": 286,
+                "Text": "왜구 두목은 아직 한양 앞바다를 맴돌고 있소． 한양에서 출항하면 놈들과 마주칠 것이오．"
+              }
+            },
+            {
+              "OpCode": "FF",
+              "Call": "End",
+              "Note": "덩이/갈래 끝"
+            }
+          ]
+        ]
+      },
+      {
+        "Index": 2,
+        "Step": 2,
+        "Slots": [
+          {
+            "Condition": 0,
+            "Body": 1
+          }
+        ],
+        "Chunks": [
+          [
+            {
+              "OpCode": "17 08",
+              "Call": "InCity",
+              "Args": {
+                "City": 190
+              },
+              "Note": "도시 조건: 190(한양) — 나선 사건이면 나선 도시"
+            },
+            {
+              "OpCode": "17 10",
+              "Call": "InBuilding",
+              "Args": {
+                "Building": 4
+              },
+              "Note": "건물 조건: 4(술집)"
+            },
+            {
+              "OpCode": "FF",
+              "Call": "End",
+              "Note": "덩이/갈래 끝"
+            }
+          ],
+          [
+            {
+              "OpCode": "00 0A",
+              "Call": "Say",
+              "Args": {
+                "Person": 286,
+                "Text": "<제독>！ 소식 들었소！ 왜구 두목의 배를 바다에 가라앉혔다지요！"
+              }
             },
             {
               "OpCode": "0E 03",
@@ -170,26 +341,12 @@
               "OpCode": "04 4D",
               "Call": "EndEventCompletely",
               "Note": "이벤트 완전 종료"
-            },
-            {
-              "OpCode": "00 0A",
-              "Call": "Say",
-              "Args": {
-                "Person": 286,
-                "Text": "그렇소…… 마음이 바뀌거든 이 주점으로 다시 찾아와 주시오．"
-              },
-              "Label": "L_NO"
-            },
-            {
-              "OpCode": "FF",
-              "Call": "End",
-              "Note": "덩이/갈래 끝"
             }
           ]
         ]
       }
     ]
   },
-  "Source": "황형의 부탁 — 원본에 없는 전역 대본(1500년부터 한양 술집의 황형이 남해안 왜구 토벌을 청하고, 이기면 고용할 수 있게 된다)",
+  "Source": "황형의 부탁 — 원본에 없는 전역 대본(1500~1518년 한양 술집의 황형이 왜구 토벌을 청하고, 한양에서 출항하면 왜구 함대와 해전, 이기고 돌아오면 고용할 수 있게 된다)",
   "Version": 15
 }
