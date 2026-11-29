@@ -4685,7 +4685,13 @@ public sealed class WorldMapWindow : Window
 
     private void ShowDevDialog() => ShowDevDialog(null);
 
-    private void ShowDevDialog(string? startTab) => DevDialog.Show(this, _game.Player, new DevDialog.Options
+    /// <summary>
+    /// 개발 창의 주인 — 도시 창이 떠 있으면 도시 창이다. 둘 다 이 창을 주인으로 두면 형제 창이라 앞뒤가 정해지지 않아,
+    /// 다른 앱에 갔다 오면 도시 창이 개발 창을 덮었다(제보). 주인 창 위에는 늘 제 창이 온다.
+    /// </summary>
+    private Window DevOwner => _cityView is { IsVisible: true } town ? town : this;
+
+    private void ShowDevDialog(string? startTab) => DevDialog.Show(DevOwner, _game.Player, new DevDialog.Options
     {
         StartTab = startTab,
         GiveItem = GiveItemToSave,
