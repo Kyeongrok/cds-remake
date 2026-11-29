@@ -379,8 +379,7 @@ internal sealed class LandSparDialog : GameWindow
         var dice = new GameRandom(Environment.TickCount);
 
         var player = game.Player;
-        var aide = player.Mates.Count > 0 && player.Mates[0].Length > 0
-            ? player.MateInfoOf(player.Mates[0]) : null;
+        var aide = player.MateInfoAt(0);   // 자리의 인물 번호로
 
         // 마을 공략은 <b>그 도시로 진짜 판을 세운다</b> — 나라·문화권·규모를 도시에서
         // 떠 오고 적은 진형표에서 지어낸다(0x004A1320). 모의전이라 값은 안 치른다.

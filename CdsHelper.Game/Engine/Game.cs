@@ -39,8 +39,11 @@ public sealed class Game
         // 고르는 둘 밖의 나라(시나리오의 주인공)는 나라 표에서 이름을 찾는다.
         Player.NationNameOf = id => Nations?.Find(id)?.Name;
         // 부하 나이 — 표의 나이는 표를 구운 해의 것이라 해로 셈한다. 해를 모르는 표는 적어 둔 나이를 쓴다.
-        Player.MateAgeOf = (name, year) =>
-            World is { Table.Year: > 0 } world && world.People.FirstOrDefault(r => r.Name == name) is { } row
+        // 인물 번호로 찾는다 — 번호를 모르는 옛 자료만 이름으로.
+        Player.MateAgeOf = (who, year) =>
+            World is { Table.Year: > 0 } world
+            && (who.Person >= 0 ? world.People.FirstOrDefault(r => r.Id == who.Person)
+                                : world.People.FirstOrDefault(r => r.Name == who.Name)) is { } row
                 ? world.Table.AgeOn(row, year) : null;
     }
 
@@ -846,9 +849,20 @@ public sealed class Game
     public uint[]? MateFace(in Player.MateInfo who)
     {
         if (who.Face is < 0 or >= 0xFFFF) return null;
-        string name = who.Name;
-        bool female = World?.People.FirstOrDefault(r => r.Name == name)?.Female == true;
+        bool female = PersonRowOf(who)?.Female == true;
         return Faces?.TryGetBgra(who.Face, female);
+    }
+
+    /// <summary>
+    /// 부하 자료의 인물 줄 — 인물 번호(<see cref="Player.MateInfo.Person"/>)로 찾고, 번호를 모르는 옛 자료만 이름으로 찾는다.
+    /// </summary>
+    public PersonTable.Row? PersonRowOf(in Player.MateInfo who)
+    {
+        int id = who.Person;
+        string name = who.Name;
+        return id >= 0
+            ? World?.People.FirstOrDefault(r => r.Id == id) ?? PersonTable.Open().Find(id)
+            : World?.People.FirstOrDefault(r => r.Name == name) ?? PersonTable.Open().FindByName(name);
     }
 
     /// <summary>
@@ -866,8 +880,7 @@ public sealed class Game
     {
         get
         {
-            string mate = Player.MateAt(0);
-            if (mate.Length > 0 && MateInfo(mate) is { } who && MateFace(who) is { } face)
+            if (MateInfoAt(0) is { } who && MateFace(who) is { } face)
                 return face;
             return Faces?.TryGetBgra(SailorFace, female: false);
         }
@@ -909,8 +922,25 @@ public sealed class Game
         return TavernRoster.PersonOf(row, world.Table.AgeOn(row, Player.Date.Year));
     }
 
+    /// <summary>
+    /// 그 자리 부하의 자료 — 자리의 <b>인물 번호로</b> 찾는다. 적어 둔 것이 없으면 인물 표에서 베껴 적어 둔다. 비었으면 null.
+    /// </summary>
+    public Player.MateInfo? MateInfoAt(int slot)
+    {
+        if (Player.MateAt(slot).Length == 0) return null;
+        if (Player.MateInfoAt(slot) is { } mine) return mine;
+        if (MateRow(slot) is not { } row || World is not { } world) return null;
+
+        var filled = Town.Tavern.MateInfoOf(TavernRoster.PersonOf(row, world.Table.AgeOn(row, Player.Date.Year)));
+        Player.RememberMate(filled);
+        return filled;
+    }
+
     public Player.MateInfo? MateInfo(string name)
     {
+        // 부하 자리에 앉은 이름이면 자리의 번호로 찾는다.
+        for (int slot = 0; slot < Player.MaxMates; slot++)
+            if (Player.MateAt(slot) == name && name.Length > 0) return MateInfoAt(slot);
         if (Player.MateInfoOf(name) is { } mine) return mine;
         if (FindPerson(name) is not { } person) return null;
 

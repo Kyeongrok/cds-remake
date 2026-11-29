@@ -134,10 +134,7 @@ internal sealed class HarborMenu(Window view, Engine.Game game, GameMenuHost men
     /// </remarks>
     internal uint[]? MateFace()
     {
-        string mate = _player.MateAt(MateSlot);
-        if (mate.Length == 0) return null;
-
-        return _game.MateInfo(mate) is { } who ? _game.MateFace(who) : null;
+        return _game.MateInfoAt(MateSlot) is { } who ? _game.MateFace(who) : null;   // 인물 번호로
     }
 
     /// <summary>

@@ -95,9 +95,10 @@ internal sealed class SkillSheetDialog : InfoDialog
     /// 싸움에 드는 것만 쓰면 되기 때문이다. 특기 판은 열셋과 열넷을 다 내야 하므로
     /// 인물 표에서 그 사람 줄을 찾아 그대로 편다.
     /// </remarks>
-    public static bool Show(Window owner, string name)
+    public static bool Show(Window owner, int person, string name)
     {
-        var row = PersonTable.Open().FindByName(name);   // 더한 인물(황형 따위)도 찾는다
+        // 인물 번호로 찾는다(더한 인물도) — 번호를 모르는 옛 자료만 이름으로.
+        var row = person >= 0 ? PersonTable.Open().Find(person) : PersonTable.Open().FindByName(name);
         if (row == null) return false;
 
         new SkillSheetDialog(i => At(row.Skills, i), i => At(row.Languages, i))

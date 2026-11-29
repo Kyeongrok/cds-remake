@@ -1497,7 +1497,7 @@ internal sealed class LandBattleScene : GameWindow
             int up = player.AbilityOf(Ability.Might) - was;
 
             string mateName = player.MateAt(0);
-            if (mateName.Length > 0 && game.MateInfo(mateName) is { } mate)
+            if (mateName.Length > 0 && game.MateInfoAt(0) is { } mate)
             {
                 int mateUp = Math.Min(Ability.Max - 1, mate.Might + spoils.Might) - mate.Might;
                 player.RememberMate(mate with { Might = mate.Might + mateUp });

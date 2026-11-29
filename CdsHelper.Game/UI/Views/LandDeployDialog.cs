@@ -183,11 +183,7 @@ internal sealed class LandDeployDialog : GameWindow
     /// <summary>부관 신상. 없으면 null — 그때는 제독의 기능만 본다.</summary>
     private static Support.Local.Models.Player.MateInfo? Aide(Engine.Game game)
     {
-        var mates = game.Player.Mates;
-        if (mates.Count == 0) return null;
-
-        string name = mates[0];
-        return name.Length > 0 ? game.Player.MateInfoOf(name) : null;
+        return game.Player.MateInfoAt(0);   // 자리의 인물 번호로
     }
 
     // ── 화면 ───────────────────────────────────────────────────────────────────

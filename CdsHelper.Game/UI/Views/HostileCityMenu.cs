@@ -170,8 +170,7 @@ internal static class HostileCityMenu
                     // 배치가 끝나면 그 길로 싸움터로 넘어간다.
                     if (LandDeployDialog.Show(owner, game, cityName) is not { } line) break;
 
-                    var aide = player.Mates.Count > 0 && player.Mates[0].Length > 0
-                        ? player.MateInfoOf(player.Mates[0]) : null;
+                    var aide = player.MateInfoAt(0);
                     var field = new LandBattle(line, player, aide,
                                                game.CityRows?.ScaleOf(city) ?? 0,
                                                nation, culture, CityField, dice, city: city)
@@ -418,12 +417,11 @@ internal static class HostileCityMenu
     /// <remarks>원본은 <c>0x00478050(부관, 문지기)</c> 로 공유 언어를 잰다(<c>0x004A5261</c>).</remarks>
     private static int AideTongueAt(Engine.Game game, int city)
     {
-        string mate = game.Player.MateAt(0);
-        if (mate.Length == 0) return 0;
+        if (game.Player.MateAt(0).Length == 0) return 0;
         int nation = game.CityRows?.NationOf(city) ?? -1;
         if (nation < 0 || game.Nations?.Find(nation) is not { } row) return 0;
         if (row.Language < 0 || row.Language >= Skill.Languages.Length) return 0;
-        var who = Local.Helpers.PersonTable.Open()?.FindByName(mate);
+        var who = Local.Helpers.PersonTable.Open()?.MateRow(game.Player, 0);   // 인물 번호로
         return who != null && row.Language < who.Languages.Length
             ? who.Languages[row.Language] : 0;
     }
@@ -443,13 +441,12 @@ internal static class HostileCityMenu
         int mine = player.SpeaksOf(Skill.Languages[language]);
         uint[]? relayer = null;
         int best = mine;
-        if (game.World?.People is { } people)
+        if (game.World != null)
             foreach (int slot in KeeperTongue.RelaySlots)   // 부관 · 통역(모드면 아무 자리나)
             {
-                string mate = player.MateAt(slot);
-                if (mate.Length == 0 || people.FirstOrDefault(r => r.Name == mate) is not { } row) continue;
+                if (game.MateRow(slot) is not { } row) continue;   // 인물 번호로
                 int level = language < row.Languages.Length ? row.Languages[language] : 0;
-                if (level <= best || game.MateInfo(mate) is not { } who) continue;
+                if (level <= best || game.MateInfoAt(slot) is not { } who) continue;
                 best = level;
                 relayer = game.MateFace(who);
             }

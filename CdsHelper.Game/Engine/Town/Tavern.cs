@@ -11,5 +11,5 @@ public static class Tavern
         new(who.Name, who.FaceCode, who.Fame, who.Age,
             who.Body, who.Mind, who.Might, who.Charm, who.Luck,
             who.Sword, who.Shooting, who.Gunnery, Player.ConditionFull,
-            who.Sailing, who.Handling, who.Medicine, who.Science);
+            who.Sailing, who.Handling, who.Medicine, who.Science, Person: who.Index);
 }

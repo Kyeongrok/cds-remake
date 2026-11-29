@@ -166,7 +166,7 @@ public sealed class MateRosterDialog : GameWindow
         if (name.Length == 0) return;                                   // 0x004539B3 — 빈 자리
         if (ChoiceDialog.Pick(this, name, ["정보를 본다", "그만둔다"]) != 0) return;
 
-        if (_game.MateInfo(name) is { } mate)
+        if (_game.MateInfoAt(slot) is { } mate)
             PersonInfoDialog.ShowMate(this, mate, Engine.GameInfo.SheetOf(_game, mate), _game.Directory);
         else
             NoticeDialog.Show(this, $"{name}의 자료를 찾지 못했다");
@@ -180,7 +180,7 @@ public sealed class MateRosterDialog : GameWindow
     {
         if (!ConfirmDialog.Ask(this, $"{name}{GameUi.Josa(name, "을", "를")} 해고하시겠습니까?")) return;
 
-        var face = _player.MateInfoOf(name) is { } info ? _game?.MateFace(info) : null;
+        var face = _player.MateInfoAt(slot) is { } info ? _game?.MateFace(info) : null;
         int person = _player.MateIdAt(slot);   // 자리에 적힌 인물 번호
         _player.Dismiss(slot, person);
         PlayStats.Dismissed(person, name);

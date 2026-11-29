@@ -100,13 +100,13 @@ public static class GameInfo
     /// </summary>
     internal static UI.Views.PersonInfoDialog.HireSheet SheetOf(Game game, Support.Local.Models.Player.MateInfo who)
     {
-        int id = game.World?.People.FirstOrDefault(r => r.Name == who.Name)?.Id ?? -1;
+        int id = game.PersonRowOf(who)?.Id ?? -1;   // 인물 번호로(옛 자료만 이름으로)
         if (id < 0 || game.PersonTemplates?.Find(id) is not { } t)
-            return new(who.Name, who.Body, who.Mind, who.Might, who.Charm, who.Age, "", "", "", "");
+            return new(who.Name, who.Body, who.Mind, who.Might, who.Charm, who.Age, "", "", "", "", who.Person);
 
         string job = t.JobName.Length > 0 ? t.JobName : Support.Local.Models.Job.Of(t.Job).Name;
         string nation = game.Nations?.Find(t.Nation) is { } nat ? nat.Name : "";
-        return new(who.Name, who.Body, who.Mind, who.Might, who.Charm, who.Age, job, t.Zodiac, t.BloodName, nation);
+        return new(who.Name, who.Body, who.Mind, who.Might, who.Charm, who.Age, job, t.Zodiac, t.BloodName, nation, id);
     }
 
     /// <summary>교역품 한 칸의 이름 — 「%s산」 뒤에 품목 이름을 <b>붙여</b> 쓴다(「세비야산총」, <c>0x0042E310</c>). 산지를 모르면 이름만이다.</summary>

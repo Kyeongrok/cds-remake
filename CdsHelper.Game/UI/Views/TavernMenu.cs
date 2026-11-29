@@ -1675,7 +1675,7 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
         }
 
         // 대신 나간 사람이 다친다.
-        if (mate is { } hurt) _player.HurtMate(hurt.Name, lost);
+        if (mate is { } hurt) _player.HurtMate(hurt, lost);
         else _player.Hurt(lost);
     }
 
@@ -1957,7 +1957,7 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
         if (by <= 0) return;
 
         if (mine) player.AdjustAbility(Ability.Might, by);
-        if (theirs && mate is { } who) player.GrowMate(who.Name, by);
+        if (theirs && mate is { } who) player.GrowMate(who, by);
 
         // 0x00560258 · 0x00560280 · 0x005602A8 — 제독만 · 부관만 · 둘 다.
         string me = player.CallName;
@@ -2321,12 +2321,12 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
     {
         // 별자리·혈액형도 밑표에서 온다 — 인물에게는 생일 칸이 없다(볼트 87 §10).
         if (_game.PersonTemplates?.Find(who.Index) is not { } t)
-            return new(who.Name, who.Body, who.Mind, who.Might, who.Charm, who.Age, "", "", "", "");
+            return new(who.Name, who.Body, who.Mind, who.Might, who.Charm, who.Age, "", "", "", "", who.Index);
 
         string job = t.JobName.Length > 0 ? t.JobName : Job.Of(t.Job).Name;
         string nation = _game.Nations?.Find(t.Nation) is { } nat ? nat.Name : "";
         return new(who.Name, who.Body, who.Mind, who.Might, who.Charm, who.Age,
-                   job, t.Zodiac, t.BloodName, nation);
+                   job, t.Zodiac, t.BloodName, nation, who.Index);
     }
 
     /// <summary>이름 뒤에 붙는 목적격 조사. 받침이 있으면 "을", 없으면 "를".</summary>

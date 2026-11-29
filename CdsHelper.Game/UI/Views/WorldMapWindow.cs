@@ -2749,7 +2749,7 @@ public sealed class WorldMapWindow : Window
                         bgm: _game.Bgm);
 
         // 대신 나간 사람이 다친다(0x004AA5F8).
-        if (mate is { } hurt) player.HurtMate(hurt.Name, duel.BodyLost);
+        if (mate is { } hurt) player.HurtMate(hurt, duel.BodyLost);
         else player.Hurt(duel.BodyLost);
 
         if (duel.Won != true) return false;
@@ -8263,7 +8263,7 @@ public sealed class WorldMapWindow : Window
                             bgm: _game.Bgm);
 
             // 대신 나간 사람이 다친다(0x004AA5CA).
-            if (stand is { } hurtStand) _game.Player.HurtMate(hurtStand.Name, duel.BodyLost);
+            if (stand is { } hurtStand) _game.Player.HurtMate(hurtStand, duel.BodyLost);
             else _game.Player.Hurt(duel.BodyLost);
 
             if (duel.Won == true)

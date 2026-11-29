@@ -1504,7 +1504,7 @@ public sealed class DisevRunner
             arena: DuelArt.ForStage(_duelSet),
             bgm: _game.Bgm);
         // 대신 나간 사람이 다친다(0x004AA5CA).
-        if (stand is { } hurt) me.HurtMate(hurt.Name, duel.BodyLost);
+        if (stand is { } hurt) me.HurtMate(hurt, duel.BodyLost);
         else me.Hurt(duel.BodyLost);
         return won;
     }
@@ -1700,7 +1700,7 @@ public sealed class DisevRunner
 
         string old = _game.Player.MateAt(slot);
         _game.Player.SetMate(slot, who.Name, person);
-        _game.MateInfo(who.Name);
+        _game.MateInfoAt(slot);
 
         string got = $"{who.Name}{GameUi.Josa(who.Name, "을", "를")}";
         NoticeDialog.Show(_owner, old.Length > 0
@@ -1712,8 +1712,7 @@ public sealed class DisevRunner
     private Support.Local.Models.Player.MateInfo? AideInfo()
     {
         var player = _game.Player;
-        return player.Mates.Count > 0 && player.Mates[0].Length > 0
-            ? player.MateInfoOf(player.Mates[0]) : null;
+        return player.MateInfoAt(0);   // 자리의 인物 번호로 찾는다
     }
 
     /// <summary>

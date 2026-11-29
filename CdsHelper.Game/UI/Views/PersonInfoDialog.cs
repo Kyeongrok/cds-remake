@@ -174,14 +174,15 @@ internal sealed class PersonInfoDialog : InfoDialog
     {
         if (Local.Settings.GameSettings.Dh2PersonInfo)
         {
-            bool woman = PersonTable.Open().FindByName(who.Name) is { Female: true };
+            bool woman = RowOf(who.Person, who.Name) is { Female: true };
             string mateName = who.Name;
+            int mateId = who.Person;
             BuildDh2(faces?.TryGetBgra(who.Face, woman), who.Name,
                 [("연령", $"{who.Age}세"), ("체력", $"{Ability.Display(who.Body)}"), ("직업", sheet.Job),
                  ("국적", sheet.Nation), ("지력", $"{Ability.Display(who.Mind)}"), ("별자리", sheet.Zodiac),
                  ("", ""), ("무력", $"{Ability.Display(who.Might)}"), ("혈액형", sheet.Blood),
                  ("", ""), ("매력", $"{Ability.Display(who.Charm)}")],
-                [], [("특기", () => ShowSkills(mateName)), ("취소", Close)]);
+                [], [("특기", () => ShowSkills(mateId, mateName)), ("취소", Close)]);
             return;
         }
 
@@ -195,7 +196,7 @@ internal sealed class PersonInfoDialog : InfoDialog
 
         var top = new StackPanel { Orientation = Orientation.Horizontal };
         // 신상에는 이름과 얼굴 번호뿐이라 이름으로 인물을 되짚어 여자 얼굴인지 가른다.
-        bool female = PersonTable.Open().FindByName(who.Name) is { Female: true };
+        bool female = RowOf(who.Person, who.Name) is { Female: true };
         if (Face(faces?.TryGetBgra(who.Face, female)) is { } portrait)
             top.Children.Add(portrait);
         top.Children.Add(head);
@@ -208,7 +209,7 @@ internal sealed class PersonInfoDialog : InfoDialog
         rows.Children.Add(BlackLine($"  국적  /{sheet.Nation}"));
 
         Build("", rows, BoardWidth, BoardHeight,
-              new GameButton("특기", () => ShowSkills(who.Name)), new GameButton("취소", Close));
+              new GameButton("특기", () => ShowSkills(who.Person, who.Name)), new GameButton("취소", Close));
     }
 
     /// <summary>
@@ -223,12 +224,13 @@ internal sealed class PersonInfoDialog : InfoDialog
         if (Local.Settings.GameSettings.Dh2PersonInfo)
         {
             string hireName = who.Name;
+            int hireId = who.Person;
             BuildDh2(face, who.Name,
                 [("연령", $"{who.Age}세"), ("체력", $"{Ability.Display(who.Body)}"), ("직업", who.Job),
                  ("국적", who.Nation), ("지력", $"{Ability.Display(who.Mind)}"), ("별자리", who.Zodiac),
                  ("", ""), ("무력", $"{Ability.Display(who.Might)}"), ("혈액형", who.Blood),
                  ("", ""), ("매력", $"{Ability.Display(who.Charm)}")],
-                [], [("특기", () => ShowSkills(hireName)), ("결정", () => { _decided = true; Close(); }), ("중단", Close)]);
+                [], [("특기", () => ShowSkills(hireId, hireName)), ("결정", () => { _decided = true; Close(); }), ("중단", Close)]);
             return;
         }
 
@@ -251,8 +253,9 @@ internal sealed class PersonInfoDialog : InfoDialog
         rows.Children.Add(BlackLine($"  국적  /{who.Nation}"));
 
         string name = who.Name;
+        int person = who.Person;
         Build("", rows, BoardWidth, BoardHeight,
-              new GameButton("특기", () => ShowSkills(name)),
+              new GameButton("특기", () => ShowSkills(person, name)),
               new GameButton("결정", () => { _decided = true; Close(); }),
               new GameButton("중단", Close));
     }
@@ -262,7 +265,7 @@ internal sealed class PersonInfoDialog : InfoDialog
     /// <summary>술집 인물 판에 적는 것.</summary>
     public readonly record struct HireSheet(string Name, int Body, int Mind, int Might, int Charm,
                                             int Age, string Job, string Zodiac, string Blood,
-                                            string Nation);
+                                            string Nation, int Person = -1);
 
     /// <summary>술집 인물 판을 열고 <b>결정</b>을 눌렀는지 낸다.</summary>
     public static bool AskHire(Window owner, in HireSheet who, uint[]? face)
@@ -392,10 +395,14 @@ internal sealed class PersonInfoDialog : InfoDialog
     /// <summary>「특기」 — 기술 열셋과 어학 열넷을 두 칸으로 늘어놓는다.</summary>
     private void ShowSkills(Player player) => SkillSheetDialog.Show(this, player);
 
+    /// <summary>인물 줄 — 인물 번호로 찾고, 번호를 모르는 옛 자료만 이름으로.</summary>
+    private static PersonTable.Row? RowOf(int person, string name) =>
+        person >= 0 ? PersonTable.Open().Find(person) : PersonTable.Open().FindByName(name);
+
     /// <summary>부하의 「특기」. 인물 표에 그 사람이 없으면 못 찾았다고 이른다.</summary>
-    private void ShowSkills(string name)
+    private void ShowSkills(int person, string name)
     {
-        if (!SkillSheetDialog.Show(this, name))
+        if (!SkillSheetDialog.Show(this, person, name))
             NoticeDialog.Show(this, $"{name}의 특기를 찾지 못했다", "인물정보");
     }
 

@@ -790,18 +790,50 @@ public sealed class Player
                                            int Sword = 0, int Shooting = 0, int Gunnery = 0,
                                            int Condition = ConditionFull,
                                            int Sailing = 0, int Handling = 0,
-                                           int Medicine = 0, int Science = 0);
+                                           int Medicine = 0, int Science = 0,
+                                           int Person = -1);
 
     private readonly Dictionary<string, MateInfo> _mateBook = [];
 
     /// <summary>적어 둔 부하 자료. 세이브에 그대로 적힌다.</summary>
     public IReadOnlyCollection<MateInfo> MateBook => _mateBook.Values;
 
-    /// <summary>부하 자료를 적어 둔다. 같은 이름이면 새것으로 갈아 낸다.</summary>
+    /// <summary>
+    /// 부하 자료의 열쇠 — 인물 번호를 알면 번호(<c>#번호</c>), 모르면(옛 세이브) 이름이다(요청 — 이름은 번역 · 고친 이름 · 같은 이름에 어긋난다).
+    /// </summary>
+    private static string BookKey(in MateInfo who) => who.Person >= 0 ? $"#{who.Person}" : who.Name;
+
+    /// <summary>부하 자료를 적어 둔다. 같은 사람이면 새것으로 갈아 낸다.</summary>
     public void RememberMate(MateInfo who)
     {
-        if (!string.IsNullOrEmpty(who.Name)) _mateBook[who.Name] = who;
+        if (string.IsNullOrEmpty(who.Name)) return;
+        // 번호를 알게 되면 이름 열쇠로 적힌 옛 자료는 걷는다 — 한 사람이 둘로 적히지 않게.
+        if (who.Person >= 0 && _mateBook.TryGetValue(who.Name, out var old) && old.Person < 0) _mateBook.Remove(who.Name);
+        _mateBook[BookKey(who)] = who;
     }
+
+    /// <summary>
+    /// 그 자리 부하의 적어 둔 자료 — <b>자리의 인물 번호로</b> 찾는다. 번호로 못 찾으면 이름 열쇠(옛 세이브)로 찾아 번호를 붙여 다시 적는다.
+    /// 비었거나 없으면 null. 나이는 오늘 것으로 고쳐 낸다(<see cref="MateInfoOf"/>).
+    /// </summary>
+    public MateInfo? MateInfoAt(int slot)
+    {
+        string name = MateAt(slot);
+        if (name.Length == 0) return null;
+        int id = MateIdAt(slot);
+        if (id >= 0 && _mateBook.TryGetValue($"#{id}", out var byId)) return Aged(byId);
+        if (!_mateBook.TryGetValue(name, out var byName)) return null;
+        if (id >= 0)
+        {
+            byName = byName with { Person = id };
+            RememberMate(byName);
+        }
+        return Aged(byName);
+    }
+
+    /// <summary>나이만 오늘 것으로.</summary>
+    private MateInfo Aged(MateInfo who) =>
+        MateAgeOf?.Invoke(who, Date.Year) is { } age ? who with { Age = age } : who;
 
     /// <summary>그 이름으로 적어 둔 자료. 없으면 null.</summary>
     /// <remarks>
@@ -811,12 +843,18 @@ public sealed class Player
     /// </remarks>
     public MateInfo? MateInfoOf(string name)
     {
+        // 부하 자리에 앉은 이름이면 자리의 번호로 찾는다.
+        for (int slot = 0; slot < _mates.Length; slot++)
+            if (_mates[slot].Length > 0 && _mates[slot] == name) return MateInfoAt(slot);
         if (!_mateBook.TryGetValue(name ?? "", out var who)) return null;
-        return MateAgeOf?.Invoke(who.Name, Date.Year) is { } age ? who with { Age = age } : who;
+        return Aged(who);
     }
 
-    /// <summary>그 사람이 그 해에 몇 살인가 — 인물 표를 든 쪽(게임)이 건다. 표에 없는 사람은 null 이고 적어 둔 나이를 쓴다.</summary>
-    public static Func<string, int, int?>? MateAgeOf { get; set; }
+    /// <summary>
+    /// 그 사람이 그 해에 몇 살인가 — 인물 표를 든 쪽(게임)이 건다. 인물 번호(<see cref="MateInfo.Person"/>)로 찾고,
+    /// 표에 없는 사람은 null 이라 적어 둔 나이를 쓴다.
+    /// </summary>
+    public static Func<MateInfo, int, int?>? MateAgeOf { get; set; }
 
     /// <summary>세이브에서 부하 자료를 되돌린다.</summary>
     public void RestoreMateBook(IEnumerable<MateInfo>? book)
@@ -835,26 +873,26 @@ public sealed class Player
     /// (<c>0x004AA5EF</c> 의 <c>jmp 0x4AA639</c>). 제독만 100 을 세운 뒤 이어서 뺀다
     /// (<c>0x004AA622</c>).
     /// </remarks>
-    public void HurtMate(string name, int amount)
+    public void HurtMate(in MateInfo mate, int amount)
     {
-        if (amount <= 0 || !_mateBook.TryGetValue(name ?? "", out var who)) return;
+        if (amount <= 0 || !_mateBook.TryGetValue(BookKey(mate), out var who)) return;
 
         if (who.Condition <= amount)
         {
-            _mateBook[who.Name] = who with { Condition = ConditionFull };
+            _mateBook[BookKey(who)] = who with { Condition = ConditionFull };
             return;
         }
-        _mateBook[who.Name] = who with { Condition = Math.Clamp(who.Condition - amount, 0, ConditionMax) };
+        _mateBook[BookKey(who)] = who with { Condition = Math.Clamp(who.Condition - amount, 0, ConditionMax) };
     }
 
     /// <summary>
     /// 부하의 무력을 올린다 — 일기토에 이긴 뒤 굴리는 성장이다(<c>0x00455D6B</c>).
     /// </summary>
     /// <remarks>담는 값이라 <see cref="Ability.Max"/> − 1 을 넘기지 않는다.</remarks>
-    public void GrowMate(string name, int by)
+    public void GrowMate(in MateInfo mate, int by)
     {
-        if (by <= 0 || !_mateBook.TryGetValue(name ?? "", out var who)) return;
-        _mateBook[who.Name] = who with { Might = Math.Min(who.Might + by, Ability.Max - 1) };
+        if (by <= 0 || !_mateBook.TryGetValue(BookKey(mate), out var who)) return;
+        _mateBook[BookKey(who)] = who with { Might = Math.Min(who.Might + by, Ability.Max - 1) };
     }
 
     /// <summary>

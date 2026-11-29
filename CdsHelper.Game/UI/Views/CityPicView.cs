@@ -794,9 +794,9 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
 
         // 부하 가운데 그 말을 더 잘 아는 사람이 있으면 그 사람이 옮겨 준다(0x00492F47 → 0x0047CD20) —
         // 그 사람 수준으로 뭉갠 글을 그 얼굴로 「[%s]라고 말하고 있는 것 같습니다.」(0x0053BDE8) 한다.
-        if (language >= 0 && BestTongue(language) is var (name, level) && level > mine)
+        if (language >= 0 && BestTongue(language) is var (slot, level) && level > mine)
         {
-            var who = _game.MateInfo(name);
+            var who = _game.MateInfoAt(slot);
             var face = who is { } m ? _game.MateFace(m) : null;
             TalkDialog.Say(this, face, "",
                            $"[{StrangerTalk.Garble(words, level, _random)}]라고 말하고 있는 것 같습니다.");
@@ -824,13 +824,12 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
         int mine = spoken.Max(i => _player.SpeaksOf(Skill.Languages[i]));
         uint[]? relayer = null;
         int best = mine;
-        if (_game.World?.People is { } people)
+        if (_game.World != null)
             foreach (int slot in Engine.Town.KeeperTongue.RelaySlots)   // 부관 · 통역(모드면 아무 자리나)
             {
-                string mate = _player.MateAt(slot);
-                if (mate.Length == 0 || people.FirstOrDefault(r => r.Name == mate) is not { } row) continue;
+                if (_game.MateRow(slot) is not { } row) continue;   // 인물 번호로
                 int level = spoken.Max(i => i < row.Languages.Length ? row.Languages[i] : 0);
-                if (level <= best || _game.MateInfo(mate) is not { } who) continue;
+                if (level <= best || _game.MateInfoAt(slot) is not { } who) continue;
                 best = level;
                 relayer = _game.MateFace(who);
             }
@@ -838,19 +837,17 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
     }
 
     /// <summary>그 말을 가장 잘 아는 부하와 그 수준(<c>0x0047CD20</c>). 아무도 없으면 빈 이름에 0 이다.</summary>
-    private (string Name, int Level) BestTongue(int language)
+    private (int Slot, int Level) BestTongue(int language)
     {
-        string best = "";
+        int best = -1;
         int level = 0;
-        if (_game.World?.People is not { } people) return (best, level);
+        if (_game.World == null) return (best, level);
 
         for (int slot = 0; slot < Player.MaxMates; slot++)
         {
-            string mate = _player.MateAt(slot);
-            if (mate.Length == 0) continue;
-            if (people.FirstOrDefault(r => r.Name == mate) is not { } row) continue;
+            if (_game.MateRow(slot) is not { } row) continue;   // 인물 번호로
             if (language >= row.Languages.Length || row.Languages[language] <= level) continue;
-            best = mate;
+            best = slot;
             level = row.Languages[language];
         }
         return (best, level);
