@@ -596,6 +596,12 @@ public sealed class Player
 
     /// <summary>자리별 부하. 빈 자리는 빈 문자열이다.</summary>
     private readonly string[] _mates = ["", "", "", ""];
+
+    /// <summary>
+    /// 자리별 부하의 <b>인물 번호</b> — 빈 자리나 모르는 사람은 −1. 부하 자료(언어 · 기능)는 이름이 아니라 이것으로 찾는다(요청 —
+    /// 이름은 번역 · 고친 이름 · 같은 이름에 어긋난다). 이 칸 앞의 세이브는 불러올 때 이름으로 한 번 채운다.
+    /// </summary>
+    private readonly int[] _mateIds = [-1, -1, -1, -1];
     private readonly HashSet<string> _met = [];
 
     /// <summary>낯을 튼 사람. 이 사람들만 이름이 보이고 말을 걸 수 있다.</summary>
@@ -709,6 +715,26 @@ public sealed class Player
     public string MateAt(int slot) =>
         slot >= 0 && slot < _mates.Length ? _mates[slot] : "";
 
+    /// <summary>자리별 부하의 인물 번호(모르면 −1).</summary>
+    public IReadOnlyList<int> MateIds => _mateIds;
+
+    /// <summary>그 자리 부하의 인물 번호. 비었거나 모르면 −1.</summary>
+    public int MateIdAt(int slot) =>
+        slot >= 0 && slot < _mateIds.Length && _mates[slot].Length > 0 ? _mateIds[slot] : -1;
+
+    /// <summary>세이브에서 부하 인물 번호를 되돌린다 — 없는 옛 세이브면 다 −1 이고 부르는 쪽이 이름으로 채운다.</summary>
+    public void RestoreMateIds(IEnumerable<int>? ids)
+    {
+        Array.Fill(_mateIds, -1);
+        int slot = 0;
+        foreach (int id in ids ?? [])
+        {
+            if (slot >= _mateIds.Length) break;
+            _mateIds[slot] = _mates[slot].Length > 0 ? id : -1;
+            slot++;
+        }
+    }
+
     /// <summary>든 부하 수(빈 자리는 빼고).</summary>
     public int MateCount => _mates.Count(m => m.Length > 0);
 
@@ -718,7 +744,7 @@ public sealed class Player
     /// <summary>
     /// 부하로 삼는다. 앞에서부터 빈 자리에 앉힌다. 처음 드는 사람이고 자리가 남았으면 true.
     /// </summary>
-    public bool Hire(string name)
+    public bool Hire(string name, int person = -1)
     {
         if (string.IsNullOrEmpty(name) || HasMate(name)) return false;
 
@@ -726,15 +752,18 @@ public sealed class Player
             if (_mates[i].Length == 0)
             {
                 _mates[i] = name;
+                _mateIds[i] = person;
                 return true;
             }
         return false;
     }
 
-    /// <summary>그 자리에 그 사람을 앉힌다. 자리를 되돌릴 때 쓴다.</summary>
-    public void SetMate(int slot, string name)
+    /// <summary>그 자리에 그 사람을 앉힌다. <paramref name="person"/> 은 인물 번호(모르면 −1).</summary>
+    public void SetMate(int slot, string name, int person = -1)
     {
-        if (slot >= 0 && slot < _mates.Length) _mates[slot] = name ?? "";
+        if (slot < 0 || slot >= _mates.Length) return;
+        _mates[slot] = name ?? "";
+        _mateIds[slot] = _mates[slot].Length > 0 ? person : -1;
     }
 
     /// <summary>
@@ -841,6 +870,7 @@ public sealed class Player
     {
         if (slot < 0 || slot >= _mates.Length || _mates[slot].Length == 0) return;
         _mates[slot] = "";
+        _mateIds[slot] = -1;
         if (person >= 0) Note(TraceDismiss, person);
     }
 
@@ -849,6 +879,7 @@ public sealed class Player
     {
         if (a == b || a < 0 || b < 0 || a >= _mates.Length || b >= _mates.Length) return;
         (_mates[a], _mates[b]) = (_mates[b], _mates[a]);
+        (_mateIds[a], _mateIds[b]) = (_mateIds[b], _mateIds[a]);
     }
 
     private readonly List<int> _items = [];
@@ -2782,6 +2813,7 @@ public sealed class Player
         }
         // 자리째로 되돌린다 — 빈 자리가 섞여 있어도 차례가 어긋나지 않게.
         for (int i = 0; i < _mates.Length; i++) _mates[i] = "";
+        Array.Fill(_mateIds, -1);
         if (mates != null)
         {
             int at = 0;

@@ -568,7 +568,7 @@ internal sealed class HomeMenu(Window view, Engine.Game game, GameMenuHost menu)
 
         // 부하를 다 내보낸다(0x004534E0) — 자리마다 행적에 해고(갈래 0x12)를 적는다.
         for (int slot = 0; slot < _player.Mates.Count; slot++)
-            _player.Dismiss(slot, _game.World?.People.FirstOrDefault(r => r.Name == _player.MateAt(slot))?.Id ?? -1);
+            _player.Dismiss(slot, _player.MateIdAt(slot));
 
         // 제독 자리를 아들로.
         _player.Given = son.Name;

@@ -793,6 +793,38 @@ public sealed class Game
     /// 원본도 번호만 넘긴다. 인물 밑표가 얼굴 번호(<c>+0x08</c>)와 여자 얼굴인지(<c>+0x0C</c>)를 같이 들고 있어,
     /// 대사 창(<c>0x00478280</c>)이 둘을 함께 읽어 <c>MALE.CDS</c> · <c>FEMALE.CDS</c> 를 가른다.
     /// </remarks>
+    /// <summary>
+    /// 그 자리 부하의 인물 줄 — <b>인물 번호로</b> 찾는다(요청 — 이름은 번역 · 고친 이름 · 같은 이름에 어긋난다).
+    /// 번호를 모르는 자리(옛 세이브)만 이름으로 물러선다. 비었으면 null.
+    /// </summary>
+    public PersonTable.Row? MateRow(int slot)
+    {
+        string name = Player.MateAt(slot);
+        if (name.Length == 0) return null;
+        int id = Player.MateIdAt(slot);
+        if (id >= 0)
+            return World?.People.FirstOrDefault(r => r.Id == id) ?? PersonTable.Open().Find(id);
+        return World?.People.FirstOrDefault(r => r.Name == name) ?? PersonTable.Open().FindByName(name);
+    }
+
+    /// <summary>함대에 탄 부하들의 인물 줄(빈 자리는 빼고) — 언어 · 기능을 견줄 때 쓴다.</summary>
+    public List<PersonTable.Row> MateRows() =>
+        [.. Enumerable.Range(0, Player.MaxMates).Select(MateRow).OfType<PersonTable.Row>()];
+
+    /// <summary>
+    /// 번호가 없는 부하 자리를 이름으로 한 번 찾아 채운다 — 인물 번호 칸이 없던 옛 세이브를 불러왔을 때다.
+    /// </summary>
+    public void FillMateIds()
+    {
+        var table = PersonTable.Open();
+        for (int slot = 0; slot < Player.MaxMates; slot++)
+        {
+            string name = Player.MateAt(slot);
+            if (name.Length == 0 || Player.MateIdAt(slot) >= 0) continue;
+            if (table.FindByName(name) is { } row) Player.SetMate(slot, name, row.Id);
+        }
+    }
+
     public uint[]? PersonFace(int id) =>
         PersonTemplates?.Find(id) is { } t ? Faces?.TryGetBgra(t.Face, t.Female) : null;
 

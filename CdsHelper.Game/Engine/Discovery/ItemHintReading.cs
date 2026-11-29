@@ -104,9 +104,6 @@ public static class ItemHintReading
     /// </summary>
     private static List<PersonTable.Row> MateRows(Player player)
     {
-        var table = PersonTable.Open();   // 더한 인물(황형 따위)도 찾는다
-        return [.. player.Mates.Where(n => n.Length > 0)
-                               .Select(table.FindByName)
-                               .OfType<PersonTable.Row>()];
+        return PersonTable.Open().MateRows(player);   // 인물 번호로 찾는다(더한 인물도)
     }
 }

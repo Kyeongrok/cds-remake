@@ -1699,7 +1699,7 @@ public sealed class DisevRunner
         if (Local.Helpers.PersonTable.Open()?.Find(person) is not { Name.Length: > 0 } who) return;
 
         string old = _game.Player.MateAt(slot);
-        _game.Player.SetMate(slot, who.Name);
+        _game.Player.SetMate(slot, who.Name, person);
         _game.MateInfo(who.Name);
 
         string got = $"{who.Name}{GameUi.Josa(who.Name, "을", "를")}";

@@ -244,6 +244,22 @@ public sealed class PersonTable
     public Row? Find(int id) => _rows.FirstOrDefault(r => r.Id == id)
         ?? (AddedPersons.Find(id) is { } added ? AddedPersons.RowOf(added, id) : null);
 
+    /// <summary>
+    /// 그 자리 부하의 줄 — <b>인물 번호로</b> 찾는다(<see cref="Support.Local.Models.Player.MateIdAt"/>). 번호를 모르는 자리(옛 세이브)만
+    /// 이름으로 물러선다. 언어 · 기능은 표 값 그대로라 세상(<see cref="PersonWorld"/>)이 아니라 이 표에서 읽어도 같다.
+    /// </summary>
+    public Row? MateRow(Support.Local.Models.Player player, int slot)
+    {
+        string name = player.MateAt(slot);
+        if (name.Length == 0) return null;
+        int id = player.MateIdAt(slot);
+        return id >= 0 ? Find(id) : FindByName(name);
+    }
+
+    /// <summary>함대에 탄 부하들의 줄(빈 자리는 빼고).</summary>
+    public List<Row> MateRows(Support.Local.Models.Player player) =>
+        [.. Enumerable.Range(0, Support.Local.Models.Player.MaxMates).Select(slot => MateRow(player, slot)).OfType<Row>()];
+
     /// <summary>이름으로 한 줄 — 원본 표에 없으면 더한 인물(<see cref="AddedPersons"/>)에서 찾는다. 부하 특기 · 성별을 볼 때 쓴다.</summary>
     public Row? FindByName(string name)
     {

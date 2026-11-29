@@ -2184,7 +2184,7 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
             _player.RememberMate(Tavern.MateInfoOf(who));
             _player.Note(Player.TraceHire, who.Index);    // 0x0045345E — 행적에 고용을 적는다
             PlayStats.Hired(who.Index, who.Name);
-            PlaceMate(who.Name);
+            PlaceMate(who.Name, who.Index);
             // 부하가 되면 술집 자리에서 빠진다(Sitting) — 사진 앞 줄에서는 그 칸만 지운다(0x004A4D3B 가
             // 나감 깃발을 세우면 0x004A5100 이 0x004A1C60 을 부른다).
             _keepLine = true;
@@ -2197,12 +2197,14 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
     /// 새 부하의 일을 정한다(<c>0x00453764</c>). 찬 자리를 고르면 바꿀지 묻고, 밀려난 사람의
     /// 일을 다시 정한다 — 빈 자리가 하나는 있으니 사슬은 거기서 끝난다.
     /// </summary>
-    private void PlaceMate(string name)
+    private void PlaceMate(string name, int person)
     {
         string? next = name;
+        int nextId = person;
         while (next != null)
         {
             string placing = next;
+            int placingId = nextId;
             NoticeDialog.Show(_view, $"{placing}의 일을 정해 주십시오");
 
             var row = RowOf(placing);
@@ -2229,8 +2231,10 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
                         $"현재의 {role}{Topic(role)} {old}입니다. {placing}에 변경하시겠습니까?"))
                     continue;
             }
-            _player.SetMate(slot, placing);
+            int oldId = _player.MateIdAt(slot);
+            _player.SetMate(slot, placing, placingId);
             next = old.Length > 0 ? old : null;
+            nextId = oldId;
         }
     }
 

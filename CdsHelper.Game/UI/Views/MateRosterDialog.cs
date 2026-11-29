@@ -181,7 +181,7 @@ public sealed class MateRosterDialog : GameWindow
         if (!ConfirmDialog.Ask(this, $"{name}{GameUi.Josa(name, "을", "를")} 해고하시겠습니까?")) return;
 
         var face = _player.MateInfoOf(name) is { } info ? _game?.MateFace(info) : null;
-        int person = _game?.World?.People.FirstOrDefault(r => r.Name == name)?.Id ?? -1;
+        int person = _player.MateIdAt(slot);   // 자리에 적힌 인물 번호
         _player.Dismiss(slot, person);
         PlayStats.Dismissed(person, name);
         _fired.Add(name);

@@ -4380,6 +4380,8 @@ public sealed class WorldMapWindow : Window
             _game.Player.RestoreCityVisits(saved.CityVisits, saved.LastCity);
             _game.Player.RestoreExecuted(saved.Executed);
             _game.Player.RestoreHireUnlocked(saved.HireUnlocked);
+            _game.Player.RestoreMateIds(saved.MateIds);
+            _game.FillMateIds();   // 옛 세이브 — 번호가 없는 자리는 이름으로 한 번 찾아 채운다
             // 누적 캐릭터를 앉힌 날과 늦어짐 — 세상을 새로 지을 때 AttachCumulative 가 다시 앉힌다.
             // 이 칸 앞의 세이브는 등장시키지 않은 판으로 연다.
             _game.Player.RestoreAcc(saved.AccOpened, saved.AccLate, saved.AccPlayed, saved.AccSeats);

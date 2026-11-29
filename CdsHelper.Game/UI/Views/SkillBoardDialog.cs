@@ -73,7 +73,7 @@ public sealed class SkillBoardDialog : Window
         var names = language ? Skill.Languages : Skill.Names;
         var mates = new PersonTable.Row?[Player.MaxMates];
         for (int slot = 0; slot < Player.MaxMates; slot++)
-            mates[slot] = RowOf(people, player.MateAt(slot));
+            mates[slot] = people?.MateRow(player, slot);   // 인물 번호로 찾는다
 
         var rows = new List<SkillDisplayItem>(names.Length);
         for (int i = 0; i < names.Length; i++)
@@ -90,12 +90,6 @@ public sealed class SkillBoardDialog : Window
         }
         return rows;
     }
-
-    /// <summary>이름으로 인물 줄을 찾는다. 빈 자리거나 표가 없으면 null.</summary>
-    private static PersonTable.Row? RowOf(PersonTable? people, string name) =>
-        people == null || name.Length == 0
-            ? null
-            : people.FindByName(name);   // 더한 인물(황형 따위)도 찾는다
 
     /// <summary>그 사람의 그 자리 값. 없으면 0.</summary>
     private static byte LevelOf(PersonTable.Row? who, int at, bool language)
