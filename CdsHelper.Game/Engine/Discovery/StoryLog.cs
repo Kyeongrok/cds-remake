@@ -57,7 +57,7 @@ public static class StoryLog
 
     /// <summary>
     /// 미요시 유키나가의 부탁(exe-tables/miyoshi-request.json, 「미요시부탁」) — 원본에 없는 퀘스트다(요청). 1500~1517년 교토
-    /// 술집에 들면 더한 인물 미요시 유키나가(287)가 도적단 토벌을 청한다 — 육상전(인물 253)에 이기면 고용 가능이 된다.
+    /// 술집에 들면 더한 인물 미요시 유키나가(287)가 떠돌이 무사단 토벌을 청한다 — 육상전(인물 254, 일본 병종)에 이기면 고용 가능이 된다.
     /// </summary>
     public const string MiyoshiBook = "미요시부탁";
 
