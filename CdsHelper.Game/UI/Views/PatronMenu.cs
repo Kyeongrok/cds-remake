@@ -1028,6 +1028,28 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
     private bool _proxy;
 
     /// <summary>
+    /// 여급에게 맡긴 보고 동안 후원자가 한 말 — 만나서 하는 대사로 띄우지 않고 모아 두었다가 편지 한 장으로 낸다(요청, <see cref="SendLetter"/>).
+    /// 직접 보고면 null 이다.
+    /// </summary>
+    private List<string>? _letter;
+
+    /// <summary>후원자가 한 마디 한다 — 직접 보고면 얼굴 대사 창, 대행 보고면 편지에 적는다.</summary>
+    private void PatronSays(Patron patron, string text)
+    {
+        if (_letter != null) _letter.Add(text);
+        else TalkDialog.Say(_view, FaceOf(patron), "", text);
+    }
+
+    /// <summary>모아 둔 말을 「○○의 편지」 한 장으로 띄운다. 적힌 것이 없으면 아무것도 안 한다.</summary>
+    private void SendLetter(Patron patron)
+    {
+        if (_letter is not { Count: > 0 } letter) return;
+        string him = _game.Sponsors?.FindByName(patron.Name)?.Name ?? patron.Name;
+        ConfirmDialog.Tell(_view, string.Join(Environment.NewLine, letter), $"{him}의 편지");
+        letter.Clear();
+    }
+
+    /// <summary>
     /// 계약한 <b>자리</b>에 지금 앉은 후원자 — 은퇴했으면 뒷사람이다. 이 차림을 <b>계약 도시</b>로 지었을 때만 맞다
     /// (<see cref="ForContract"/>). 아무도 없으면 null.
     /// </summary>
@@ -1079,8 +1101,9 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
     public void ProxyReport(Patron patron)
     {
         _proxy = true;
+        _letter = [];
         try { Alone(() => ReportNow(patron)); }
-        finally { _proxy = false; }
+        finally { _proxy = false; _letter = null; }
     }
 
     /// <summary>
@@ -1300,7 +1323,7 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
     /// </remarks>
     private void WorldFinale(Patron patron, bool inTime, Func<string, string, string, string> Pick3)
     {
-        TalkDialog.Say(_view, FaceOf(patron), "", Pick3(
+        PatronSays(patron, Pick3(
             $"{_player.CallName}, 정말 잘 했네. 자네의 위업을 역사에 기리고 자자손손 전하겠네. 자네야 말로 최고의 모험가네.",
             "정말 잘 하셨습니다. 상상도 못할 고난을 넘어 오셨군요... 당신의 영광스러움을 나라안에 전합시다.",
             "정말로 대단하다. 아무도 성공 못한 모험을 잘 달성해 주었네. 자네야말로 영웅이네."));
@@ -1329,7 +1352,7 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
         int style = StyleOf(patron);
         string Pick3(string plain, string polite, string merchant) => style switch { 1 => polite, 2 => merchant, _ => plain };
 
-        TalkDialog.Say(_view, FaceOf(patron), "", inTime
+        PatronSays(patron, inTime
             ? Pick3("굉장하다! 잘 해주었다!!",
                     "이것은 상상 이상입니다!! 제 눈이 틀림없었던 것 같군요.",
                     "오오, 이거 굉장하군! 상상 이상의 것이다!! 기대를 져버리지 않았군.")
@@ -1360,7 +1383,7 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
         string ga = GameUi.Josa(what, "이", "가");
         string iga = GameUi.Josa(who, "이", "가");
 
-        TalkDialog.Say(_view, FaceOf(patron), "", inTime
+        PatronSays(patron, inTime
             ? Pick3($"{me}, 안됐지만 {what}{ga}, 벌써 {who}{iga} 발표했네. 노력한 건 알겠지만, {paid}닢 밖에 지불할 수 없네.",
                     $"{me}, {what}{ga} {who}{iga} 벌써 발표했습니다. 안됐지만 {paid}닢 밖에 지불할 수 없습니다.",
                     $"늦었군, {me}. {what}{ga} {who}{iga} 발표했네. 사례는 {paid}닢이면 되겠지.")
@@ -1394,7 +1417,7 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
         string eun = GameUi.Josa(what, "은", "는");
         string iga = GameUi.Josa(who, "이", "가");
 
-        TalkDialog.Say(_view, FaceOf(patron), "", inTime
+        PatronSays(patron, inTime
             ? Pick3($"{me}, 안됐지만 발견한 {what}{eun} 벌써 {who}에 의해 발표되었네. 이렇다면 {paid}닢 밖에 지불할 수 없네.",
                     $"{me}, 당신이 발견한 {what}{eun} {who}{iga} 먼저 발표했습니다. 안됐지만, {paid}닢 밖에 지불할 수 없습니다.",
                     $"늦었군, {me}. {what}{eun} 벌써 {who}{iga} 발표했네. 사례는 {paid}닢으로 충분하겠지.")
@@ -1421,7 +1444,7 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
     {
         int style = StyleOf(patron);
         string Pick3(string plain, string polite, string merchant) => style switch { 1 => polite, 2 => merchant, _ => plain };
-        void Say(string words) => TalkDialog.Say(_view, FaceOf(patron), "", words);
+        void Say(string words) => PatronSays(patron, words);
 
         switch (grade, inTime)
         {
@@ -1645,7 +1668,7 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
         if (contract == null || rows.Count == 0) return;
 
         var face = FaceOf(patron);
-        void Say(string text) => TalkDialog.Say(_view, face, "", text);
+        void Say(string text) => PatronSays(patron, text);
 
         // 말투는 교섭과 같은 셋이다(0x00469450) — 여자면 존댓말, 상인 갈래면 둘째 반말, 그 밖은 반말.
         int style = StyleOf(patron);
@@ -1746,11 +1769,13 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
             // (0x00411C1E · 0x00411C76).
             string him = _game.Sponsors?.FindByName(patron.Name)?.Name ?? patron.Name;
             // 모조품을 들켰으면 사례 줄도 마무리 말도 없다(0x0041243D 로 곧장 빠진다).
-            if (!caught)
-                GameDialog.Show(_view, grade != Palace.ReportGrade.Poor && !scooped
+            string? money = caught ? null
+                : grade != Palace.ReportGrade.Poor && !scooped
                     ? $"금화 {paid}닢을 받았다!"
                     : inTime ? $"{him}{GameUi.Josa(him, "은", "는")} 금화 {paid}닢 밖에 지불하지 않았다!"
-                             : $"{him}{GameUi.Josa(him, "은", "는")} 돈을 지불하지 않았다!");
+                             : $"{him}{GameUi.Josa(him, "은", "는")} 돈을 지불하지 않았다!";
+            // 대행 보고면 사례 알림은 편지를 읽은 뒤에 낸다 — 편지와 함께 온 셈이다.
+            if (money != null && !_proxy) GameDialog.Show(_view, money);
 
             // 마무리 대사(0x00411010 — 기한 · 세계일주인가 · 남이 먼저 발표했는가 셋을 받는다).
             // <code>
@@ -1769,6 +1794,11 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
                 : Pick3("무슨 일이 있으면 또 오게나.",
                         "다시 모험을 하게 되신다면 여기에 와 주십시오.",
                         "또 흥미있는 이야기가 있을 때는 원조하겠네. 부담없이 와 주게나."));
+            if (_proxy)
+            {
+                SendLetter(patron);
+                if (money != null) GameDialog.Show(_view, money);
+            }
         }
         catch
         {
