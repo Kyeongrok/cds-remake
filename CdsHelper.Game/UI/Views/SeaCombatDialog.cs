@@ -741,6 +741,15 @@ public sealed class SeaCombatDialog : GameWindow, SeaBattle.IStage
 
         var here = _battle.ShipAt(x, y);
 
+        // 배를 고른 동안 그 배가 갈 수 있는 칸(선회 차례면 선회 칸)을 누르면, 거기 다른 내 배가 서 있어도 <b>목적지로</b> 받는다
+        // (버그 리포트 #88) — 배들은 한꺼번에 움직여 그 칸도 갈 수 있는 칸인데, 예전에는 그 배가 새로 골라져 길을 못 찍었다.
+        // 그 배를 고르려면 먼저 지금 배의 지시를 끝내거나 갈 수 없는 칸에 선 배를 누른다.
+        if (here is { Mine: true } && _picked is { } chosen && !ReferenceEquals(here, chosen)
+            && (_turning
+                ? _pivots.Any(p => p.X == x && p.Y == y && p.Turn != SeaBattle.Move.Straight)
+                : _options.Any(o => o.X == x && o.Y == y && o.Plan != null)))
+            here = null;
+
         if (here is { Mine: true })
         {
             // 퇴각 지대(E)에 선 배를 누르면 곧바로 「해전」 창에 「퇴각하겠습니까?」를 묻는다(0x0056B600).
