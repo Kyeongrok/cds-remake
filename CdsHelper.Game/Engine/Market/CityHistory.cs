@@ -65,13 +65,25 @@ public sealed class CityHistory
                 || !kept.Parts.SequenceEqual(baked.Parts) || !kept.Persons.SequenceEqual(baked.Persons))
                 TableCache.Write(CacheName, new TableCache.Cached<Snapshot>(
                     $"{parts.Length}파트 · 사람 {persons.Length}", baked, FileName));
-            return new CityHistory(parts, persons);
+            return new CityHistory([.. parts, .. AddedParts()], persons);
         }
 
         if (TableCache.Read<Snapshot>(CacheName)?.Data is not { Parts.Count: > 0 } saved) return null;
-        return new CityHistory([.. saved.Parts.Select(Convert.FromHexString)],
+        return new CityHistory([.. saved.Parts.Select(Convert.FromHexString), .. AddedParts()],
                                [.. (saved.Persons ?? []).Select(Convert.FromHexString)]);
     }
+
+    /// <summary>
+    /// 원본 79파트 뒤에 <b>더한 역사 대본</b>(<c>exe-tables/history-events-added.json</c>, 표 이름 「역사대본-더한것」) — 원본에 없는
+    /// 사건이다(1510 삼포왜란 — 한양 전쟁 → 1515 통상, 요청). 게임 폴더의 HIST_EV 를 읽든 구워 둔 표를 읽든 늘 뒤에 붙인다 —
+    /// 구워 둔 표는 HIST_EV 를 읽을 때마다 원본으로 갈아 쓰이므로 거기 적으면 사라진다.
+    /// </summary>
+    private static IEnumerable<byte[]> AddedParts() =>
+        (TableCache.Read<AddedSnapshot>(AddedName)?.Data.Parts ?? []).Select(Convert.FromHexString);
+
+    private const string AddedName = "역사대본-더한것";
+
+    internal sealed record AddedSnapshot(List<string> Parts);
 
     /// <summary>구워 둔 파일 이름(<c>exe-tables/역사대본.json</c>).</summary>
     private const string CacheName = "역사대본";
