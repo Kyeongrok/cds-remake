@@ -1145,7 +1145,11 @@ public sealed partial class DevDialog : GameWindow
         find.TextAlignment = TextAlignment.Left;
         var count = new TextBlock { Foreground = GameUi.Text, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
         var list = new StackPanel();
-        var lines = new List<(FrameworkElement Line, string Text)>();
+        // 줄은 글만 먼저 지어 두고 그림 · 단추가 든 줄은 보일 때 짓는다 — 127줄을 한꺼번에 그려 탭이 늦게 열렸다(요청).
+        var lines = new List<(Func<FrameworkElement> Make, string Text, string Culture)>();
+        var built = new Dictionary<int, FrameworkElement>();
+        // 문화권 고르기(요청) — 「전부」 다음에 여급이 있는 문화권들.
+        var cultures = new ComboBox { Width = 130, Margin = new Thickness(8, 0, 0, 0), VerticalContentAlignment = VerticalAlignment.Center };
 
         int year = _player.Date.Year, mine = Engine.Town.Barmaids.FortuneOf(_player);
         foreach (var her in table.Barmaids)
@@ -1158,7 +1162,8 @@ public sealed partial class DevDialog : GameWindow
             bool suits = Engine.Town.Barmaids.Suits(_player, her);
             int liking = _player.LikingOf(her.Id);
 
-            string head = $"#{her.Id,3}  {her.Name}  ·  {cityName(her.City)}  ·  {her.Year}~{her.LastYear}년"
+            string culture = cultureOf?.Invoke(her.City) is { Length: > 0 } cu ? $"({cu})" : "";
+            string head = $"#{her.Id,3}  {her.Name}  ·  {cityName(her.City)}{culture}  ·  {her.Year}~{her.LastYear}년"
                         + $"  ·  지금 {age}살 [{state}]"
                         + (wife ? "  ♥ 아내" : destined ? "  ★ 운명의 반려자" : "");
             string body = $"언어 {(tongues.Length > 0 ? tongues : "없음")}  ·  취향 {her.PersonalityName}{(suits ? "(내 성미와 맞음)" : "")}"
@@ -1167,6 +1172,13 @@ public sealed partial class DevDialog : GameWindow
             string taste = Engine.Town.StrangerTalk.OwnTasteOf(her.Personality) is { } t ? $"「{t}」" : "";
 
             bool dim = state != "등장";
+            var maid = her;
+            string cultureName = cultureOf?.Invoke(her.City) ?? "";
+            lines.Add((() => MakeRow(maid, head, body, taste, dim), $"{head} {body} {taste}", cultureName));
+        }
+
+        FrameworkElement MakeRow(BarmaidTable.Barmaid her, string head, string body, string taste, bool dim)
+        {
             var line = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             line.Children.Add(new TextBlock
             {
@@ -1214,23 +1226,57 @@ public sealed partial class DevDialog : GameWindow
                 line.Children.Add(BodyEditor(her.Id, own, full));
             }
             row.Children.Add(line);
-            lines.Add((row, $"{head} {body} {taste}"));
-            list.Children.Add(row);
+            return row;
         }
+
+        // 걸러진 줄 번호 — 보이는 만큼만(PageRows 씩) 지어 붙이고, 스크롤이 끝에 닿으면 다음 몫을 붙인다.
+        const int PageRows = 20;
+        var matches = new List<int>();
+        int placed = 0;
+        var scroll = new ScrollViewer
+        {
+            Height = 420,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Padding = new Thickness(8, 4, 8, 4),
+            Content = list,
+        };
+        void PlaceMore()
+        {
+            for (int n = 0; n < PageRows && placed < matches.Count; n++, placed++)
+            {
+                int at = matches[placed];
+                if (!built.TryGetValue(at, out var row)) built[at] = row = lines[at].Make();
+                list.Children.Add(row);
+            }
+        }
+        scroll.ScrollChanged += (_, _) =>
+        {
+            if (placed < matches.Count && scroll.VerticalOffset >= scroll.ScrollableHeight - 60) PlaceMore();
+        };
 
         void Filter()
         {
             string want = find.Text.Trim();
-            int shown = 0;
-            foreach (var (line, text) in lines)
+            string only = cultures.SelectedIndex > 0 ? cultures.SelectedItem as string ?? "" : "";
+            matches.Clear();
+            for (int i = 0; i < lines.Count; i++)
             {
-                bool on = want.Length == 0 || text.Contains(want, StringComparison.OrdinalIgnoreCase);
-                line.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-                if (on) shown++;
+                var (_, text, culture) = lines[i];
+                if (only.Length > 0 && culture != only) continue;
+                if (want.Length > 0 && !text.Contains(want, StringComparison.OrdinalIgnoreCase)) continue;
+                matches.Add(i);
             }
-            count.Text = $"  {shown} / {lines.Count}  ({year}년에 서 있는 여급 {table.Barmaids.Count(b => b.Works(year))}명)";
+            list.Children.Clear();
+            placed = 0;
+            PlaceMore();
+            scroll.ScrollToTop();
+            count.Text = $"  {matches.Count} / {lines.Count}  ({year}년에 등장하는 여급 {table.Barmaids.Count(b => b.Works(year))}명)";
         }
         find.TextChanged += (_, _) => Filter();
+        cultures.Items.Add("문화권 전부");
+        foreach (string c in lines.Select(l => l.Culture).Where(c => c.Length > 0).Distinct().Order()) cultures.Items.Add(c);
+        cultures.SelectedIndex = 0;
+        cultures.SelectionChanged += (_, _) => Filter();
 
         var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
         top.Children.Add(new TextBlock
@@ -1239,24 +1285,19 @@ public sealed partial class DevDialog : GameWindow
             VerticalAlignment = VerticalAlignment.Center,
         });
         top.Children.Add(find);
+        if (cultures.Items.Count > 2) top.Children.Add(cultures);
         top.Children.Add(count);
         page.Children.Add(top);
         page.Children.Add(new Border
         {
             BorderBrush = GameUi.Edge,
             BorderThickness = new Thickness(1),
-            Child = new ScrollViewer
-            {
-                Height = 420,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Padding = new Thickness(8, 4, 8, 4),
-                Content = list,
-            },
+            Child = scroll,
         });
         page.Children.Add(new TextBlock
         {
-            Text = "서는 해는 15~40살인 해입니다(마흔이 되는 해까지). 언어는 그녀가 하는 말입니다(제독이 그 말을 3 이상 해야 설득 · 선물 · 프로포즈가 서고, 아내가 되면 자식에게 가르칩니다). 취향은 「이야기한다」에서 말하는 이상형(성격)입니다. "
-                   + "이름 · 도시 · 언어 · 취향 · 해로 찾을 수 있습니다(「등장」으로 지금 술집에 나와 있는 여급만).",
+            Text = "등장하는 해는 15~40살인 해입니다(마흔이 되는 해까지). 언어는 그녀가 하는 말입니다(제독이 그 말을 3 이상 해야 설득 · 선물 · 프로포즈가 서고, 아내가 되면 자식에게 가르칩니다). 취향은 「이야기한다」에서 말하는 이상형(성격)입니다. "
+                   + "이름 · 도시 · 문화권 · 언어 · 취향 · 해로 찾을 수 있습니다(「등장」으로 지금 술집에 나와 있는 여급만).",
             Foreground = GameUi.Text, Opacity = 0.75, FontSize = 12, Margin = new Thickness(0, 6, 0, 0),
             TextWrapping = TextWrapping.Wrap,
         });
