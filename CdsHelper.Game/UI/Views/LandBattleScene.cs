@@ -382,8 +382,10 @@ internal sealed class LandBattleScene : GameWindow
         box.WindowStartupLocation = WindowStartupLocation.Manual;
         box.Loaded += (_, _) =>
         {
-            box.Left = Left + MenuPad * _scale;
-            box.Top = Top + MenuPad * _scale;
+            // 싸움판 바깥 왼쪽에 위를 맞춰 세운다(요청) — 판 안에 두면 판 왼쪽 위를 가린다. 화면 왼쪽에 자리가 없으면 판 안 왼쪽 위다.
+            double gap = MenuPad * _scale, outside = Left - box.ActualWidth - gap;
+            box.Left = outside >= SystemParameters.VirtualScreenLeft ? outside : Left + gap;
+            box.Top = Top;
         };
         bool closing = false;
         Closing += (_, _) => closing = true;
