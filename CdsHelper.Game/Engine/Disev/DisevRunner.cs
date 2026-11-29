@@ -1055,6 +1055,16 @@ public sealed class DisevRunner
                 _game.Player.CloseDiscoveryByScript(I("Discovery"));
                 return null;
 
+            // 77 0D — 그 인물을 「고용 가능」으로 바꾼다(원본에 없는 명령). 세상은 날마다 다시 지어지므로 주인공 쪽에
+            // 이름으로 적어 두고(세이브에 남는다), 세상을 지을 때마다 덮는다(Game.World).
+            case DisevCall.SetHireable:
+                if (_game.World?.People.FirstOrDefault(r => r.Id == I("Person")) is { Name.Length: > 0 } hired)
+                {
+                    _game.Player.UnlockHire(hired.Name);
+                    hired.Hire = Local.Helpers.PersonTable.Hireable;
+                }
+                return null;
+
             case DisevCall.Discover:
             {
                 // <b>발견과 그 물건은 이 명령만 준다</b> — 발견 판정 0x0048D3F0 은 대본을 돌린 뒤 결과

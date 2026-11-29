@@ -745,7 +745,11 @@ public sealed class Game
             // 술집 일기토에서 처형한 옛 제독이 불러올 때마다 여관에 다시 앉았다. 행적 되짚기도 그 사람은 건너뛴다.
             var player = Player;
             foreach (var row in _world.People)
+            {
                 if (player.Executed.Contains(row.Id)) row.Appear = 0;
+                // 대본(77 0D)이 고용 가능으로 바꾼 사람 — 부탁을 들어준 보답이다.
+                if (player.HireUnlocked.Contains(row.Name)) row.Hire = PersonTable.Hireable;
+            }
             if (_world.Replay is { } replay)
             {
                 replay.Gone = id => player.Executed.Contains(id);

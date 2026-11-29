@@ -463,6 +463,7 @@ public static class GameSave
         List<int>? VisitedCities = null,
         Dictionary<int, int>? CityVisits = null, int? LastCity = null,
         List<int>? Executed = null,
+        List<string>? HireUnlocked = null,
         Dictionary<string, Player.PatronDock>? PatronDocks = null,
         Dictionary<int, string>? FoundBy = null, Dictionary<int, string>? AnnouncedBy = null,
         List<int>? GoneBarmaids = null,
@@ -639,6 +640,8 @@ public static class GameSave
                             Suspended: suspended ? true : null,
                             // 처형한 인물. 이 칸 앞의 세이브는 아무도 안 죽인 것으로 연다.
                             Executed: [.. player.Executed],
+                            // 대본이 고용 가능으로 바꾼 인물. 이 칸 앞의 세이브는 아무도 안 바꾼 것으로 연다.
+                            HireUnlocked: player.HireUnlocked.Count > 0 ? [.. player.HireUnlocked] : null,
                             // 후원자 배 칸. 이 칸 앞의 세이브는 날짜로만 셈한다(빌려준 배가 칸에 도로 찬 것으로 연다).
                             PatronDocks: player.PatronDocks.ToDictionary(e => e.Key, e => e.Value),
                             // 찾은 사람·보고한 사람 이름(발견물 칸 0·2). 이 칸 앞의 세이브는 지금 제독 이름으로 본다.

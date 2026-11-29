@@ -1,0 +1,203 @@
+{
+  "Stamp": "손으로 지음",
+  "Data": {
+    "Parts": [
+      {
+        "Index": 0,
+        "Step": 0,
+        "Slots": [
+          {
+            "Condition": 0,
+            "Body": 1
+          }
+        ],
+        "Chunks": [
+          [
+            {
+              "OpCode": "17 08",
+              "Call": "InCity",
+              "Args": {
+                "City": 193
+              },
+              "Note": "도시 조건: 193(교토)"
+            },
+            {
+              "OpCode": "17 10",
+              "Call": "InBuilding",
+              "Args": {
+                "Building": 4
+              },
+              "Note": "건물 조건: 4(술집)"
+            },
+            {
+              "OpCode": "1B 16",
+              "Call": "YearAtLeast",
+              "Args": {
+                "Year": 1500
+              },
+              "Note": "연도 >= 1500"
+            },
+            {
+              "OpCode": "39 16",
+              "Call": "YearAtMost",
+              "Args": {
+                "Year": 1517
+              },
+              "Note": "연도 <= 1517 — 물러나기 전"
+            },
+            {
+              "OpCode": "FF",
+              "Call": "End",
+              "Note": "덩이/갈래 끝"
+            }
+          ],
+          [
+            {
+              "OpCode": "00 0A",
+              "Call": "Say",
+              "Args": {
+                "Person": 287,
+                "Text": "오오， 바다 건너온 제독이시구려． 교토는 오닌의 난 이래 하루도 조용한 날이 없소．"
+              }
+            },
+            {
+              "OpCode": "00 0A",
+              "Call": "Say",
+              "Args": {
+                "Person": 287,
+                "Text": "요즘은 도적단이 교토 거리를 휩쓸고 다니며 상인들의 짐을 빼앗고 있소． 내 수하만으로는 놈들을 다 막아 내기 어렵소．"
+              }
+            },
+            {
+              "OpCode": "0B 0A",
+              "Call": "AskYesNo",
+              "Args": {
+                "Person": 287,
+                "Text": "<제독>， 도적단 토벌에 힘을 보태 주겠소？"
+              }
+            },
+            {
+              "OpCode": "43 45",
+              "GotoIf": {
+                "Call": "ResultFalse"
+              },
+              "Target": "L_NO",
+              "Note": "결과 거짓 시 이동"
+            },
+            {
+              "OpCode": "26 0F",
+              "Call": "SetDuelSet",
+              "Args": {
+                "Set": 1
+              },
+              "Note": "일기토 연출 세트: 1"
+            },
+            {
+              "OpCode": "2F 0D",
+              "Call": "LandBattle",
+              "Args": {
+                "Person": 253
+              },
+              "Note": "육상전 — 도적단(인물 253)"
+            },
+            {
+              "OpCode": "43 47",
+              "GotoIf": {
+                "Call": "Result"
+              },
+              "Target": "L_WIN",
+              "Note": "결과 참 시 이동"
+            },
+            {
+              "OpCode": "00 0A",
+              "Call": "Say",
+              "Args": {
+                "Person": 287,
+                "Text": "물러설 수밖에 없구려． 힘을 기른 뒤 다시 이 주점으로 와 주시오．"
+              }
+            },
+            {
+              "OpCode": "FF",
+              "Call": "End",
+              "Note": "덩이/갈래 끝"
+            },
+            {
+              "OpCode": "00 0A",
+              "Call": "Say",
+              "Args": {
+                "Person": 287,
+                "Text": "훌륭하오！ 도적단이 뿔뿔이 흩어져 달아났소！"
+              },
+              "Label": "L_WIN"
+            },
+            {
+              "OpCode": "0E 03",
+              "Call": "PlaySound",
+              "Args": {
+                "Id": 77
+              },
+              "Note": "음원 재생: 승리"
+            },
+            {
+              "OpCode": "00 0A",
+              "Call": "Say",
+              "Args": {
+                "Person": 287,
+                "Text": "교토 상인들이 그대의 이름을 오래 기억할 것이오．"
+              }
+            },
+            {
+              "OpCode": "00 0A",
+              "Call": "Say",
+              "Args": {
+                "Person": 287,
+                "Text": "그대 같은 이와 함께라면 바다 건너 어디라도 가 보고 싶구려． 내 칼이 필요하거든 언제든 부르시오．"
+              }
+            },
+            {
+              "OpCode": "77 0D",
+              "Call": "SetHireable",
+              "Args": {
+                "Person": 287
+              },
+              "Note": "대화만 → 고용 가능(원본에 없는 명령)"
+            },
+            {
+              "OpCode": "19 1C",
+              "Call": "AddStat",
+              "Args": {
+                "Stat": 17,
+                "StatName": "명성",
+                "Value": {
+                  "Const": 300
+                }
+              },
+              "Note": "명성 + 300"
+            },
+            {
+              "OpCode": "04 4D",
+              "Call": "EndEventCompletely",
+              "Note": "이벤트 완전 종료"
+            },
+            {
+              "OpCode": "00 0A",
+              "Call": "Say",
+              "Args": {
+                "Person": 287,
+                "Text": "그런가…… 마음이 서거든 이 주점으로 다시 오시오．"
+              },
+              "Label": "L_NO"
+            },
+            {
+              "OpCode": "FF",
+              "Call": "End",
+              "Note": "덩이/갈래 끝"
+            }
+          ]
+        ]
+      }
+    ]
+  },
+  "Source": "미요시 유키나가의 부탁 — 원본에 없는 전역 대본(1500년부터 교토 술집의 미요시 유키나가가 도적단 토벌을 청하고, 이기면 고용할 수 있게 된다)",
+  "Version": 15
+}

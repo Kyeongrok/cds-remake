@@ -35,7 +35,7 @@ public enum DisevCall
 
     // ── 상태 변경 ─────────────────────────────────────────────
     AddStat, SubStat, SetStat, SetStat22, HalveTroops, AddGold, SubGold, AddAffinity, SubAffinity,
-    MeetPerson, MeetSponsor, HireInterpreter, SetAide, ChangeCityNation, SetCityNation, OccupyCity, ReleaseCity, RemoveCity, RemoveFacility,
+    MeetPerson, MeetSponsor, SetHireable, HireInterpreter, SetAide, ChangeCityNation, SetCityNation, OccupyCity, ReleaseCity, RemoveCity, RemoveFacility,
     MoveEventTarget, DestroyNation, SetPlayerNation, SetNationEntry, SetCultureEntry, SetJob,
 
     // ── 판정·전투·미니게임·시간 ───────────────────────────────
@@ -108,6 +108,8 @@ public static class DisevCalls
         // 71 0B · 72 0B [발견물] — 원본에 없는 꼴. 그 발견물의 열림 깃발을 대본이 세우고 · 내린다(DiscoveryLog.IsOpen).
         S(DisevCall.OpenDiscovery, "71 0B u16", "Discovery"),
         S(DisevCall.CloseDiscovery, "72 0B u16", "Discovery"),
+        // 77 0D [인물] — 원본에 없는 꼴. 「대화만」이던 그 인물을 「고용 가능」으로 바꾼다(부탁을 들어준 보답, 요청).
+        S(DisevCall.SetHireable, "77 0D u16", "Person"),
         S(DisevCall.ActivateGoods, "01 15 u16", "Goods"),
         S(DisevCall.BuyCargoFrom, "5B 08 u16 15 u16", "City", "Goods"),
         S(DisevCall.BuyCargo, "5B 15 u16", "Goods"),

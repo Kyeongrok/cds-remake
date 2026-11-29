@@ -49,12 +49,26 @@ public static class StoryLog
     /// </summary>
     public const string GenoaBook = "제노바저항";
 
+    /// <summary>
+    /// 황형의 부탁(exe-tables/hwang-request.json, 「황형부탁」) — 원본에 없는 퀘스트다(요청). 1500~1518년 한양 술집에 들면
+    /// 더한 인물 황형(286)이 남해안 왜구 토벌을 청한다 — 해전(인물 208)에 이기면 「대화만」에서 「고용 가능」이 된다(77 0D).
+    /// </summary>
+    public const string HwangBook = "황형부탁";
+
+    /// <summary>
+    /// 미요시 유키나가의 부탁(exe-tables/miyoshi-request.json, 「미요시부탁」) — 원본에 없는 퀘스트다(요청). 1500~1517년 교토
+    /// 술집에 들면 더한 인물 미요시 유키나가(287)가 도적단 토벌을 청한다 — 육상전(인물 253)에 이기면 고용 가능이 된다.
+    /// </summary>
+    public const string MiyoshiBook = "미요시부탁";
+
     public static IEnumerable<string> GlobalBooks()
     {
         if (Town.Nobility.Enabled) yield return Town.Nobility.BookName;
         // 마을 사람 대사 — 단계를 안 올리는 책이라 파트 0 이 늘 걸린다. 슬롯마다 건물 · 명령 조건으로 가른다.
         yield return TownTalkBook;
         yield return GenoaBook;
+        yield return HwangBook;
+        yield return MiyoshiBook;
     }
 
     /// <summary>그 책(<paramref name="cache"/>)에서 그 사건으로 열리는 파트. 없으면 null.</summary>

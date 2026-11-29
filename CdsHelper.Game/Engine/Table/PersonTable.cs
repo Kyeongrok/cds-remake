@@ -240,7 +240,9 @@ public sealed class PersonTable
     public static int Revision { get; private set; }
 
     /// <summary>그 인물. 없으면 null.</summary>
-    public Row? Find(int id) => _rows.FirstOrDefault(r => r.Id == id);
+    /// <remarks>더한 인물(286~, <see cref="AddedPersons"/>)은 표에 없어 그 줄을 지어 낸다 — 대본 화자 이름 · 만남 · 일기토가 쓴다.</remarks>
+    public Row? Find(int id) => _rows.FirstOrDefault(r => r.Id == id)
+        ?? (AddedPersons.Find(id) is { } added ? AddedPersons.RowOf(added, id) : null);
 
     /// <summary>
     /// 표를 연다. 적어 둔 <c>인물표.json</c> 을 먼저 보고, 없으면 세이브에서 한 번 굽는다.

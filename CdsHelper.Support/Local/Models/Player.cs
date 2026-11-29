@@ -1757,6 +1757,28 @@ public sealed class Player
         if (person >= 0) _executed.Add(person);
     }
 
+    /// <summary>
+    /// 대본(<c>77 0D</c>)이 「고용 가능」으로 바꾼 인물 이름 — 부탁을 들어준 보답이다(원본에 없는 칸, 요청).
+    /// 인물 세상을 지을 때마다 이 사람들의 고용 칸을 2 로 덮는다. 이 칸 앞의 세이브는 아무도 안 바꾼 것으로 연다.
+    /// </summary>
+    public IReadOnlyCollection<string> HireUnlocked => _hireUnlocked;
+
+    private readonly HashSet<string> _hireUnlocked = [];
+
+    /// <summary>그 인물을 고용할 수 있게 되었다고 적는다.</summary>
+    public void UnlockHire(string name)
+    {
+        if (name.Length > 0) _hireUnlocked.Add(name);
+    }
+
+    /// <summary>세이브에서 고용 가능으로 바꾼 인물을 되돌린다.</summary>
+    public void RestoreHireUnlocked(IEnumerable<string>? names)
+    {
+        _hireUnlocked.Clear();
+        foreach (string name in names ?? []) UnlockHire(name);
+        Loads++;
+    }
+
     /// <summary>세이브에서 처형한 인물을 되돌린다.</summary>
     public void RestoreExecuted(IEnumerable<int>? people)
     {
@@ -2735,6 +2757,7 @@ public sealed class Player
     {
         Loads++;
         _executed.Clear();
+        _hireUnlocked.Clear();
         Gold = gold;
         Date = date;
         EnterCity(cityId, cityName);
