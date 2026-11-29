@@ -127,7 +127,18 @@ public sealed class BarmaidTable
 
     private readonly List<Barmaid> _rows;
 
-    private BarmaidTable(Snapshot snapshot) => _rows = snapshot.Barmaids;
+    /// <summary>
+    /// 원본 127명 뒤에 <b>더해 넣은 여급</b>(<c>exe-tables/barmaids-added.json</c>, 표 이름 「여급-더한것」) — 원본에 없는
+    /// 한양 술집의 윤아 같은 사람이다(요청). 번호는 원본 뒤로 차례대로 매긴다(<see cref="Find"/> 가 차례로 찾는다).
+    /// </summary>
+    private const string AddedName = "여급-더한것";
+
+    private BarmaidTable(Snapshot snapshot)
+    {
+        _rows = [.. snapshot.Barmaids];
+        foreach (var added in TableCache.Read<Snapshot>(AddedName)?.Data.Barmaids ?? [])
+            _rows.Add(added with { Id = _rows.Count });
+    }
 
     /// <summary>
     /// 여급 전부. 운명 코드는 <b>지금 걸음</b>으로 옮겨 낸다. 수첩에서 바꾼 얼굴도 여기서 얹는다.
