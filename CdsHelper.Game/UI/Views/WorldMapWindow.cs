@@ -1159,7 +1159,18 @@ public sealed class WorldMapWindow : Window
         bool inCity = town != null;
         if (inCity && city == _game.Player.CityId) return Lang.T("지금 있는 도시입니다");
         if (inCity && town is not { CanSailOut: true }) return Lang.T("이 도시에는 함대가 없어 배로 떠날 수 없습니다");
-        if (!inCity && (_host.SeaBlocked || _host.IsOnLand)) return Lang.T("바다에 있을 때만 자동이동할 수 있습니다");
+        if (!inCity && _host.SeaBlocked) return Lang.T("바다에 있을 때만 자동이동할 수 있습니다");
+        if (!inCity && _host.IsOnLand)
+        {
+            // 육지면 모드 「뭍 자동이동」으로 그 도시까지 걸어간다 — 자리를 찍을 때(SailToSpotAt)와 같다(제보 — 도시를 고르면 바다에서만 된다고 막혔다).
+            if (!GameSettings.LandAutoWalk) return Lang.T("육지에서 걸어가려면 모드 창 「실험」 탭의 「뭍 자동이동」을 켜 주세요");
+            if (!GameMapCoords.TryCityCell(city, out double walkX, out double walkY)) return Lang.T("그 도시를 찾지 못했습니다");
+            var (walked, said) = _host.StartAutoWalk(walkX, walkY);
+            if (!walked) return Lang.T(said);
+            CloseCommandForAutoMove();
+            Say($"[{name}]{GameUi.Josa(name, "으로", "로")} 걸어갑니다");
+            return "";
+        }
         if (SailGoals(city) is not [var goal, ..]) return Lang.T("바닷길을 찾지 못했습니다");
 
         _sailTo = city;
