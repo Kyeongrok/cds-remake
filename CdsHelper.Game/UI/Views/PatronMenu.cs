@@ -1059,7 +1059,7 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
     /// </summary>
     /// <remarks>
     /// 서적이 증거품인 발견물은 후원자가 돌려주는 것이라 직접 가야 한다(<see cref="Palace.KeepsakeCategory"/>).
-    /// 빌린 배는 보고가 끝나면 후원자가 거둬 가므로(<see cref="ReturnLentShips"/>) 그것도 직접 돌려줘야 한다.
+    /// 빌린 배는 막지 않는다 — 직접 보고처럼 보고가 끝나면 돌려보낸다(<see cref="ReturnLentShips"/>, 요청).
     /// </remarks>
     public string? ProxyBlock(Patron? patron, int hereCity)
     {
@@ -1070,7 +1070,6 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
         if (rows.Count == 0) return "아직 보고하실 만한 발견은 없으신 것 같은데요?";
         if (rows.Any(r => r.GivesItem && _game.Items?.Find(r.ItemId) is { } item && item.Category == Palace.KeepsakeCategory))
             return "책은 후원자님이 돌려주시는 거라, 직접 가져가셔야 할 것 같아요.";
-        if (_player.LentInFleet > 0) return "후원자님께 빌린 배는 직접 돌려드려야 할 것 같아요.";
         // 모조품뿐이면 후원자가 가늠해 감옥까지 갈 수 있다(ReportCounterfeit) — 남의 손에 맡길 일이 아니다.
         if (rows.All(r => r.Indirect)) return "그건 직접 보여 드리는 게 좋겠어요.";
         return null;
