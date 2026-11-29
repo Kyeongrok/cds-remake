@@ -29,9 +29,14 @@ public sealed class BarmaidBookDialog : GameWindow
     {
         _game = game;
         Title = "여급 수첩";
-        Width = 720;
-        Height = 560;
+        // 모드 창과 같은 결(요청) — 테두리 없는 창 · 게임 제목 띠 · 밤색 판 · 테두리 · 어두운 스크롤바 · 아래 「닫기」 띠 단추.
+        WindowStyle = WindowStyle.None;
+        ResizeMode = ResizeMode.NoResize;
+        SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar = false;
+        Background = GameUi.Back;
+        this.DarkScrollBars();
         Fill();
     }
 
@@ -44,12 +49,12 @@ public sealed class BarmaidBookDialog : GameWindow
         if (_game.Barmaids is not { } table) return;
         int mine = Barmaids.FortuneOf(player);
 
-        var rows = new StackPanel { Margin = new Thickness(10) };
+        var rows = new StackPanel { Margin = new Thickness(12, 10, 12, 4) };
         rows.Children.Add(new TextBlock
         {
             Text = $"내 궁합 코드 {mine}  (초상화 {player.Face} · {player.Age}세"
                  + $"{(player.Age >= BarmaidTable.AgedFrom ? " → +16" : "")})",
-            FontWeight = FontWeights.Bold,
+            FontWeight = FontWeights.Bold, FontSize = 15, Foreground = GameUi.Text,
             Margin = new Thickness(0, 0, 0, 8),
         });
 
@@ -63,16 +68,45 @@ public sealed class BarmaidBookDialog : GameWindow
             rows.Children.Add(new TextBlock
             {
                 Text = "아직 낯을 튼 여급이 없습니다. 술집에서 한잔 사 보세요.",
-                Foreground = Brushes.Gray,
+                Foreground = GameUi.Text, Opacity = 0.7,
             });
         }
 
         foreach (var her in met) rows.Children.Add(Card(her, player, faces, cities, mine));
 
-        Content = new ScrollViewer
+        var title = GameUi.TitleBar("여급 수첩", Close);
+        GameUi.EnableDrag(this, title);
+        var list = new Border
         {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = rows,
+            Margin = new Thickness(12, 8, 12, 4),
+            BorderBrush = GameUi.Edge,
+            BorderThickness = new Thickness(1),
+            Background = new SolidColorBrush(Color.FromArgb(0x30, 0, 0, 0)),
+            Child = new ScrollViewer
+            {
+                Width = 700, Height = 500,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Content = rows,
+            },
+        };
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 6, 0, 10),
+        };
+        buttons.Children.Add(new GameButton("닫기", Close, width: 110));
+
+        var stack = new StackPanel();
+        stack.Children.Add(title);
+        stack.Children.Add(list);
+        stack.Children.Add(buttons);
+        Content = new Border
+        {
+            Background = GameUi.Back,
+            BorderBrush = GameUi.Edge,
+            BorderThickness = new Thickness(2),
+            Margin = new Thickness(4),
+            Child = stack,
         };
     }
 
@@ -107,20 +141,23 @@ public sealed class BarmaidBookDialog : GameWindow
                  + (wife ? "   ♥ 아내" : destined ? "   ★ 운명의 반려자" : ""),
             FontWeight = FontWeights.Bold,
             FontSize = 15,
+            Foreground = GameUi.Text,
         });
         text.Children.Add(new TextBlock
         {
             Text = $"궁합 코드 {her.Fortune}  ·  {her.PersonalityName}  ·  {her.BloodName}"
                  + $"  ·  별자리 {her.Zodiac}",
+            Foreground = GameUi.Text, Opacity = 0.9, FontSize = 13,
             Margin = new Thickness(0, 2, 0, 2),
         });
-        text.Children.Add(new TextBlock { Text = $"친밀도 {liking} / {BarmaidTable.MaxLiking}" });
+        text.Children.Add(new TextBlock { Text = $"친밀도 {liking} / {BarmaidTable.MaxLiking}", Foreground = GameUi.Text, FontSize = 13 });
         text.Children.Add(new Border
         {
             Height = 8,
             Width = 300,
             HorizontalAlignment = HorizontalAlignment.Left,
-            Background = Brushes.Gainsboro,
+            Background = new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF)),
+            BorderBrush = GameUi.Edge, BorderThickness = new Thickness(1),
             Margin = new Thickness(0, 2, 0, 0),
             Child = new Border
             {
