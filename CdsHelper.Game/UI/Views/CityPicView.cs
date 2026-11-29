@@ -2724,7 +2724,24 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
     private List<DrinkTable.Drink>? _drinks;
 
     /// <summary>술집 명령 창에 적을 술 이름들.</summary>
-    private List<string> DrinkNames => [.. Drinks.Select(DrinkNameOf)];
+    /// <remarks>
+    /// 겉모습 이름이 겹치면(남중국의 노주 · 소주가 둘 다 「투명한 술」) 값을 붙여 가른다(제보 — 같은 줄이 둘 떠서 둘째를 눌러도 첫째 술이 나왔다).
+    /// </remarks>
+    private const string DrinkPriced = "{0} ({1}닢)";
+
+    private List<string> DrinkNames
+    {
+        get
+        {
+            var names = Drinks.Select(DrinkNameOf).ToList();
+            var shown = new List<string>(names.Count);
+            for (int i = 0; i < names.Count; i++)
+                shown.Add(names.Count(n => n == names[i]) > 1
+                    ? string.Format(Lang.T(DrinkPriced), names[i], Math.Max(_game.Rates.Of(_cityId) * Drinks[i].Price / 100, 1))
+                    : names[i]);
+            return shown;
+        }
+    }
 
     /// <summary>
     /// 술 줄에 적을 이름. 그 고장 말을 둘 이상 알아야 진짜 이름이 나온다 —
@@ -2758,9 +2775,9 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
     /// <summary>그 줄이 술이면 어느 술인지. 아니면 null.</summary>
     private DrinkTable.Drink? DrinkAt(string item)
     {
-        foreach (var drink in Drinks)
-            if (DrinkNameOf(drink) == item) return drink;
-        return null;
+        // 줄 차례로 찾는다 — 겉모습 이름이 겹쳐도 그 줄의 술이다.
+        int at = DrinkNames.IndexOf(item);
+        return at >= 0 && at < Drinks.Count ? Drinks[at] : null;
     }
 
     /// <summary>
@@ -2904,7 +2921,9 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
     internal bool SailNow()
     {
         if (!CanSailOut) return false;
-        CloseMenu();
+        // 시설 창을 먼저 닫지 않는다(제보 — 항구를 연 채 세계지도에서 자동이동하면 출항 없이 항구만 닫혔다). 창은 접히는 연출 뒤에
+        // 닫히는데, 그동안 관문 물음창(보급 · 선원 모자람)이 그 창을 주인으로 떠서 함께 닫히며 「아니오」로 끝났다.
+        // 떠나면 도시 화면이 닫히며 시설 창도 따라 닫힌다.
         return Sail(sure: true);
     }
 
