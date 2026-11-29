@@ -432,20 +432,20 @@ internal static class HostileCityMenu
     /// </summary>
     public static KeeperTongue.Listener GateListener(Engine.Game game, int city)
     {
-        int nation = game.CityRows?.NationOf(city) ?? -1;
-        int language = nation >= 0 ? game.Nations?.Find(nation)?.Language ?? -1 : -1;
+        // 다스리는 나라의 말과 처음 나라의 말 — 어느 쪽으로든 통하면 된다.
+        var langs = game.CityLanguages(city);
         // 말을 모르는 나라(원주민 마을 따위)면 다 알아듣는 것으로 둔다.
-        if (language < 0 || language >= Skill.Languages.Length) return new(Skill.MaxLevel, null, 0);
+        if (langs.Count == 0) return new(Skill.MaxLevel, null, 0);
 
         var player = game.Player;
-        int mine = player.SpeaksOf(Skill.Languages[language]);
+        int mine = langs.Max(l => player.SpeaksOf(Skill.Languages[l]));
         uint[]? relayer = null;
         int best = mine;
         if (game.World != null)
             foreach (int slot in KeeperTongue.RelaySlots)   // 부관 · 통역(모드면 아무 자리나)
             {
                 if (game.MateRow(slot) is not { } row) continue;   // 인물 번호로
-                int level = language < row.Languages.Length ? row.Languages[language] : 0;
+                int level = langs.Max(l => l < row.Languages.Length ? row.Languages[l] : 0);
                 if (level <= best || game.MateInfoAt(slot) is not { } who) continue;
                 best = level;
                 relayer = game.MateFace(who);
@@ -455,10 +455,8 @@ internal static class HostileCityMenu
 
     private static int TongueAt(Engine.Game game, int city)
     {
-        int nation = game.CityRows?.NationOf(city) ?? -1;
-        if (nation < 0 || game.Nations?.Find(nation) is not { } row) return 0;
-        if (row.Language < 0 || row.Language >= Skill.Languages.Length) return 0;
-        return game.Player.SpeaksOf(Skill.Languages[row.Language]);
+        var langs = game.CityLanguages(city);
+        return langs.Count == 0 ? 0 : langs.Max(l => game.Player.SpeaksOf(Skill.Languages[l]));
     }
 
     /// <summary>터번을 들었는지. 아이템 표를 못 읽으면 안 든 것으로 본다.</summary>

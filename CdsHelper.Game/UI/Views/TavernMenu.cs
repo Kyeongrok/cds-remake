@@ -1313,18 +1313,19 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
     /// </summary>
     private int CityListeners(out int mine, out string relayer)
     {
-        int nationId = _game.CityRows?.NationOf(_cityId) ?? -1;
-        int language = _game.Nations?.Find(nationId)?.Language ?? -1;
-        mine = language is >= 0 and < 14 ? _player.SpeaksOf(Skill.Languages[language]) : FluentTongue;
+        // 다스리는 나라의 말과 처음 나라의 말 — 어느 쪽으로든 통하면 된다(남의 땅이 되어도 고장 사람은 제 말을 쓴다).
+        var langs = _game.CityLanguages(_cityId);
+        mine = langs.Count > 0 ? langs.Max(l => _player.SpeaksOf(Skill.Languages[l])) : FluentTongue;
         int best = mine;
         relayer = "";
-        if (language is >= 0 and < 14)
-            foreach (int slot in Engine.Town.KeeperTongue.RelaySlots)
-                if (RowOf(_player.MateAt(slot)) is { } mate && mate.Languages[language] > best)
-                {
-                    best = mate.Languages[language];
-                    relayer = _player.MateAt(slot);
-                }
+        foreach (int slot in Engine.Town.KeeperTongue.RelaySlots)
+            if (_game.MateRow(slot) is { } mate)   // 인물 번호로
+            {
+                int level = langs.Count == 0 ? 0 : langs.Max(l => l < mate.Languages.Length ? mate.Languages[l] : 0);
+                if (level <= best) continue;
+                best = level;
+                relayer = _player.MateAt(slot);
+            }
         return best;
     }
 

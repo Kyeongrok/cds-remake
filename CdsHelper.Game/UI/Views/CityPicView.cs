@@ -813,9 +813,8 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
     /// </summary>
     private Engine.Town.KeeperTongue.Listener KeeperListener(uint teach)
     {
-        var spoken = new List<int>();
-        int nationLanguage = _game.Nations?.Find(_game.CityRows?.NationOf(_cityId) ?? -1)?.Language ?? -1;
-        if (nationLanguage >= 0 && nationLanguage < Skill.Languages.Length) spoken.Add(nationLanguage);
+        // 다스리는 나라의 말과 처음 나라의 말(남의 땅이 되어도 고장 사람은 제 말을 쓴다).
+        var spoken = _game.CityLanguages(_cityId);
         for (int i = 0; i < Skill.Languages.Length; i++)
             if ((teach >> (CityBuildingTable.SkillCount + i) & 1) != 0 && !spoken.Contains(i)) spoken.Add(i);
         // 말을 모르는 나라(원주민 마을 따위)면 다 알아듣는 것으로 둔다.
@@ -2764,11 +2763,8 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
     {
         get
         {
-            if (_game.CityRows is not { } rows || _game.Nations is not { } nations) return 0;
-            if (nations.Find(rows.NationOf(_cityId)) is not { } nation) return 0;
-            return nation.Language >= 0 && nation.Language < Skill.Languages.Length
-                ? _player.SpeaksOf(Skill.Languages[nation.Language])
-                : 0;
+            var langs = _game.CityLanguages(_cityId);
+            return langs.Count == 0 ? 0 : langs.Max(l => _player.SpeaksOf(Skill.Languages[l]));
         }
     }
 

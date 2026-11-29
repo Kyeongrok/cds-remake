@@ -828,6 +828,20 @@ public sealed class Game
         }
     }
 
+    /// <summary>
+    /// 그 도시 사람들이 쓰는 말(언어 번호) — 지금 다스리는 나라의 말과 <b>처음 나라</b>(도시 표)의 말. 남의 땅이 되어도 고장 사람은
+    /// 제 말을 쓴다(제보 — 제노바 땅이 된 항주에서 중국어 3 인데 로망스어로만 쳐서 대사가 뭉개졌다). 원본은 다스리는 나라의 말만 본다.
+    /// </summary>
+    public List<int> CityLanguages(int city)
+    {
+        var langs = new List<int>(2);
+        if (CityRows is not { } rows || Nations is not { } nations) return langs;
+        foreach (int nation in new[] { rows.NationOf(city), rows.StartNationOf(city) })
+            if (nations.Find(nation)?.Language is int lang && lang >= 0 && lang < Skill.Languages.Length && !langs.Contains(lang))
+                langs.Add(lang);
+        return langs;
+    }
+
     public uint[]? PersonFace(int id) =>
         PersonTemplates?.Find(id) is { } t ? Faces?.TryGetBgra(t.Face, t.Female) : null;
 
