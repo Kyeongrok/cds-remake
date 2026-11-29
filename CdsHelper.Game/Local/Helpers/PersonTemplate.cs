@@ -93,6 +93,8 @@ public sealed class PersonTemplate
         // 누적 캐릭터 자리를 늘린 칸(281~, 버그 리포트 #65)은 원본 첫 자리(276)의 밑표를 빌린다 — 바다에서 만나도 함대를 짓는다.
         : id >= _rows.Length && id < Engine.AccData.FirstPerson + Engine.AccData.Slots && Engine.AccData.FirstPerson < _rows.Length
             ? _rows[Engine.AccData.FirstPerson] with { Id = id }
+        // 더한 인물(286~)은 제 밑줄을 들고 있다(AddedPersons).
+            : AddedPersons.Find(id) is { } added ? AddedPersons.TemplateOf(added, id)
             : null;
 
     private static Snapshot? ReadFromExe(PeImage exe, out string error)

@@ -158,6 +158,10 @@ public sealed class PersonWorld
         if (_rows.Count == PersonTable.Count)
             for (int id = _rows.Count; id < AccData.FirstPerson + AccData.Slots; id++)
                 _rows.Add(SpareSeat(_rows[AccData.FirstPerson], id));
+        // 원본에 없는 더한 인물(황형 · 미요시 유키나가 …)은 그 뒤에 붙는다 — 번호 286 부터(AddedPersons).
+        if (_rows.Count == AddedPersons.FirstId)
+            for (int i = 0; i < AddedPersons.All.Count; i++)
+                _rows.Add(AddedPersons.RowOf(AddedPersons.All[i], AddedPersons.FirstId + i));
     }
 
     /// <summary>누적 캐릭터 자리를 늘려 덧붙이는 빈 칸 — 원본 첫 자리(인물 276)를 본뜨고 세상에서는 내려 둔다.</summary>
