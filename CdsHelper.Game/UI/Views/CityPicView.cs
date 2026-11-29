@@ -2773,7 +2773,19 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
     {
         // 줄 차례로 찾는다 — 겉모습 이름이 겹쳐도 그 줄의 술이다.
         int at = DrinkNames.IndexOf(item);
-        return at >= 0 && at < Drinks.Count ? Drinks[at] : null;
+        if (at >= 0 && at < Drinks.Count) return Drinks[at];
+        // 차림표를 지을 때와 누를 때 말 수준이 달라질 수 있다(제보 — 라호르 「흰 술」을 눌러도 안 마셔졌다). 차림표는 주인 말 셈이
+        // 걸리기 전에 도시 말로 지어 겉모습 이름이 섰는데, 누를 때는 주인이 가르치는 말까지 쳐서 진짜 이름으로 찾았다.
+        // 진짜 이름 · 겉모습 이름(값이 붙은 것 포함) 어느 쪽이든 받는다.
+        for (int i = 0; i < Drinks.Count; i++)
+        {
+            var d = Drinks[i];
+            foreach (string name in new[] { d.Name, d.Alias })
+                if (item == name || item.StartsWith(name + " (", StringComparison.Ordinal)
+                    || item == Lang.T(name) || item.StartsWith(Lang.T(name), StringComparison.Ordinal) && item.Contains('（'))
+                    return d;
+        }
+        return null;
     }
 
     /// <summary>
