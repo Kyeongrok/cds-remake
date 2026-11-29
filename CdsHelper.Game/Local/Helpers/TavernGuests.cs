@@ -231,7 +231,8 @@ public sealed class TavernGuests
     }
 
     /// <summary>술집에 앉힐 인물 하나 — 인물 번호, 여자인지, 그 사람 <b>나라 수도의</b> 문화권 이름.</summary>
-    public readonly record struct Sitter(int Id, bool Female, string? Culture);
+    /// <param name="Body">제 전신 그림 번호(<c>asset/guest/guest-번호.png</c>) — 더한 인물(황형 따위)이 쓴다. −1 이면 문화권에서 고른다.</param>
+    public readonly record struct Sitter(int Id, bool Female, string? Culture, int Body = -1);
 
     /// <summary>
     /// 인물이 서는 그림(<c>0x0049D440</c>) — 그 사람 <b>나라 수도의 문화권</b>에서 <b>그 사람 성별</b>의 손님 가운데
@@ -302,7 +303,8 @@ public sealed class TavernGuests
 
         // 인물 — 각자 제 그림으로 앉는다. <b>한 자리는 비워 둔다</b> — 무명 손님 몫이다.
         for (int i = 0; i < persons.Count && seats.Count < MaxOnScreen - 1; i++)
-            if (ArtOf(persons[i], culture) is { } art) seats.Add(new Slot(art, i));
+            if ((persons[i].Body >= 0 ? Custom(persons[i].Body, persons[i].Female) : null) is { } own) seats.Add(new Slot(own, i));
+            else if (ArtOf(persons[i], culture) is { } art) seats.Add(new Slot(art, i));
 
         // 남는 자리는 무명 손님. 앞서 선 사람과 겹치지 않게 고른다.
         // 무명 손님은 들어갈 때마다 새로 굴린다.
@@ -334,6 +336,26 @@ public sealed class TavernGuests
         for (int i = 0; i < range.Count; i++)
             if (_guests[range.Start + i].Female) women.Add(range.Start + i);
         return women.Count == 0 ? null : _guests[women[new Random(seed).Next(women.Count)]];
+    }
+
+    /// <summary>
+    /// 따로 그려 넣은 전신 그림(<c>asset/guest/guest-번호.png</c>) — 원본 146장 밖이라 크기는 그림에서 읽는다(요청 — 황형의 조선 구군복).
+    /// 그림이 없으면 null.
+    /// </summary>
+    public static Guest? Custom(int index, bool female)
+    {
+        string path = ArtPath(index);
+        if (!File.Exists(path)) return null;
+        try
+        {
+            using var fs = File.OpenRead(path);
+            var frame = new PngBitmapDecoder(fs, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+            return new Guest(index, female, frame.PixelWidth, frame.PixelHeight);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            return null;
+        }
     }
 
     /// <summary>손님 그림 번호로 한 장 — 범위 밖이면 null.</summary>

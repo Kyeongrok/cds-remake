@@ -733,7 +733,9 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
         {
             int home = HomeCulture(p.Index);
             keys.Add(new(p.Index, p.Female,
-                         home >= 0 && home < CityCultureEdits.Names.Length ? CityCultureEdits.Names[home] : _culture));
+                         home >= 0 && home < CityCultureEdits.Names.Length ? CityCultureEdits.Names[home] : _culture,
+                         // 더한 인물이 제 전신 그림을 들고 있으면 그것으로 선다(황형의 조선 구군복, 요청).
+                         AddedPersons.Find(p.Index)?.Body ?? -1));
         }
 
         var art = new List<BuildingPhotoWindow.GuestArt>(TavernGuests.MaxOnScreen);

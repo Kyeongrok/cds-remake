@@ -32,6 +32,8 @@ public static class AddedPersons
         public int Appear { get; init; } = 1;
         public int Fee { get; init; }
         public int Face { get; init; }
+        /// <summary>술집에 서는 제 전신 그림 번호(<c>asset/guest/guest-번호.png</c>). −1 이면 문화권 손님 그림에서 고른다.</summary>
+        public int Body { get; init; } = -1;
         public bool Female { get; init; }
         public int[] Stats { get; init; } = new int[6];
         public int[] Skills { get; init; } = new int[13];

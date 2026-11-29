@@ -58,7 +58,8 @@
         "Nation": 70,
         "Job": 7,
         "JobName": "군인",
-        "Blood": 0
+        "Blood": 0,
+        "Body": 9010
       },
       {
         "First": "미요시 유키나가",
