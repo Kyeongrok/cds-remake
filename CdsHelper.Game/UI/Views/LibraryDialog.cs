@@ -443,9 +443,10 @@ public sealed class LibraryDialog : GameWindow
     private List<PersonTable.Row> MateRows()
     {
         if (_mateRows != null) return _mateRows;
-        var people = PersonTable.Open().People;
+        // 더한 인물(황형 따위)도 찾는다 — 원본 표만 보면 그 부하의 언어를 못 읽어 책이 다 가려졌다(제보).
+        var table = PersonTable.Open();
         _mateRows = [.. _player.Mates.Where(n => n.Length > 0)
-                                     .Select(n => people.FirstOrDefault(r => r.Name == n))
+                                     .Select(table.FindByName)
                                      .OfType<PersonTable.Row>()];
         return _mateRows;
     }

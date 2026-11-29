@@ -95,7 +95,7 @@ public sealed class SkillBoardDialog : Window
     private static PersonTable.Row? RowOf(PersonTable? people, string name) =>
         people == null || name.Length == 0
             ? null
-            : people.People.FirstOrDefault(r => r.Name == name);
+            : people.FindByName(name);   // 더한 인물(황형 따위)도 찾는다
 
     /// <summary>그 사람의 그 자리 값. 없으면 0.</summary>
     private static byte LevelOf(PersonTable.Row? who, int at, bool language)
