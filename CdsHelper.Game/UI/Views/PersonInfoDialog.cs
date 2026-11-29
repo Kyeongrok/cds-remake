@@ -174,7 +174,7 @@ internal sealed class PersonInfoDialog : InfoDialog
     {
         if (Local.Settings.GameSettings.Dh2PersonInfo)
         {
-            bool woman = PersonTable.Open().People.Any(r => r.Female && r.Name == who.Name);
+            bool woman = PersonTable.Open().FindByName(who.Name) is { Female: true };
             string mateName = who.Name;
             BuildDh2(faces?.TryGetBgra(who.Face, woman), who.Name,
                 [("연령", $"{who.Age}세"), ("체력", $"{Ability.Display(who.Body)}"), ("직업", sheet.Job),
@@ -195,7 +195,7 @@ internal sealed class PersonInfoDialog : InfoDialog
 
         var top = new StackPanel { Orientation = Orientation.Horizontal };
         // 신상에는 이름과 얼굴 번호뿐이라 이름으로 인물을 되짚어 여자 얼굴인지 가른다.
-        bool female = PersonTable.Open().People.Any(r => r.Female && r.Name == who.Name);
+        bool female = PersonTable.Open().FindByName(who.Name) is { Female: true };
         if (Face(faces?.TryGetBgra(who.Face, female)) is { } portrait)
             top.Children.Add(portrait);
         top.Children.Add(head);

@@ -97,7 +97,7 @@ internal sealed class SkillSheetDialog : InfoDialog
     /// </remarks>
     public static bool Show(Window owner, string name)
     {
-        var row = PersonTable.Open().People.FirstOrDefault(r => r.Name == name);
+        var row = PersonTable.Open().FindByName(name);   // 더한 인물(황형 따위)도 찾는다
         if (row == null) return false;
 
         new SkillSheetDialog(i => At(row.Skills, i), i => At(row.Languages, i))

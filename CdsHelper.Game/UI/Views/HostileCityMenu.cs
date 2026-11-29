@@ -423,7 +423,7 @@ internal static class HostileCityMenu
         int nation = game.CityRows?.NationOf(city) ?? -1;
         if (nation < 0 || game.Nations?.Find(nation) is not { } row) return 0;
         if (row.Language < 0 || row.Language >= Skill.Languages.Length) return 0;
-        var who = Local.Helpers.PersonTable.Open()?.People.FirstOrDefault(r => r.Name == mate);
+        var who = Local.Helpers.PersonTable.Open()?.FindByName(mate);
         return who != null && row.Language < who.Languages.Length
             ? who.Languages[row.Language] : 0;
     }

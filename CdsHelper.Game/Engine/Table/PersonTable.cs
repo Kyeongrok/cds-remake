@@ -244,6 +244,18 @@ public sealed class PersonTable
     public Row? Find(int id) => _rows.FirstOrDefault(r => r.Id == id)
         ?? (AddedPersons.Find(id) is { } added ? AddedPersons.RowOf(added, id) : null);
 
+    /// <summary>이름으로 한 줄 — 원본 표에 없으면 더한 인물(<see cref="AddedPersons"/>)에서 찾는다. 부하 특기 · 성별을 볼 때 쓴다.</summary>
+    public Row? FindByName(string name)
+    {
+        if (_rows.FirstOrDefault(r => r.Name == name) is { } row) return row;
+        for (int i = 0; i < AddedPersons.All.Count; i++)
+        {
+            var added = AddedPersons.RowOf(AddedPersons.All[i], AddedPersons.FirstId + i);
+            if (added.Name == name) return added;
+        }
+        return null;
+    }
+
     /// <summary>
     /// 표를 연다. 적어 둔 <c>인물표.json</c> 을 먼저 보고, 없으면 세이브에서 한 번 굽는다.
     /// </summary>

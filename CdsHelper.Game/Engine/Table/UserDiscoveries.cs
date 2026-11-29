@@ -157,7 +157,7 @@ public static class UserDiscoveries
             @"^(?<who>.+?)(?:\s+상대\s+(?<f1>\d+)(?:\s*~\s*(?<f2>\d+))?)?(?:\s+아군\s+(?<our>\d+))?(?:\s+그림\s+(?<set>\d+))?\s*$");
         string who = m.Success ? m.Groups["who"].Value.Trim() : text.Trim();
         int person = int.TryParse(who, out int n) ? n
-            : PersonTable.Open()?.People.FirstOrDefault(r => r.Name == who)?.Id ?? -1;
+            : PersonTable.Open()?.FindByName(who)?.Id ?? -1;
         int Int(string group, int fallback) => m.Success && m.Groups[group].Success ? int.Parse(m.Groups[group].Value) : fallback;
         int from = Int("f1", -1), to = Int("f2", from);
         return (person, who, from, Math.Max(from, to), Int("our", -1), Int("set", -1));

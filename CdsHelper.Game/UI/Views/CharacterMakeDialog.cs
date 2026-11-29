@@ -638,7 +638,7 @@ internal sealed class CharacterMakeDialog : GameWindow
 
         // 판에 있는 사람과 이름이 겹쳐도 물린다 — 인물 281명(0x0045CE77), 후원자 81명(0x004AD810),
         // 여급 127명(0x005B3C60) 차례로 훑고 문구는 셋 다 같다(0x00571698 · 0x005716D8 · 0x00571718).
-        if (PersonTable.Open().People.Any(r => r.Name == full)
+        if (PersonTable.Open().FindByName(full) != null
             || (_directory.Length > 0 && SponsorTable.Open(_directory)?.Sponsors.Any(s => s.Name == full) == true)
             || (_directory.Length > 0 && BarmaidTable.Open(_directory)?.Barmaids.Any(b => b.Name == full) == true))
         {
