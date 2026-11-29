@@ -115,9 +115,28 @@
         "Zodiac": 0,
         "Wealth": 800000,
         "Retire": 0
+      },
+      {
+        "Index": 87,
+        "Name": "마흐무드 샤",
+        "Face": 9009,
+        "IsFemale": false,
+        "JobCode": 14,
+        "Eye": 75,
+        "Closeness": 60,
+        "Tastes": 25,
+        "Nation": 63,
+        "Blood": 0,
+        "Languages": 4128,
+        "City": 160,
+        "Building": 2,
+        "Appear": 0,
+        "Zodiac": 0,
+        "Wealth": 900000,
+        "Retire": 1511
       }
     ]
   },
   "Source": "더한 후원자",
-  "Version": 11
+  "Version": 12
 }
