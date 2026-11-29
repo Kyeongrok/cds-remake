@@ -678,6 +678,13 @@ public sealed class ModDialog : GameWindow
             + " 가지면 남은 사례(계약금은 이미 받았습니다)를 그 후원자와의 친밀도만큼 깎습니다 — 친밀도 0 이면 사례가 없고,"
             + " 20 마다 20% 씩 덜 깎아 81 이 넘으면 다 받습니다. 여럿을 가져도 한 번만 깎습니다."));
 
+        // 여급 보고 대행 — 친해진 여급이 후원자 도시로 가는 항해사 편에 보고를 보내 준다(요청).
+        general.Children.Add(Toggle("여급 보고 대행", GameSettings.BarmaidProxyReport, on => GameSettings.BarmaidProxyReport = on,
+            "원본에 없는 것입니다 — 켜면 친밀도가 80 이상인 여급과 이야기할 때 「보고를 부탁한다」 줄이 섭니다."
+            + " 계약한 후원자의 도시로 가는 항해사에게 부탁해, 그 자리에서 직접 보고한 것과 같은 사례 · 명성 · 친밀도를 받습니다."
+            + " 증거품은 함께 보내므로 돌려받을 수 없습니다(「후원자에게 무기·방어구 받기」도 묻지 않습니다)."
+            + " 서적이 증거품인 발견물, 후원자에게 빌린 배가 함대에 있는 계약, 후원자가 있는 도시에서는 부탁할 수 없습니다."));
+
         // 수에즈 운하 — 지중해와 수에즈만 사이에 바닷길.
         general.Children.Add(Toggle("수에즈 운하", GameSettings.SuezCanal,
             on => { GameSettings.SuezCanal = on; WorldMapWindow.Current?.RefreshCanals(); },

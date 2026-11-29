@@ -30,7 +30,7 @@ namespace CdsHelper.Game.UI.Views;
 /// <param name="leave">술집을 나가라는 부탁 — 설득을 한 번 하고 나면 원본이 그렇게 한다.</param>
 internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, string culture,
                                  int cultureNo, Action<bool>? hideMenu = null,
-                                 Action? leave = null)
+                                 Action? leave = null, Func<PatronMenu?>? contractPatrons = null)
 {
     /// <summary>술집의 건물 코드. 화자표에서 주인을 찾을 때 쓴다.</summary>
     private const int BuildingCode = 4;
@@ -919,8 +919,10 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
                 own && !gave && GiftSlots(out _, out _),
                 own && _player.LikingOf(her.Id) >= Barmaids.ProposeNeeded
                     && _player.Spouse.Length == 0 && !_player.WasRefusedBy(her.Id),
+                // 모드 「여급 보고 대행」 — 친해진 여급이 계약 도시로 가는 항해사 편에 보고를 보내 준다(요청).
+                CanAskProxy(her),
             ];
-            string[] names = ["이야기한다", "설득한다", "선물을 보낸다", "프로포즈 한다"];
+            string[] names = ["이야기한다", "설득한다", "선물을 보낸다", "프로포즈 한다", "보고를 부탁한다"];
             var rows = new List<string>();
             var map = new List<int>();
             for (int i = 0; i < names.Length; i++)
@@ -944,6 +946,10 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
                 _leave?.Invoke();
                 return;
             }
+            else if (row == 4)
+            {
+                if (AskProxy(her, face)) { _leave?.Invoke(); return; }
+            }
             else
             {
                 // 자리를 뜨면 친밀도에 맞는 인사를 한다(0x004668E0).
@@ -959,6 +965,40 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
             // 되풀이하지 않는다. 빈 글이면 대사 창을 건너뛴다(TalkDialog.Ask).
             words = "";
         }
+    }
+
+    /// <summary>
+    /// 「보고를 부탁한다」 줄이 서는지 — 모드를 켰고, 친밀도가 <see cref="Barmaids.ProxyNeeded"/> 이상이고, 계약이 있을 때다.
+    /// 맡을 수 없는 사정(서적 · 빌린 배 · 후원자가 이 도시)은 줄을 고른 뒤 여급이 말한다.
+    /// </summary>
+    private bool CanAskProxy(in BarmaidTable.Barmaid her) =>
+        Local.Settings.GameSettings.BarmaidProxyReport && _contractPatrons != null && _player.Contract != null
+        && _player.LikingOf(her.Id) >= Barmaids.ProxyNeeded;
+
+    private readonly Func<PatronMenu?>? _contractPatrons = contractPatrons;
+
+    /// <summary>
+    /// 모드 「여급 보고 대행」 — 계약한 후원자의 도시로 가는 항해사에게 보고와 증거품을 맡긴다(요청, 원본에 없다).
+    /// 셈은 그 자리에서 직접 보고한 것과 같다(<see cref="PatronMenu.ProxyReport"/>). 증거품은 돌려받지 못한다.
+    /// </summary>
+    /// <returns>보고를 맡겼으면 true — 대화를 접는다.</returns>
+    private bool AskProxy(BarmaidTable.Barmaid her, uint[]? face)
+    {
+        if (_contractPatrons?.Invoke() is not { } patrons || _player.Contract is not { } contract) return false;
+        var patron = patrons.ContractSeat();
+        if (patrons.ProxyBlock(patron, _cityId) is { } why)
+        {
+            TalkDialog.Say(_view, face, "", Heard(her, why));
+            return false;
+        }
+        string city = contract.City;
+        if (!ConfirmDialog.Ask(_view, Heard(her,
+                $"{city}{GameUi.Josa(city, "으로", "로")} 가는 항해사에게 보고를 부탁해 드릴게요. "
+                + "증거품도 함께 보내야 하니 다시 돌려받을 수는 없어요. 괜찮으세요?"), face: face))
+            return false;
+        patrons.ProxyReport(patron!);
+        TalkDialog.Say(_view, face, "", Heard(her, $"{_player.CallName}님 일이라면 언제든지요."));
+        return true;
     }
 
     /// <summary>

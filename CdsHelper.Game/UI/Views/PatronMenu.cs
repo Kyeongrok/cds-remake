@@ -1019,6 +1019,71 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
     /// </remarks>
     public void Report(Patron patron) => Alone(() => ReportNow(patron));
 
+    // ── 모드 「여급 보고 대행」 ───────────────────────────────────────────────
+
+    /// <summary>
+    /// 여급에게 맡긴 보고인지 — 집사 인사 · 계약 창 · 무기 묻기 · 도시 그림 막을 건너뛴다(요청, 원본에 없다).
+    /// 셈(사례 · 명성 · 친밀도 · 계약 끝)은 직접 보고와 같다(<see cref="ReportEach"/>).
+    /// </summary>
+    private bool _proxy;
+
+    /// <summary>
+    /// 계약한 <b>자리</b>에 지금 앉은 후원자 — 은퇴했으면 뒷사람이다. 이 차림을 <b>계약 도시</b>로 지었을 때만 맞다
+    /// (<see cref="ForContract"/>). 아무도 없으면 null.
+    /// </summary>
+    public Patron? ContractSeat()
+    {
+        if (_player.Contract is not { } c) return null;
+        if (_game.Sponsors is { KnowsSeats: true } sponsors && sponsors.FindByName(c.Sponsor) is { } signed)
+            return sponsors.SeatedAt(signed.City, signed.Building, _player.Date.Year) is { } seated
+                ? LoadPatrons().FirstOrDefault(p => sponsors.FindByName(p.Name)?.Index == seated.Index)
+                : null;
+        return LoadPatrons().FirstOrDefault(p => p.Name == c.Sponsor);
+    }
+
+    /// <summary>
+    /// 계약 도시로 지은 후원자 차림 — 여급 보고 대행이 쓴다. 계약이 없거나 자리를 모르면 null.
+    /// </summary>
+    /// <param name="view">대사를 얹을 창(술집이 든 도시 그림).</param>
+    /// <param name="menu">지금 건물의 명령 창 — 보고하는 동안 접는다.</param>
+    public static PatronMenu? ForContract(Window view, Engine.Game game, GameMenuHost menu, GameMenuHost cityMenu,
+                                          int cityTrack, int culture)
+    {
+        if (game.Player.Contract is not { } c) return null;
+        if (game.Sponsors?.FindByName(c.Sponsor) is not { } signed) return null;
+        return new PatronMenu(view, game, c.City, menu, cityMenu, cityTrack, culture, signed.City);
+    }
+
+    /// <summary>
+    /// 여급이 보고를 맡지 못하는 까닭(여급이 하는 말). 맡을 수 있으면 null.
+    /// </summary>
+    /// <remarks>
+    /// 서적이 증거품인 발견물은 후원자가 돌려주는 것이라 직접 가야 한다(<see cref="Palace.KeepsakeCategory"/>).
+    /// 빌린 배는 보고가 끝나면 후원자가 거둬 가므로(<see cref="ReturnLentShips"/>) 그것도 직접 돌려줘야 한다.
+    /// </remarks>
+    public string? ProxyBlock(Patron? patron, int hereCity)
+    {
+        if (_player.Contract is null) return "후원자님과 맺은 계약이 없으시잖아요.";
+        if (patron == null) return $"{_cityName}에는 지금 계약하신 분이 안 계신 것 같아요.";
+        if (hereCity == _cityId) return $"후원자님이 바로 이 {_cityName}에 계시잖아요. 직접 찾아가 보세요.";
+        var rows = ReportTargets(patron);
+        if (rows.Count == 0) return "아직 보고하실 만한 발견은 없으신 것 같은데요?";
+        if (rows.Any(r => r.GivesItem && _game.Items?.Find(r.ItemId) is { } item && item.Category == Palace.KeepsakeCategory))
+            return "책은 후원자님이 돌려주시는 거라, 직접 가져가셔야 할 것 같아요.";
+        if (_player.LentInFleet > 0) return "후원자님께 빌린 배는 직접 돌려드려야 할 것 같아요.";
+        // 모조품뿐이면 후원자가 가늠해 감옥까지 갈 수 있다(ReportCounterfeit) — 남의 손에 맡길 일이 아니다.
+        if (rows.All(r => r.Indirect)) return "그건 직접 보여 드리는 게 좋겠어요.";
+        return null;
+    }
+
+    /// <summary>여급에게 맡긴 보고를 그 자리에서 매듭짓는다 — <see cref="ProxyBlock"/> 이 null 일 때만 부른다.</summary>
+    public void ProxyReport(Patron patron)
+    {
+        _proxy = true;
+        try { Alone(() => ReportNow(patron)); }
+        finally { _proxy = false; }
+    }
+
     /// <summary>
     /// <b>선대의 계약</b>으로 보고할 때의 인사(<c>0x00411620</c>).
     /// </summary>
@@ -1122,7 +1187,8 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
             }
             // 모드 「후원자에게 무기 · 방어구 받기」 — 원본은 서적 말고는 후원자가 가져가, 엑스칼리버 같은 무기 · 방어구를
             // 가지려면 계약 없이 찾아 항구에서 발표해야 했다. 가지겠다면 남은 사례를 친밀도만큼 깎는다(Palace.ArmsCut).
-            else if (row.GivesItem && !kept && Local.Settings.GameSettings.PatronGivesArms
+            // 여급에게 맡긴 보고면 증거품은 이미 보냈다 — 돌려받을 길이 없다.
+            else if (!_proxy && row.GivesItem && !kept && Local.Settings.GameSettings.PatronGivesArms
                      && _game.Items?.Find(row.ItemId) is { Category: ItemTable.WeaponCategory or ItemTable.ArmorCategory } arms)
             {
                 int cut = Palace.ArmsCut(_player.ClosenessOf(patron.Name));
@@ -1619,6 +1685,13 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
         _game.Bgm.Play(BgmPlayer.SponsorTrack);
         try
         {
+            if (_proxy)
+            {
+                // 여급에게 맡긴 보고 — 그 도시로 가는 항해사가 증거품과 함께 전하고, 후원자의 답을 받아 온 셈이다.
+                string patronName = _game.Sponsors?.FindByName(patron.Name)?.Name ?? patron.Name;
+                GameDialog.Show(_view, $"항해사가 {_cityName}의 {patronName}에게 보고와 증거품을 전했다.");
+            }
+            else
             Steward(seated
                 ? inTime
                     ? $"아니, {me}님. 귀환을 축하드립니다. {rank}{GameUi.Josa(rank, "이", "가")} 기다리고 계십니다. 안내하지요."
@@ -1629,7 +1702,8 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
 
             // 계약을 맺은 사람이 은퇴하고 뒷사람이 그 자리에 앉았으면 인사가 통째로 다르다
             // (0x00411620) — 집사가 자리가 바뀐 것을 먼저 이르고 대신 보고해 준다.
-            if (!seated)
+            if (_proxy) { }
+            else if (!seated)
                 HandOver(patron, contract, Pick3);
             else
             {
@@ -1646,12 +1720,13 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
 
             // 인사 다음에 <b>계약 정보 창</b>이 뜬다 — 발견물과 증거품이 거기 적힌다.
             var sheet = GameInfo.ContractSheetOf(_game);
+            if (!_proxy)
             ContractDialog.Show(_view, sheet.Contract, _player.Date,
                                 sheet.HintName, sheet.Found, sheet.Evidence,
                                 _game.Sponsors?.FindByName(sheet.Contract?.Sponsor ?? "")?.Name,
                                 close: "확인");
 
-            var stage = _view as CityPicView;
+            var stage = _proxy ? null : _view as CityPicView;
             int paid;
             Palace.ReportGrade grade;
             bool scooped, caught;

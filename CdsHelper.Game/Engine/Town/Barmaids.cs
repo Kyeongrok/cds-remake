@@ -270,6 +270,9 @@ public static class Barmaids
     /// <summary>「프로포즈 한다」 줄이 서는 친밀도(<c>0x004668B4</c> 의 <c>cmp 0x50</c>).</summary>
     public const int ProposeNeeded = 80;
 
+    /// <summary>모드 「여급 보고 대행」 — 이 친밀도부터 보고를 부탁할 수 있다(요청, 원본에 없다). 프로포즈와 같은 80 이다.</summary>
+    public const int ProxyNeeded = 80;
+
     /// <summary>
     /// 맺어질지 굴린다(<c>0x004661A0</c> · <c>0x00465ADB</c>) — 점수가 <c>rand(250)</c> 이상이면 맺어진다.
     /// </summary>

@@ -2599,7 +2599,9 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
 
     /// <summary>이 마을 술집·여관에 앉은 사람들 — 말을 거는 일은 사람 쪽이 든다.</summary>
     private TavernMenu Guests => _guests ??=
-        new TavernMenu(this, _game, _cityId, _culture, _cultureNo, HideMenu, CloseMenu);
+        new TavernMenu(this, _game, _cityId, _culture, _cultureNo, HideMenu, CloseMenu,
+                       // 모드 「여급 보고 대행」 — 계약 도시로 지은 후원자 차림.
+                       () => PatronMenu.ForContract(this, _game, Menu, _cityMenu, _cityTrack, _cultureNo));
 
     /// <summary>
     /// 손님과 이야기하는 동안 시설 명령 창을 감춘다.

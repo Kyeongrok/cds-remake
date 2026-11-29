@@ -45,6 +45,7 @@ public static class HardcoreRules
         (nameof(GameSettings.MonsterRetry), () => GameSettings.MonsterRetry),
         (nameof(GameSettings.PortShipAshore), () => GameSettings.PortShipAshore),
         (nameof(GameSettings.PatronGivesArms), () => GameSettings.PatronGivesArms),
+        (nameof(GameSettings.BarmaidProxyReport), () => GameSettings.BarmaidProxyReport),
         (nameof(GameSettings.AddOns), () => GameSettings.AddOns),
     ];
 

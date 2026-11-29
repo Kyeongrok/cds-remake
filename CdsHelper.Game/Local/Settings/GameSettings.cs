@@ -415,6 +415,9 @@ public sealed class GameSettingsData
     /// <summary>보고 때 무기 · 방어구 증거품을 가질지 후원자가 물을지. 원본에 없어 꺼 두고 시작한다.</summary>
     public bool PatronGivesArms { get; set; }
 
+    /// <summary>친해진 여급이 후원자 보고를 대신 보내 줄지. 원본에 없어 꺼 두고 시작한다.</summary>
+    public bool BarmaidProxyReport { get; set; }
+
     /// <summary>Lua 애드온을 읽을지. 원본에 없어 꺼 두고 시작한다.</summary>
     public bool AddOns { get; set; }
 
@@ -1674,6 +1677,16 @@ public static class GameSettings
     {
         get => Get(d => d.PatronGivesArms);
         set => Set(d => d.PatronGivesArms = value);
+    }
+
+    /// <summary>
+    /// 여급 보고 대행 — 친밀도가 <see cref="Engine.Town.Barmaids.ProxyNeeded"/> 이상인 여급에게, 계약한 후원자의 도시로 가는 항해사 편에
+    /// 보고를 부탁한다. 증거품은 보내 돌려받지 못하고, 서적이 증거품인 발견물 · 빌린 배가 있는 계약은 맡지 않는다. 기본은 끔.
+    /// </summary>
+    public static bool BarmaidProxyReport
+    {
+        get => Get(d => d.BarmaidProxyReport);
+        set => Set(d => d.BarmaidProxyReport = value);
     }
 
     /// <summary>
