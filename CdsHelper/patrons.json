@@ -2188,7 +2188,7 @@
       "geography": true,
       "treasure": false,
       "tradeGoods": true,
-      "creature": false,
+      "creature": true,
       "history": false,
       "religion": true,
       "superstition": false,
