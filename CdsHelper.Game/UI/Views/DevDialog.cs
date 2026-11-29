@@ -1151,7 +1151,7 @@ public sealed partial class DevDialog : GameWindow
         foreach (var her in table.Barmaids)
         {
             int age = her.AgeIn(year);
-            string state = her.Works(year) ? "서 있음" : age < BarmaidTable.WorkFrom ? "아직" : "물러남";
+            string state = her.Works(year) ? "등장" : age < BarmaidTable.WorkFrom ? "아직" : "물러남";
             string tongues = string.Join(" · ", Skill.Languages.Where((_, i) => (her.Tongues & (1 << i)) != 0));
             string zodiac = her.Zodiac >= 0 && her.Zodiac < Player.Zodiacs.Length ? Player.Zodiacs[her.Zodiac] : $"{her.Zodiac}";
             bool wife = _player.SpouseId == her.Id, destined = BarmaidTable.Destined(mine, her.Fortune);
@@ -1166,7 +1166,7 @@ public sealed partial class DevDialog : GameWindow
                         + (liking > 0 ? $"  ·  친밀도 {liking}" : "");
             string taste = Engine.Town.StrangerTalk.OwnTasteOf(her.Personality) is { } t ? $"「{t}」" : "";
 
-            bool dim = state != "서 있음";
+            bool dim = state != "등장";
             var line = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             line.Children.Add(new TextBlock
             {
@@ -1256,7 +1256,7 @@ public sealed partial class DevDialog : GameWindow
         page.Children.Add(new TextBlock
         {
             Text = "서는 해는 15~40살인 해입니다(마흔이 되는 해까지). 언어는 그녀가 하는 말입니다(제독이 그 말을 3 이상 해야 설득 · 선물 · 프로포즈가 서고, 아내가 되면 자식에게 가르칩니다). 취향은 「이야기한다」에서 말하는 이상형(성격)입니다. "
-                   + "이름 · 도시 · 언어 · 취향 · 해로 찾을 수 있습니다(「서 있음」으로 지금 서 있는 여급만).",
+                   + "이름 · 도시 · 언어 · 취향 · 해로 찾을 수 있습니다(「등장」으로 지금 술집에 나와 있는 여급만).",
             Foreground = GameUi.Text, Opacity = 0.75, FontSize = 12, Margin = new Thickness(0, 6, 0, 0),
             TextWrapping = TextWrapping.Wrap,
         });
