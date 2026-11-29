@@ -1681,11 +1681,12 @@ public static class GameSettings
 
     /// <summary>
     /// 여급 보고 대행 — 친밀도가 <see cref="Engine.Town.Barmaids.ProxyNeeded"/> 이상인 여급에게, 계약한 후원자의 도시로 가는 항해사 편에
-    /// 보고를 부탁한다. 증거품은 보내 돌려받지 못하고, 서적이 증거품인 발견물은 맡지 않고, 빌린 배는 함께 돌려보낸다. 기본은 끔.
+    /// 보고를 부탁한다. 증거품은 보내 돌려받지 못하고, 서적이 증거품인 발견물은 맡지 않고, 빌린 배는 함께 돌려보낸다. 기본은 끔, 파워업키트면 켬.
     /// </summary>
     public static bool BarmaidProxyReport
     {
-        get => Get(d => d.BarmaidProxyReport);
+        // 파워업키트면 늘 켜진다(사용자 — 파워업키트는 기본 켬).
+        get => Get(d => d.BarmaidProxyReport) || ModPreset == 4;
         set => Set(d => d.BarmaidProxyReport = value);
     }
 
