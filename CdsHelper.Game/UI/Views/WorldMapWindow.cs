@@ -5080,7 +5080,7 @@ public sealed class WorldMapWindow : Window
     private string CoordLine()
     {
         if (_host.SeaBlocked || !_game.Player.Items.Contains(SextantItem)) return "";
-        var (lat, lon) = _host.ShipLatLon;
+        var (lat, lon) = _host.FleetLatLon;   // 뭍에서도 대 둔 함대 자리(버그 리포트 #90)
         return $"{(lat >= 0 ? "북위" : "남위")} {Math.Abs(lat),3:F0}도" +
                $"  {(lon >= 0 ? "동경" : "서경")} {Math.Abs(lon),3:F0}도";
     }

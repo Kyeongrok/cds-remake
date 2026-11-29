@@ -940,6 +940,14 @@ public sealed class WorldMapHost : HwndHost
         90.0 - _shipY * 180.0 / WorldMapRenderer.CellH,
         _shipX * 360.0 / WorldMapRenderer.UnfoldedW - 180.0);
 
+    /// <summary>
+    /// <b>함대</b>의 위도 · 경도 — 바다면 배 자리, 뭍에 올라 있으면 대 둔 배 자리다(<see cref="SeaSpot"/>). 대 둔 배를 모르면 지금 자리.
+    /// 함대정보의 「함대좌표」가 쓴다 — 예전에는 뭍에서 탐험대 자리가 떴다(버그 리포트 #90).
+    /// </summary>
+    public (double Lat, double Lon) FleetLatLon => SeaSpot is var (x, y)
+        ? (90.0 - y * 180.0 / WorldMapRenderer.CellH, x * 360.0 / WorldMapRenderer.UnfoldedW - 180.0)
+        : ShipLatLon;
+
     /// <summary>지금 스왑체인 크기(화면 실픽셀).</summary>
     public (int W, int H) SurfaceSize => (_pixelW, _pixelH);
 
