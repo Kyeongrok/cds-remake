@@ -1097,6 +1097,9 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
         return null;
     }
 
+    /// <summary>그 후원자에게 보고할 발견물이 있는지 — 여급 대화의 「보고를 부탁한다」 줄을 켤지 본다.</summary>
+    public bool HasReportTargets(Patron? patron) => patron != null && ReportTargets(patron).Count > 0;
+
     /// <summary>여급에게 맡긴 보고를 그 자리에서 매듭짓는다 — <see cref="ProxyBlock"/> 이 null 일 때만 부른다.</summary>
     public void ProxyReport(Patron patron)
     {

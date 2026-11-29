@@ -48,4 +48,18 @@ public static class TalkDialog
         int picked = ChoiceDialog.Ask(owner, "", choices[..^1], choices[^1]);
         return picked >= 0 ? picked : choices.Length - 1;
     }
+
+    /// <summary>
+    /// <see cref="Ask(Window, uint[], string, string, string[])"/> 와 같되 줄마다 켜고 끌 수 있다 — 꺼진 줄은 흐리게 보이고 못 고른다.
+    /// 조건이 갖춰지면 쓸 수 있다는 것을 내비칠 때 쓴다. 마지막 줄은 나가기 줄이다.
+    /// </summary>
+    public static int Ask(Window owner, uint[]? face, string speaker, string text,
+                          IReadOnlyList<(string Text, bool On)> choices)
+    {
+        if (text.Length > 0) Say(owner, face, speaker, text);
+        if (choices.Count == 0) return -1;
+
+        int picked = ChoiceDialog.Pick(owner, "", choices);
+        return picked >= 0 ? picked : choices.Count - 1;
+    }
 }

@@ -920,16 +920,17 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
                 own && _player.LikingOf(her.Id) >= Barmaids.ProposeNeeded
                     && _player.Spouse.Length == 0 && !_player.WasRefusedBy(her.Id),
                 // 모드 「여급 보고 대행」 — 친해진 여급이 계약 도시로 가는 항해사 편에 보고를 보내 준다(요청).
-                CanAskProxy(her),
+                // 모드를 켰으면 늘 서고, 친밀도 · 보고할 발견물이 모자라면 흐리게 낸다(ProxyReady).
+                Local.Settings.GameSettings.BarmaidProxyReport && _contractPatrons != null,
             ];
             string[] names = ["이야기한다", "설득한다", "선물을 보낸다", "프로포즈 한다", "보고를 부탁한다"];
-            var rows = new List<string>();
+            var rows = new List<(string Text, bool On)>();
             var map = new List<int>();
             for (int i = 0; i < names.Length; i++)
-                if (on[i]) { rows.Add(names[i]); map.Add(i); }
-            rows.Add("떠난다");
+                if (on[i]) { rows.Add((names[i], i != 4 || ProxyReady(her))); map.Add(i); }
+            rows.Add(("떠난다", true));
 
-            int pick = TalkDialog.Ask(_view, face, "", Heard(her, words), [.. rows]);
+            int pick = TalkDialog.Ask(_view, face, "", Heard(her, words), rows);
             int row = pick >= 0 && pick < map.Count ? map[pick] : -1;
             if (row == 0) { Chat(her, destined); talked = true; }
             else if (row == 1)
@@ -968,12 +969,14 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
     }
 
     /// <summary>
-    /// 「보고를 부탁한다」 줄이 서는지 — 모드를 켰고, 친밀도가 <see cref="Barmaids.ProxyNeeded"/> 이상이고, 계약이 있을 때다.
-    /// 맡을 수 없는 사정(서적 · 빌린 배 · 후원자가 이 도시)은 줄을 고른 뒤 여급이 말한다.
+    /// 「보고를 부탁한다」 줄을 고를 수 있는지 — 친밀도가 <see cref="Barmaids.ProxyNeeded"/> 이상이고, 계약이 있고, 보고할 발견물이 있을 때다.
+    /// 아니면 줄을 흐리게 내 조건이 갖춰지면 쓸 수 있다는 것을 내비친다(요청). 서적 · 후원자가 이 도시 같은 사정은 고른 뒤 여급이 말한다.
     /// </summary>
-    private bool CanAskProxy(in BarmaidTable.Barmaid her) =>
-        Local.Settings.GameSettings.BarmaidProxyReport && _contractPatrons != null && _player.Contract != null
-        && _player.LikingOf(her.Id) >= Barmaids.ProxyNeeded;
+    private bool ProxyReady(in BarmaidTable.Barmaid her)
+    {
+        if (_player.LikingOf(her.Id) < Barmaids.ProxyNeeded || _player.Contract == null) return false;
+        return _contractPatrons?.Invoke() is { } patrons && patrons.HasReportTargets(patrons.ContractSeat());
+    }
 
     private readonly Func<PatronMenu?>? _contractPatrons = contractPatrons;
 
