@@ -2148,5 +2148,30 @@
     "wealth": 500000,
     "power": "B",
     "note": "원본에 없는 후원자 — 해적 「검은수염」 에드워드 티치(1680?~1718). 나소 해적 공화국(1706~1718)의 상징이다. 게임 배경보다 200년쯤 뒤 사람이지만 해적 공화국과 짝을 맞춰 나소 총독부에 앉힌다. 얼굴은 『해적의 일반 역사』(1724) 판화를 참고로 그린 그림(asset/face/male-9007.png)."
+  },
+  {
+    "id": 86,
+    "name": "시칸다르 로디",
+    "nationality": "로디 왕조",
+    "city": "델리",
+    "supportRate": "60%",
+    "discernment": 85,
+    "occupation": "국왕",
+    "appearYear": 1480,
+    "retireYear": null,
+    "preferences": {
+      "geography": true,
+      "treasure": false,
+      "tradeGoods": false,
+      "creature": false,
+      "history": true,
+      "religion": true,
+      "superstition": false,
+      "ethnicity": false
+    },
+    "fame": 8000,
+    "wealth": 800000,
+    "power": "B",
+    "note": "원본에 없는 후원자 — 델리 술탄국 로디 왕조의 술탄 시칸다르 로디(재위 1489~1517). 영토를 넓히고 1504년 아그라를 세웠으며, 학문과 페르시아어 문예를 아꼈다. 뒷사람이 없어 델리 왕궁이 비지 않게 1480년부터 물러나지 않는다. 얼굴은 원본 남자 초상화 350."
   }
 ]

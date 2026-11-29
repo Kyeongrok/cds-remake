@@ -96,9 +96,28 @@
         "Zodiac": 0,
         "Wealth": 500000,
         "Retire": 0
+      },
+      {
+        "Index": 86,
+        "Name": "시칸다르 로디",
+        "Face": 350,
+        "IsFemale": false,
+        "JobCode": 14,
+        "Eye": 85,
+        "Closeness": 60,
+        "Tastes": 11,
+        "Nation": 47,
+        "Blood": 0,
+        "Languages": 320,
+        "City": 145,
+        "Building": 2,
+        "Appear": 0,
+        "Zodiac": 0,
+        "Wealth": 800000,
+        "Retire": 0
       }
     ]
   },
   "Source": "더한 후원자",
-  "Version": 10
+  "Version": 11
 }
