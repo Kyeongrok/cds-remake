@@ -114,7 +114,9 @@ internal sealed class GameList : Border
             Selected = at;
             Paint();
             SelectionChanged?.Invoke();
-        });
+        },
+        // 누르면 그 줄 하나, 끌면 그 사이를 새로 고른다 — Ctrl 을 누른 채면 더하고 뺀다(요청).
+        exclusive: true);
 
     /// <param name="columns">칸 배치. 모든 줄이 같이 쓴다.</param>
     /// <param name="cells">줄 번호를 주면 그 줄의 칸 글자들을 내는 이. 칸 수는 <paramref name="columns"/> 와 같아야 한다.</param>

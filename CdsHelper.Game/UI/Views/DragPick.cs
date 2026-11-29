@@ -20,6 +20,12 @@ internal sealed class DragPick
     private readonly Func<int, bool> _open;
     private readonly Action<int> _changed;
 
+    /// <summary>
+    /// 새로 고르기 — 참이면 누를 때 앞서 고른 것을 다 놓고 누른 줄(끌면 그 사이)만 고른다. Ctrl 을 누른 채면 예전처럼 더하고 뺀다.
+    /// 시장 구입 · 매각이 쓴다(요청 — 누를 때마다 쌓여 하나만 사기가 번거로웠다).
+    /// </summary>
+    private readonly bool _exclusive;
+
     private int _anchor = -1, _last = -1;
     private bool _mode;
     private bool[] _before = [];
@@ -31,8 +37,9 @@ internal sealed class DragPick
     /// <param name="changed">한 번 끌 때마다 — 받는 쪽이 다시 칠한다. 인자는 지금 손이 가 있는 줄.</param>
     /// <param name="open">고를 수 있는 줄인지. 없으면 다 된다.</param>
     public DragPick(UIElement host, IReadOnlyList<FrameworkElement> rows, Func<int, bool> isOn,
-                    Action<int, bool> set, Action<int> changed, Func<int, bool>? open = null)
+                    Action<int, bool> set, Action<int> changed, Func<int, bool>? open = null, bool exclusive = false)
     {
+        _exclusive = exclusive;
         _host = host;
         _rows = rows;
         _isOn = isOn;
@@ -61,6 +68,12 @@ internal sealed class DragPick
 
         _before = [.. Enumerable.Range(0, _rows.Count).Select(_isOn)];
         _mode = !_before[index];
+        if (_exclusive && (Keyboard.Modifiers & ModifierKeys.Control) == 0)
+        {
+            // 새로 고르기 — 앞서 고른 것은 다 놓고, 누른 줄부터 끄는 곳까지만 켠다.
+            _before = new bool[_rows.Count];
+            _mode = true;
+        }
         _anchor = _last = index;
         Apply(index);
         _host.CaptureMouse();
