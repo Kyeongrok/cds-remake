@@ -289,7 +289,7 @@ public sealed class TavernGuests
         var maidArt = new HashSet<int>();
         for (int m = 0; m < maids.Count && seats.Count < MaxOnScreen - 1; m++)
         {
-            if (maidBodies != null && m < maidBodies.Count && At(maidBodies[m]) is { } chosen)
+            if (maidBodies != null && m < maidBodies.Count && ArtOrCustom(maidBodies[m], female: true) is { } chosen)
             {
                 maidArt.Add(chosen.Index);
                 seats.Add(new Slot(chosen, -1, Maid: m));
@@ -360,6 +360,10 @@ public sealed class TavernGuests
 
     /// <summary>손님 그림 번호로 한 장 — 범위 밖이면 null.</summary>
     public Guest? At(int index) => index >= 0 && index < _guests.Length ? _guests[index] : null;
+
+    /// <summary>원본 손님 그림이면 그것, 원본 밖 번호면 따로 그려 넣은 그림(<see cref="Custom"/>). 없으면 null.</summary>
+    public Guest? ArtOrCustom(int index, bool female) =>
+        At(index) ?? (index >= _guests.Length ? Custom(index, female) : null);
 
     /// <summary>여자 손님 그림 전부(문화권 가리지 않고, 번호 차례) — 여급 전신 그림을 고를 때 쓴다.</summary>
     public IReadOnlyList<Guest> Women => [.. _guests.Where(g => g.Female)];

@@ -100,7 +100,7 @@ public sealed class BarmaidTable
     /// </param>
     public readonly record struct Barmaid(
         int Id, string Name, int City, int Face, int Zodiac, int Blood,
-        int Fortune, int Personality, int Tongues, int Year, int Age = NoAge)
+        int Fortune, int Personality, int Tongues, int Year, int Age = NoAge, int Body = -1)
     {
         /// <summary>그해의 나이(<c>0x00479770</c> = 표 <c>+0x08</c> + 지금 해 - 1480).</summary>
         public int AgeIn(int year) => (Age == NoAge ? WorkFrom - (Year - FirstYear) : Age) + year - FirstYear;
@@ -166,6 +166,13 @@ public sealed class BarmaidTable
     /// <summary>그 사람. 없으면 null.</summary>
     public Barmaid? Find(int id) =>
         id >= 0 && id < _rows.Count ? Barmaids[id] : null;
+
+    /// <summary>
+    /// 그 여급이 술집에 서는 전신 그림(손님 번호) — 개발 창에서 씌운 것이 먼저, 그다음 더한 여급의 제 그림(<see cref="Barmaid.Body"/>,
+    /// <c>asset/guest/guest-번호.png</c>). 둘 다 없으면 −1 이고 문화권 그림에서 씨앗으로 고른다.
+    /// </summary>
+    public static int BodyOf(in Barmaid her) =>
+        BarmaidEdits.BodyOf(her.Id) is >= 0 and var edited ? edited : her.Body;
 
     /// <summary>그 마을 술집에 서는 사람들.</summary>
     public List<Barmaid> InCity(int cityId) => [.. Barmaids.Where(b => b.City == cityId)];

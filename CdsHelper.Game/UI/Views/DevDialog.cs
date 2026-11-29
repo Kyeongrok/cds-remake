@@ -1235,7 +1235,9 @@ public sealed partial class DevDialog : GameWindow
                 RenderOptions.SetBitmapScalingMode(full, BitmapScalingMode.NearestNeighbor);
                 DockPanel.SetDock(full, Dock.Right);
                 row.Children.Add(full);
-                var own = guests.MaidArt(cultureOf?.Invoke(her.City), TavernGuests.MaidSeed(her.City, her.Id));
+                // 더한 여급(선금 따위)은 제 그림이 기본이다.
+                var own = (her.Body >= 0 ? TavernGuests.Custom(her.Body, true) : null)
+                          ?? guests.MaidArt(cultureOf?.Invoke(her.City), TavernGuests.MaidSeed(her.City, her.Id));
                 line.Children.Add(BodyEditor(her.Id, own, full));
             }
             row.Children.Add(line);

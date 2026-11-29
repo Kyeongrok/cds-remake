@@ -746,7 +746,7 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
 
         foreach (var seat in book.Seat(_culture, keys, [.. maids.Select(m => TavernGuests.MaidSeed(_cityId, m.Id))],
                                        scale: _game.CityRows?.ScaleOf(_cityId) ?? -1,
-                                       maidBodies: [.. maids.Select(m => BarmaidEdits.BodyOf(m.Id))]))
+                                       maidBodies: [.. maids.Select(m => BarmaidTable.BodyOf(m))]))
         {
             var bgra = book.TryGetBgra(seat.Art);
             if (bgra == null) continue;
