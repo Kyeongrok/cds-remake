@@ -135,10 +135,14 @@ public sealed partial class DevDialog : GameWindow
         var tests = new StackPanel { Margin = new Thickness(12, 10, 12, 4) };
         // 게임 값을 고치는 줄은 개발 기록(HardcoreRules.Mark → Player.DevMarks)에 남는다 — 세이브 봉인에 함께 묶인다.
         // 보기만 하는 것(색 · 좌표 겹쳐 보기 · 창 열기)은 안 남긴다(요청).
-        rows.Children.Add(Row("소지금", _gold, GoldStep, v => { _player.SetGold(v); Engine.HardcoreRules.Mark("dev:gold", _player); }));
-        rows.Children.Add(Row("명성", _fame, FameStep, v => { _player.Fame = v; Engine.HardcoreRules.Mark("dev:fame", _player); }));
-        rows.Children.Add(YearRow(options.YearChanged));
-        rows.Children.Add(ShipRow());
+        // 소지금 · 명성 · 연도 · 배는 「에디터」 탭 맨 위에 둔다(요청) — 주인공 값을 고치는 줄이라 그쪽이 맞다.
+        UIElement[] playerRows =
+        [
+            Row("소지금", _gold, GoldStep, v => { _player.SetGold(v); Engine.HardcoreRules.Mark("dev:gold", _player); }),
+            Row("명성", _fame, FameStep, v => { _player.Fame = v; Engine.HardcoreRules.Mark("dev:fame", _player); }),
+            YearRow(options.YearChanged),
+            ShipRow(),
+        ];
         rows.Children.Add(EffectRow());
         rows.Children.Add(SpouseRow(options.Barmaids, options.Faces, options.CityName));
 
@@ -234,7 +238,7 @@ public sealed partial class DevDialog : GameWindow
                 VerticalAlignment = VerticalAlignment.Center,
             });
             line.Children.Add(GameUi.PushButton(label + "…", () => { Close(); go(); }, 180));
-            rows.Children.Add(line);
+            tests.Children.Add(line);   // 「테스트」 탭으로 옮겼다(요청)
         }
 
         // 퀘스트 — 개인 이야기의 진행값과 지금 파트의 발동 조건을 풀어 본다.
@@ -424,9 +428,9 @@ public sealed partial class DevDialog : GameWindow
         var toolColors = ColorsPage(editor: true);
         var pages = new List<(string, FrameworkElement)> { ("일반", rows), ("테스트", tests) };
         // 「에디터」 탭 — 지금 게임 주인공의 능력치 · 기능 · 언어(버그 리포트 #35).
-        pages.Add(("에디터", PlayerEditorPage()));
-        // 「특수템추가」 탭 — 잠수폭탄 · 속사포 · 작렬탄 · 특수 선수상을 주인공 소지품에 바로 넣는다(버그 리포트 #37).
-        pages.Add(("특수템추가", SpecialItemsPage(options.Items, options.GameLoaded())));
+        // 「특수템추가」(잠수폭탄 · 속사포 · 작렬탄 · 특수 선수상을 소지품에 바로 넣는다, 버그 리포트 #37)는 그 안의 탭이다(요청).
+        pages.Add(("에디터", SubTabs(("주인공", PlayerEditorPage(playerRows)),
+                                    ("특수템추가", SpecialItemsPage(options.Items, options.GameLoaded())))));
         if (options.Discoveries is { } table)
         {
             pages.Add(("발견물", FindsPage(table, options.EventDone)));
@@ -443,8 +447,8 @@ public sealed partial class DevDialog : GameWindow
         pages.Add(("선박", ShipsPage()));
         pages.Add(("대항2", dh2));
         pages.Add(("애드온", addOns));
-        pages.Add(("색", colors));
-        pages.Add(("편집기 색", toolColors));
+        // 「편집기 색」은 「색」 안의 탭이다(요청).
+        pages.Add(("색", SubTabs(("게임 화면", colors), ("편집기", toolColors))));
         stack.Children.Add(Tabs(options.StartTab, [.. pages]));
         foreach (var (_, page) in pages) stack.Children.Add(page);
         stack.Children.Add(buttons);
@@ -627,6 +631,15 @@ public sealed partial class DevDialog : GameWindow
 
         pick.SelectedIndex = 0;
         return page;
+    }
+
+    /// <summary>탭 안의 탭 — 머리 줄과 판들을 한 덩이로 묶는다(<see cref="Tabs"/> 와 같은 모양).</summary>
+    private static FrameworkElement SubTabs(params (string Text, FrameworkElement Page)[] pages)
+    {
+        var box = new StackPanel();
+        box.Children.Add(Tabs(null, pages));
+        foreach (var (_, page) in pages) box.Children.Add(page);
+        return box;
     }
 
     /// <summary>탭 머리 — 누른 쪽 판만 보이고 머리는 밝게 선다(<see cref="ModDialog"/> 와 같은 모양).</summary>
