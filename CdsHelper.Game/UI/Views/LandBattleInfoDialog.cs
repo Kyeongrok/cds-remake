@@ -32,7 +32,11 @@ internal sealed class LandBattleInfoDialog : InfoDialog
     private readonly LandBattle _battle;
     private readonly Grid _columns = new() { Margin = new Thickness(-6, 0, -6, 0) };
 
-    public LandBattleInfoDialog(LandBattle battle)
+    /// <param name="autoCharge">
+    /// 「자동 돌격」 단추 — 지금 켜졌는지 읽고(Get) 바꾼다(Set). 켜 두면 공격명령 차림표를 건너뛰고 돌격을 고른다(요청, 원본에 없다).
+    /// null 이면 단추가 없다.
+    /// </param>
+    public LandBattleInfoDialog(LandBattle battle, (Func<bool> Get, Action<bool> Set)? autoCharge = null)
     {
         _battle = battle;
         var columns = _columns;
@@ -45,7 +49,15 @@ internal sealed class LandBattleInfoDialog : InfoDialog
         // 제목 아래 가로줄(0x004447F0).
         body.Children.Add(new Border { Height = 1, Background = Ink, Margin = new Thickness(-6, 0, -6, 0) });
         body.Children.Add(columns);
-        Build("육상전 전황정보", body, BoardWidth, BoardHeight);
+        if (autoCharge is not { } auto)
+        {
+            Build("육상전 전황정보", body, BoardWidth, BoardHeight);
+            return;
+        }
+        string Caption() => auto.Get() ? "자동 돌격 : 켬" : "자동 돌격 : 끔";
+        var toggle = new GameButton(Caption(), width: 150);
+        toggle.Run = () => { auto.Set(!auto.Get()); toggle.Text = Caption(); };
+        Build("육상전 전황정보", body, BoardWidth, BoardHeight, toggle);
     }
 
     /// <summary>

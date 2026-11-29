@@ -351,6 +351,19 @@ internal sealed class LandBattleScene : GameWindow
     /// <summary>떠 있는 부대 정보 창(<c>+0x134</c>)과 전황정보 창(<c>+0x138</c>).</summary>
     private Window? _unitInfo, _fieldInfo;
 
+    /// <summary>전황정보 창의 「자동 돌격」 — 켜 두면 이 싸움 동안 공격명령을 묻지 않고 돌격을 고른다(요청).</summary>
+    private bool _autoCharge;
+
+    /// <summary>전황정보 창에 넘기는 「자동 돌격」 단추의 읽기 · 바꾸기.</summary>
+    /// <remarks>
+    /// 자동 돌격 중에는 공격명령 차림표가 안 떠 「기능명령 → 정보」로 창을 다시 열 길이 없다 — 그래서 창을 닫으면 자동 돌격도 끈다.
+    /// 턴이 도는 동안(몸짓 · 줄 내기)은 창이 살아 있어 단추로 끌 수 있다.
+    /// </remarks>
+    private (Func<bool> Get, Action<bool> Set) AutoChargeSwitch => (() => _autoCharge, on => _autoCharge = on);
+
+    /// <summary>전황정보 창을 띄울 때 — 닫히면 자동 돌격을 끈다(<see cref="AutoChargeSwitch"/>).</summary>
+    private void OffWhenClosed(Window box) => box.Closed += (_, _) => _autoCharge = false;
+
     /// <summary>설정 「육상전 전황정보 늘 보기」로 띄운 창을 이번 싸움에서 손으로 닫았는지 — 닫았으면 다시 안 띄운다.</summary>
     private bool _fieldInfoDismissed;
 
@@ -365,7 +378,7 @@ internal sealed class LandBattleScene : GameWindow
         if (_fieldInfo is LandBattleInfoDialog { IsVisible: true } open) { open.Refresh(); return; }
         if (_fieldInfoDismissed) return;
 
-        var box = new LandBattleInfoDialog(_battle) { Owner = this, ShowActivated = false };
+        var box = new LandBattleInfoDialog(_battle, AutoChargeSwitch) { Owner = this, ShowActivated = false };
         box.WindowStartupLocation = WindowStartupLocation.Manual;
         box.Loaded += (_, _) =>
         {
@@ -377,6 +390,7 @@ internal sealed class LandBattleScene : GameWindow
         box.Closed += (_, _) => { if (!closing) _fieldInfoDismissed = true; };
         _fieldInfo = box;
         BackToMenu(box);
+        OffWhenClosed(box);
         box.Show();
     }
 
@@ -457,9 +471,10 @@ internal sealed class LandBattleScene : GameWindow
             if (pick == 0) Animation();
             else if (pick == 1)
             {
-                var box = new LandBattleInfoDialog(_battle) { Owner = this };
+                var box = new LandBattleInfoDialog(_battle, AutoChargeSwitch) { Owner = this };
                 _fieldInfo = box;
                 BackToMenu(box);
+                OffWhenClosed(box);
                 box.Show();
             }
         }
@@ -526,6 +541,9 @@ internal sealed class LandBattleScene : GameWindow
 
             // 들싸움 첫 턴에는 아예 안 묻고 통상공격으로 간다(0x00449C00).
             if (!_battle.AsksOrder) return LandBattle.Normal;
+
+            // 전황정보 창의 「자동 돌격」을 켰으면 묻지 않고 돌격이다(요청, 원본에 없다). 끄면 다음 턴부터 다시 묻는다.
+            if (_autoCharge) return LandBattle.Charge;
 
             _boardLive = true;
             return ChoiceDialog.Pick(this, $" {LandBattle.OrderTitle} ",
