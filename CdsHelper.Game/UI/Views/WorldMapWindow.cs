@@ -2980,6 +2980,8 @@ public sealed class WorldMapWindow : Window
         // 누적 캐릭터가 옛 공략을 되짚으면 그 도시가 그 나라로 넘어가고 알림이 뜬다(0x00409A7E).
         replay.Captured = (person, city, nation) =>
         {
+            // 이미 그 나라 땅이면(역사 항해자가 먼저 넘겼다) 알리지 않는다 — 같은 공략 알림이 두 번 뜬다(제보 #97).
+            if (_game.CityRows?.NationOf(city) == nation) return;
             Engine.Market.CityHistory.ChangeNation(_game.Player, _game.CityRows, _game.Nations, city, nation);
             string who = world.People.FirstOrDefault(r => r.Id == person)?.Name ?? "";
             string town = _game.CityName(city);

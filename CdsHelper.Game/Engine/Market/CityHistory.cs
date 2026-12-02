@@ -273,8 +273,11 @@ public sealed class CityHistory
                 if (p[i + 4] == 0x18 && value < CityState.Names.Length) player.SetCityState(city, value);
                 else if (p[i + 4] == 0x00 && value < NationTable.Count)
                 {
+                    // 원본 대본은 같은 도시를 여러 사람이 몇 달 간격으로 거듭 넘긴다(도시 154 — 1507/12 · 1508/1,
+                    // 도시 102 — 1505/8 둘 · 1505/9). 이미 그 나라 것이면 알리지 않는다 — 원본과 다르다(제보 #97: 두 번 떴다).
+                    bool already = cities?.NationOf(city) == value;
                     ChangeNation(player, cities, nations, city, value);
-                    captured?.Invoke(city);
+                    if (!already) captured?.Invoke(city);
                 }
             }
             return;
