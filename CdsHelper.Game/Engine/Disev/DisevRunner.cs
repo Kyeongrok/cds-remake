@@ -1859,7 +1859,7 @@ public sealed class DisevRunner
                     });
                 break;
             case 17:                             // 명성
-                player.Fame = Math.Clamp(player.Fame + by, 0, Sea.FleetRaid.MaxRenown);
+                player.Fame = Math.Clamp(player.Fame + by, 0, Sea.FleetRaid.MaxFame);
                 if (by < 0) NoticeDialog.Show(_owner, $"명성이 {-by} 내려갔다");
                 else if (by > 0) NoticeDialog.Show(_owner, $"명성이 {by} 올라갔다");
                 break;

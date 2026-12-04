@@ -479,7 +479,8 @@ public sealed class Player
     /// 원본은 <c>0x004800E0</c> 이 어느 길로 오르내리든 0..99999 로 자른다 — 발견물 발표·전투처럼
     /// 따로 자르지 않던 자리도 여기서 잘리게 한다(10만을 넘었다가 사건에서 99999 로 떨어지던 것).
     /// </remarks>
-    public int Fame { get => _fame; set => _fame = Math.Clamp(value, 0, MaxRenown); }
+    /// 우리는 명성 끝을 한 자리 늘려 0..999999 로 자른다(<see cref="MaxFame"/>, 요청). 악명은 원본 그대로다.
+    public int Fame { get => _fame; set => _fame = Math.Clamp(value, 0, MaxFame); }
     private int _fame;
 
     /// <summary>지금 날짜. 기술을 배우면 그만큼 달이 넘어간다.</summary>
@@ -1278,8 +1279,11 @@ public sealed class Player
     /// <summary>매달 1일 줄어드는 악명(<c>0x0047CFD1</c> 의 <c>push -0x1e</c>).</summary>
     public const int InfamyDecayPerMonth = 30;
 
-    /// <summary>명성·악명의 끝(<c>0x004800E0</c> 이 0..99999 로 자른다).</summary>
+    /// <summary>악명의 끝(<c>0x004800E0</c> 이 0..99999 로 자른다).</summary>
     private const int MaxRenown = 99_999;
+
+    /// <summary>명성의 끝. 원본은 악명과 같은 99999 인데 한 자리 늘렸다(요청).</summary>
+    public const int MaxFame = 999_999;
 
     /// <summary>이스터에그 이름(<c>0x00539258</c>)과 달마다 주는 금화(<c>0x0047D00C</c> 의 <c>push 0x2710</c>).</summary>
     private const string Rage = "울컥";

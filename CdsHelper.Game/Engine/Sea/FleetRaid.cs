@@ -149,8 +149,11 @@ public static class FleetRaid
     /// <summary>내 기함이 퇴각했을 때 얹는 악명 — 플래그 0 이면 +200. 명성은 없다.</summary>
     public const int FleeInfamy = 200;
 
-    /// <summary>명성·악명의 끝(<c>0x004800E0</c> 이 0..99999 로 자른다).</summary>
+    /// <summary>악명의 끝(<c>0x004800E0</c> 이 0..99999 로 자른다).</summary>
     public const int MaxRenown = 99_999;
+
+    /// <summary>명성의 끝 — 원본 99999 에서 한 자리 늘렸다(<see cref="CdsHelper.Support.Local.Models.Player.MaxFame"/>, 요청).</summary>
+    public const int MaxFame = CdsHelper.Support.Local.Models.Player.MaxFame;
 
     /// <summary>
     /// 전리품(<c>0x00435666</c>) — 꺾은 배가 하나라도 있을 때만.

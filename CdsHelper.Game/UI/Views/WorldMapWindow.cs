@@ -2493,7 +2493,7 @@ public sealed class WorldMapWindow : Window
               $"{(lon >= 0 ? "동" : "서")}경 {Math.Abs(lon),3:F0}  "
             : "위도 ---′ 경도 ---′";
         _purse.Text = $"소지금{_game.Player.Gold,6}닢";
-        _fame.Text = $"명성{_game.Player.Fame,6}";
+        _fame.Text = $"명성{_game.Player.Fame,7}";   // 명성 끝이 여섯 자리(999999)라 한 칸 더 띄운다
         _tired.Text = $"피로도{_game.Player.Fatigue,4}";
         // 게임 서식 그대로다 — 「규칙%4d」(0x0056BFB0) · 「풍향: %s/풍속:%d」(0x0056BFF8) ·
         // 「해류: %s/속도:%d」(0x0056C010) · 「HP:%4d」(0x005692AC).
@@ -6631,7 +6631,7 @@ public sealed class WorldMapWindow : Window
                 // 예전에는 남의 나라 배와 싸우고 「악명이 0 올라갔다!」가 떴다.
                 if (fame > 0)
                 {
-                    player.Fame = Math.Min(FleetRaid.MaxRenown, player.Fame + fame);
+                    player.Fame = Math.Min(FleetRaid.MaxFame, player.Fame + fame);
                     ConfirmDialog.Tell(board, $"명성이 {fame} 올라갔다{bang}", Title);
                 }
                 if (infamy > 0)
