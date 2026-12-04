@@ -113,11 +113,16 @@ public sealed class DiscoveryDialog : GameWindow
         // 발견 알림이라도 글이 좁은 창 한 줄에 안 들면 해설만큼 넓히고 좌우를 더 띄운다 — 272 폭에 가두면 한 줄이
         // 열여섯 자쯤에서 꺾여 그림 밑에 좁고 긴 상자가 섰다(더해 넣은 대본의 긴 해설, 요청).
         double narrowText = MinWidth_ - SidePad * 2 - EdgeThickness * 2;
-        bool wide = comment || (GameUi.Font?.TextWidth(text) ?? 0) > narrowText;
+        double textWidth = GameUi.Font?.TextWidth(text) ?? 0;
+        bool wide = comment || textWidth > narrowText;
         double side = wide && !comment ? WideSidePad : SidePad;
+        // 해설은 늘 넓게 펴지만, 넘친 발견 알림은 글 길이만큼만 넓힌다 — 한 줄짜리가 조금 넘쳤다고
+        // 해설 폭(예순두 칸)까지 펴면 글 양옆이 텅 빈 긴 상자가 섰다(산타 마리아 델 피오레 대성당 · 결혼, 요청).
+        double textRoom = comment ? CommentCells * CellWidth
+                                  : Math.Min(CommentCells * CellWidth, CellsWidth(text));
         var stack = new StackPanel
         {
-            Width = wide ? CommentCells * CellWidth + side * 2 + EdgeThickness * 2 : MinWidth_,
+            Width = wide ? Math.Max(MinWidth_, textRoom + side * 2 + EdgeThickness * 2) : MinWidth_,
         };
 
         // 해설은 여러 줄이라 왼쪽에 붙이고, 발견 알림은 한 줄이라 가운데다.
@@ -339,6 +344,14 @@ public sealed class DiscoveryDialog : GameWindow
 
     /// <summary>글자 한 칸 — 한글 한 자가 두 칸이다.</summary>
     private const double CellWidth = 8;
+
+    /// <summary>글 한 줄이 먹는 칸 폭 — <see cref="Wrap"/> 과 같은 셈이다.</summary>
+    private static double CellsWidth(string text)
+    {
+        double used = 0;
+        foreach (char c in text) used += c < 0x80 ? CellWidth : CellWidth * 2;
+        return used;
+    }
 
     /// <summary>칸 너비에 맞춰 끊는다.</summary>
     private static List<string> Wrap(string text, double width)
