@@ -48,7 +48,8 @@ public sealed class GoodsTrend
     ///     유럽(문화권 0~2)   y&gt;=0: max(70-y, 40)%  · x&gt;=0: max(95-x, 75)%  · 둘 다 모르면 그대로
     ///     이슬람·인도(4·5)   y&gt;=0: min(130+y,150)% · x&gt;=0: min(105+x,125)% · 둘 다 모르면 그대로
     ///     동남아(8)          y&gt;=0: min(5y+15, 200)% · 모르면 1/10
-    ///   커피·담배·카카오·차  유럽(0~2)에서만 — 알면 min(3y+30, 200)%, 모르면 30%
+    ///   커피·담배·카카오·차  유럽(0~2)에서만 — 알면 min(10y+50, 200)%, 모르면 30%
+    ///     원본은 min(3y+30, 200)% — 발표해도 기준가까지 24년이 걸려 너무 쌌다(제보 #103, 요청으로 완화)
     /// </code>
     /// </remarks>
     public int Adjust(Player player, int culture, GoodsTable.Goods goods, int basis)
@@ -71,7 +72,7 @@ public sealed class GoodsTrend
 
         if (!NewWorldGoods.Contains(goods.Name) || culture is < 0 or > 2) return basis;
         int years = YearsSince(player, goods.Name);
-        return years < 0 ? basis * 30 / 100 : Math.Min(3 * years + 30, 200) * basis / 100;
+        return years < 0 ? basis * 30 / 100 : Math.Min(10 * years + 50, 200) * basis / 100;
     }
 
     /// <summary>그 발견물을 보고·발표한 뒤 지난 햇수(0 밑은 0). 아무도 안 했으면 -1.</summary>

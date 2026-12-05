@@ -66,6 +66,25 @@ public sealed class TradeTable
     /// <summary>연결 내륙도시들("세비야 → 톨레도").</summary>
     public IReadOnlyList<int> InlandOf(int city) => city >= 0 && city < _s.Inland.Length ? _s.Inland[city] : [];
 
+    /// <summary>그 내륙 도시를 끼고 있는 항구들(<see cref="InlandOf"/> 를 거꾸로 — 톨레도 → 세비야). 없으면 빈 목록.</summary>
+    public IReadOnlyList<int> HarborsOf(int inland)
+    {
+        if (_harbors == null)
+        {
+            var map = new Dictionary<int, List<int>>();
+            for (int city = 0; city < _s.Inland.Length; city++)
+                foreach (int i in _s.Inland[city])
+                {
+                    if (!map.TryGetValue(i, out var list)) map[i] = list = [];
+                    list.Add(city);
+                }
+            _harbors = map;
+        }
+        return _harbors.TryGetValue(inland, out var found) ? found : [];
+    }
+
+    private Dictionary<int, List<int>>? _harbors;
+
     /// <summary>도시 제 특산품 종류. 없으면 -1.</summary>
     public int SpecialOf(int city) => city >= 0 && city < _s.Special.Length ? _s.Special[city] : -1;
 

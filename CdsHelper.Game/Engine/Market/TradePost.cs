@@ -365,6 +365,11 @@ public sealed class TradePost
     /// <summary>
     /// 한도까지 찬 재고 — 공통품은 규모로, 특산품은 등급으로 표를 탄다(<c>0x004299A0</c>).
     /// 원본은 특산품이 등급만 타서 투자로 도시가 자라도 그대로다. 우리는 등급과 규모 가운데 큰 쪽을 탄다(요청).
+    /// <para>
+    /// 내륙 도시(톨레도 · 카노 · 예루살렘 따위)는 투자할 교역소가 없어 그 특산품 재고를 키울 길이 없었다(제보 #103).
+    /// 그래서 끼고 있는 항구가 <b>처음보다 자란 칸 수</b>만큼 내륙 특산품 등급도 올린다 — 세비야를 두 칸 키우면
+    /// 톨레도 대포가 두 칸 는다. 항구를 여럿 끼면 가장 많이 자란 항구를 따른다.
+    /// </para>
     /// </summary>
     private int[] FullStock(Player player, int city)
     {
@@ -372,9 +377,20 @@ public sealed class TradePost
         int scale = _cities?.ScaleOf(city) ?? 0;
         int common = Cap(scale);
         for (int i = 0; i < TradeTable.CommonSlots; i++) cells[i] = common;
-        cells[SpecialCell] = _table.SpecialOf(city) >= 0 ? Cap(Math.Max(_table.SpecialGradeOf(city), scale)) : 0;
+        cells[SpecialCell] = _table.SpecialOf(city) >= 0
+            ? Cap(Math.Max(_table.SpecialGradeOf(city) + HarborGrowth(city), scale)) : 0;
         cells[MonthCell] = MonthKey(player.Date);
         return cells;
+    }
+
+    /// <summary>그 내륙 도시를 끼고 있는 항구들이 처음 규모보다 자란 칸 수 가운데 가장 큰 것. 항구가 없거나 안 자랐으면 0.</summary>
+    private int HarborGrowth(int inland)
+    {
+        if (_cities == null) return 0;
+        int best = 0;
+        foreach (int harbor in _table.HarborsOf(inland))
+            best = Math.Max(best, _cities.ScaleOf(harbor) - _cities.StartScaleOf(harbor));
+        return best;
     }
 
     private static int Cap(int index) => StockCaps[Math.Clamp(index, 0, StockCaps.Length - 1)];
