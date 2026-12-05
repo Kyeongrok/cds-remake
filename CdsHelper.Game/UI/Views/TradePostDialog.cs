@@ -96,6 +96,12 @@ public sealed class TradePostDialog : GameWindow
         _city = city;
         _cityName = cityName;
 
+        // 매매 창을 열면 딸린 내륙 도시(바스라 ← 바그다드, 호르무즈 ← 사마르칸트 따위)를 알게 된다(제보 #104) — 그 특산품이
+        // 이 항구에 들어온다. 도시정보를 볼 때(CityPicView.ShowCityInfo)와 같다. 원본은 항해 중 시야(0x0048D98F)로만 알아,
+        // 바다에서 먼 내륙 도시 특산품은 도시정보를 한 번 열기 전까지 줄이 안 섰다.
+        foreach (int inland in post.InlandOf(city))
+            if (game.CityStanding(inland)) _player.Know(inland);
+
         Title = "매매";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
