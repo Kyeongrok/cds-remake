@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 
 namespace CdsHelper.Game.Local.Helpers;
 
@@ -47,6 +47,81 @@ public sealed class ItemTable
         "교역품·미술품", "조각상", "서적·유물", "동물",
     ];
 
+    /// <summary>
+    /// <b>화면에 보이는 분류</b> — 원본 분류 「교역품·미술품」(5)을 교역품 · 미술품 · 지도로, 「서적·유물」(7)을 서적 · 유물로
+    /// 나눈 열두 가지(요청).
+    /// </summary>
+    /// <remarks>
+    /// 게임 셈은 원본 분류 번호(<see cref="Record.Category"/>)를 그대로 본다 — 보고 때 후원자가 돌려주는 책(분류 7,
+    /// <c>0x004113F5</c>) · 자택 사진 사건(분류 7, <c>0x0046044A</c>)이 그렇다. 그래서 번호는 건드리지 않고 이름만 나눈다.
+    /// 원본 아이템은 <see cref="TradeGoodsIds"/> · <see cref="MapIds"/> · <see cref="RelicIds"/> 로, 사람이 지은 아이템은
+    /// 제 <see cref="Record.Sub"/> 로 가른다.
+    /// </remarks>
+    public static readonly string[] ShownCategories =
+    [
+        "발명품", "선물·보석", "항해도구", "무기", "방어구",
+        "교역품", "미술품", "지도", "조각상", "서적", "유물", "동물",
+    ];
+
+    /// <summary>
+    /// 분류 5 의 갈래(<see cref="Record.Sub"/>) — 교역품 · 미술품 · 지도 · 유물. 유물은 화면에서 분류 7 의 유물과 한 칸에 든다
+    /// (투탄카멘의 마스크처럼 원본이 교역품·미술품에 넣은 유물). 셈은 분류 5 그대로라 보고 때 후원자가 돌려주지 않는다.
+    /// </summary>
+    public const int SubTrade = 0, SubArt = 1, SubMap = 2, SubArtifact = 3;
+
+    /// <summary>분류 7 의 갈래(<see cref="Record.Sub"/>) — 서적 · 유물.</summary>
+    public const int SubBook = 0, SubRelic = 1;
+
+    /// <summary>분류 5(교역품·미술품) 가운데 <b>교역품</b>인 원본 아이템 — 식물 · 씨앗 · 향수 · 직물 · 약재 · 어음.</summary>
+    public static readonly HashSet<int> TradeGoodsIds =
+    [
+        133, 134, 135, 136, 137, 158, 159, 161, 162, 163, 164,
+        186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197,
+        199, 200, 201, 202, 203, 204, 211, 212,
+    ];
+
+    /// <summary>분류 5 가운데 <b>지도</b>인 원본 아이템 — 아프리카 남단의 지도부터 북쪽 해협해도까지 열두 장.</summary>
+    public static readonly HashSet<int> MapIds = [172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183];
+
+    /// <summary>분류 5 가운데 화면에 <b>유물</b>로 보이는 원본 아이템 — 투탄카멘의 마스크(요청).</summary>
+    public static readonly HashSet<int> ArtifactIds = [82];
+
+    /// <summary>분류 7(서적·유물) 가운데 <b>유물</b>인 원본 아이템 — 로제타석 · 슈메르의 점토판 · 잉카의 키프. 나머지는 서적이다.</summary>
+    public static readonly HashSet<int> RelicIds = [83, 112, 126];
+
+    /// <summary>원본 아이템의 갈래 — 분류 5 는 교역품 · 지도 표에 없으면 미술품, 분류 7 은 유물 표에 있으면 유물.</summary>
+    public static int OriginalSub(int id, int category) => category switch
+    {
+        5 => MapIds.Contains(id) ? SubMap : TradeGoodsIds.Contains(id) ? SubTrade : ArtifactIds.Contains(id) ? SubArtifact : SubArt,
+        7 => RelicIds.Contains(id) ? SubRelic : SubBook,
+        _ => 0,
+    };
+
+    /// <summary>원본 분류와 갈래로 화면 분류 차례(<see cref="ShownCategories"/>)를 낸다.</summary>
+    public static int ShownIndex(int category, int sub) => category switch
+    {
+        >= 0 and < 5 => category,
+        5 => sub switch { SubArt => 6, SubMap => 7, SubArtifact => 10, _ => 5 },
+        6 => 8,
+        7 => sub == SubRelic ? 10 : 9,
+        8 => 11,
+        _ => -1,
+    };
+
+    /// <summary>화면 분류 차례에서 원본 분류 번호와 갈래로 되돌린다.</summary>
+    public static (int Category, int Sub) FromShown(int shown) => shown switch
+    {
+        >= 0 and < 5 => (shown, 0),
+        5 => (5, SubTrade),
+        6 => (5, SubArt),
+        7 => (5, SubMap),
+        8 => (6, 0),
+        9 => (7, SubBook),
+        10 => (7, SubRelic),
+        11 => (8, 0),
+        _ => (0, 0),
+    };
+
     /// <summary>무기 · 방어구 분류(<see cref="CategoryNames"/> 의 차례).</summary>
     public const int WeaponCategory = 3, ArmorCategory = 4;
 
@@ -69,8 +144,15 @@ public sealed class ItemTable
     /// </remarks>
     [method: JsonConstructor]
     public readonly record struct Record(
-        int Id, string Name, int Pic, int BuyList, int SellList, int Effect, int Category, int Hint = -1)
+        int Id, string Name, int Pic, int BuyList, int SellList, int Effect, int Category, int Hint = -1, int Sub = 0)
     {
+        /// <summary>
+        /// 화면 분류 차례(<see cref="ShownCategories"/>). 사람이 지은 아이템은 제 <see cref="Sub"/> 를, 원본 · 더한 아이템은
+        /// <see cref="OriginalSub"/> 를 본다.
+        /// </summary>
+        [JsonIgnore]
+        public int Shown => ShownIndex(Category, Id >= UserItems.NumberBase ? Sub : OriginalSub(Id, Category));
+
         /// <summary>그림이 있는지 — 사람이 지은 아이템(<see cref="UserItems"/>)은 그림 번호가 제 아이템 번호다.</summary>
         [JsonIgnore] public bool HasPic => Pic >= 0 && Pic <= MaxPic || UserItems.HasPicture(Pic);
 
@@ -84,7 +166,7 @@ public sealed class ItemTable
         {
             (0, 3) => "식품",
             (0, 4) => "방어구",
-            _ => Category >= 0 && Category < CategoryNames.Length ? CategoryNames[Category] : "",
+            _ => Shown >= 0 ? ShownCategories[Shown] : "",
         };
     }
 

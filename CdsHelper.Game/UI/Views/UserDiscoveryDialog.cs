@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -1159,7 +1159,7 @@ public sealed class UserDiscoveryDialog : GameWindow
     /// <summary>「아이템」 탭 — 왼쪽은 지어 둔 아이템, 오른쪽은 고른 아이템의 칸과 그림.</summary>
     private UIElement ItemPage()
     {
-        foreach (string name in ItemTable.CategoryNames) _itemCategory.Items.Add(name);
+        foreach (string name in ItemTable.ShownCategories) _itemCategory.Items.Add(name);   // 교역품 · 미술품 · 지도 · 서적 · 유물을 나눠 보인다
         foreach (string name in UserItems.BackdropNames) _itemBackdrop.Items.Add(name);
         _itemBackdrop.SelectedIndex = UserItems.BackdropParchment;
         _itemBackdrop.SelectionChanged += (_, _) => ShowItemBackdrop();
@@ -1255,7 +1255,7 @@ public sealed class UserDiscoveryDialog : GameWindow
         }
         var e = l.Entry;
         _itemName.Text = e.Name;
-        _itemCategory.SelectedIndex = Math.Clamp(e.Category, 0, _itemCategory.Items.Count - 1);
+        _itemCategory.SelectedIndex = Math.Clamp(ItemTable.ShownIndex(e.Category, e.Sub), 0, _itemCategory.Items.Count - 1);
         _itemBackdrop.SelectedIndex = Math.Clamp(e.Backdrop, 0, _itemBackdrop.Items.Count - 1);
         _itemBuy.Text = $"{e.BuyList}";
         _itemSell.Text = $"{e.SellList}";
@@ -1311,9 +1311,10 @@ public sealed class UserDiscoveryDialog : GameWindow
         if (name.Length == 0) { Tell("아이템 이름이 비었습니다."); return; }
         if (!UniqueItemName(name, e.Uuid)) { Tell($"「{name}」 은 이미 있는 아이템 이름입니다 — 장면에서 이름으로 찾으니 다른 이름을 지어 주세요."); return; }
         if (N(_itemBuy, "살 때 값") is not { } buy || N(_itemSell, "팔 때 값") is not { } sell || N(_itemEffect, "효과") is not { } effect) return;
+        var (category, sub) = ItemTable.FromShown(Math.Max(0, _itemCategory.SelectedIndex));
         var made = e with
         {
-            Name = name, Category = Math.Max(0, _itemCategory.SelectedIndex), BuyList = Math.Max(0, buy), SellList = Math.Max(0, sell),
+            Name = name, Category = category, Sub = sub, BuyList = Math.Max(0, buy), SellList = Math.Max(0, sell),
             Effect = effect, Description = _itemDescription.Text.Trim(), Author = _itemAuthor.Text.Trim(),
             Backdrop = Math.Max(0, _itemBackdrop.SelectedIndex),
         };

@@ -38,6 +38,8 @@ public sealed class BarmaidBookDialog : GameWindow
         Background = GameUi.Back;
         this.DarkScrollBars();
         Fill();
+        // 모드 창처럼 Esc 로 닫는다 — 모양만 모드 창을 따르고 글쇠는 빠져 있었다(요청).
+        KeyDown += (_, e) => { if (e.Key is System.Windows.Input.Key.Escape) { e.Handled = true; Close(); } };
     }
 
     /// <summary>수첩을 새로 짓는다 — 얼굴을 바꾸면 다시 부른다.</summary>

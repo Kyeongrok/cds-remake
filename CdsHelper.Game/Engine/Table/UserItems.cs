@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -40,9 +40,11 @@ public static class UserItems
     /// <param name="BuyList">살 때 정가.</param>
     /// <param name="SellList">팔 때 정가.</param>
     /// <param name="Effect">효과 — 무기 · 방어구면 장비 셈에 든다.</param>
+    /// <param name="Sub">화면 분류의 갈래 — 분류 5 면 0 교역품 · 1 미술품 · 2 지도, 분류 7 이면 0 서적 · 1 유물이다
+    /// (<see cref="ItemTable.ShownCategories"/>). 게임 셈은 <paramref name="Category"/> 만 본다.</param>
     public sealed record Entry(
         string Uuid, string Name, int Category, int BuyList, int SellList, int Effect, string Description,
-        string Author = "", int Version = FormatVersion, int Backdrop = BackdropParchment);
+        string Author = "", int Version = FormatVersion, int Backdrop = BackdropParchment, int Sub = 0);
 
     /// <summary>아이템 그림의 배경 — 그림의 비치는 자리에 깔린다. 양피지가 기본이다(원본 아이템 그림은 양피지째 그려져 있다).</summary>
     public const int BackdropParchment = 0, BackdropNone = 1;
@@ -234,7 +236,7 @@ public static class UserItems
     private static ItemTable.Record ToRecord(Loaded l) =>
         new(l.Id, StandardText.Apply(l.Entry.Name), l.PicturePath != null ? l.Id : -1,
             Math.Max(0, l.Entry.BuyList), Math.Max(0, l.Entry.SellList), l.Entry.Effect,
-            Math.Clamp(l.Entry.Category, 0, ItemTable.CategoryNames.Length - 1));
+            Math.Clamp(l.Entry.Category, 0, ItemTable.CategoryNames.Length - 1), Sub: l.Entry.Sub);
 
     /// <summary>아이템 표 줄들 — 번호 차례.</summary>
     public static IEnumerable<ItemTable.Record> Records => All.Select(ToRecord);

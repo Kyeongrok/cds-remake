@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
@@ -33,7 +33,7 @@ public sealed class ItemPickerDialog : GameWindow
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         _category.Items.Add("모든 분류");
-        foreach (string name in Local.Helpers.ItemTable.CategoryNames) _category.Items.Add(name);
+        foreach (string name in Local.Helpers.ItemTable.ShownCategories) _category.Items.Add(name);
         _category.SelectedIndex = 0;
 
         var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 10, 10, 0) };
@@ -81,7 +81,7 @@ public sealed class ItemPickerDialog : GameWindow
         foreach (var item in _game.Items?.Items ?? [])
         {
             if (item.Name.Length == 0) continue;
-            if (category >= 0 && item.Category != category) continue;
+            if (category >= 0 && item.Shown != category) continue;
             if (want.Length > 0 && !item.Name.Contains(want, StringComparison.OrdinalIgnoreCase) && item.Id.ToString() != want) continue;
             var row = new ListBoxItem { Content = $"{item.Id,3}  {item.Name}  [{item.CategoryName}]", Tag = item.Id };
             _list.Items.Add(row);
