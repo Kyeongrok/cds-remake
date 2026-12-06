@@ -902,15 +902,32 @@ public sealed partial class DevDialog : GameWindow
             Count();
         }
 
-        find.TextChanged += (_, _) =>
+        // 「못 찾은 것만」 — 체크 안 된 줄(못 찾았거나 보고 전)만 남긴다(요청). 거르는 것은 찾기 칸을 고치거나
+        // 이 상자를 누를 때뿐이다 — 줄을 체크하자마자 사라지면 무엇을 눌렀는지 놓친다.
+        var yetOnly = new CheckBox
+        {
+            Content = "못 찾은 것만",
+            Foreground = GameUi.Text,
+            FontSize = 14,
+            Margin = new Thickness(12, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
+
+        void Filter()
         {
             string want = find.Text.Trim();
+            bool yet = yetOnly.IsChecked == true;
             foreach (var (box, row) in boxes)
-                box.Visibility = want.Length == 0 || row.Name.Contains(want, StringComparison.OrdinalIgnoreCase)
-                                 || row.CategoryName.Contains(want) || row.Id.ToString() == want
+                box.Visibility = (want.Length == 0 || row.Name.Contains(want, StringComparison.OrdinalIgnoreCase)
+                                  || row.CategoryName.Contains(want) || row.Id.ToString() == want)
+                                 && (!yet || box.IsChecked != true)
                     ? Visibility.Visible : Visibility.Collapsed;
             Count();
-        };
+        }
+
+        find.TextChanged += (_, _) => Filter();
+        yetOnly.Click += (_, _) => Filter();
 
         // 누르면 보이는 줄이 다 체크였으면 다 풀고, 아니면 다 체크한다. 칸의 모양은 Count 가 다시 맞춘다.
         header.Click += (_, _) =>
@@ -926,6 +943,7 @@ public sealed partial class DevDialog : GameWindow
             VerticalAlignment = VerticalAlignment.Center,
         });
         top.Children.Add(find);
+        top.Children.Add(yetOnly);
         top.Children.Add(count);
         // 사람이 지어 넣는 발견물(UserDiscoveryDialog)은 제목 줄 도시락 「추가 발견물」로 옮겼다(요청).
         page.Children.Add(top);

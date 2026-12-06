@@ -41,6 +41,9 @@ public sealed class PersonMoveDialog : GameWindow
     /// <summary>도시 거르개. 첫 줄 「전체」 뒤로 도시가 선다 — 줄의 Tag 가 도시 번호다.</summary>
     private readonly ComboBox _city = new() { Width = 160, VerticalAlignment = VerticalAlignment.Center };
 
+    /// <summary>직업 거르개. 첫 줄 「전체」 뒤로 인물 밑표에 나오는 직업 이름이 선다 — 줄의 Tag 가 직업 이름이다.</summary>
+    private readonly ComboBox _job = new() { Width = 120, VerticalAlignment = VerticalAlignment.Center };
+
     private readonly TextBox _search = new()
     {
         Width = 170,
@@ -156,6 +159,17 @@ public sealed class PersonMoveDialog : GameWindow
         }
         if (_city.SelectedItem == null) _city.SelectedIndex = 0;
         _city.SelectionChanged += (_, _) => Rebuild();
+
+        // 직업은 밑표가 있는 사람들의 직업 이름을 모아 늘어놓는다. 밑표가 없는 사람(이벤트 · 괴물)은 「전체」에서만 보인다.
+        _job.Items.Add(new ComboBoxItem { Content = "전체", Tag = "" });
+        foreach (string job in world.People
+                     .Select(p => game.PersonTemplates?.Find(p.Id)?.JobName ?? "")
+                     .Where(j => j.Length > 0)
+                     .Distinct()
+                     .OrderBy(j => Lang.T(j), StringComparer.CurrentCulture))
+            _job.Items.Add(new ComboBoxItem { Content = Lang.T(job), Tag = job });
+        _job.SelectedIndex = 0;
+        _job.SelectionChanged += (_, _) => Rebuild();
         _search.TextChanged += (_, _) => Rebuild();
         _hireableOnly.Checked += (_, _) => Rebuild();
         _hireableOnly.Unchecked += (_, _) => Rebuild();
@@ -181,6 +195,13 @@ public sealed class PersonMoveDialog : GameWindow
                     VerticalAlignment = VerticalAlignment.Center,
                 },
                 _city,
+                new TextBlock
+                {
+                    Text = "직업:",
+                    Margin = new Thickness(16, 0, 6, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+                _job,
                 new TextBlock
                 {
                     Text = "이름:",
@@ -415,6 +436,9 @@ public sealed class PersonMoveDialog : GameWindow
             if (_hireableOnly.IsChecked == true &&
                 (person.Id >= PersonTable.MovingEnd || !PersonTable.CanHire(person.Hire)))
                 continue;
+            string jobName = _game.PersonTemplates?.Find(person.Id)?.JobName ?? "";
+            if (_job.SelectedItem is ComboBoxItem { Tag: string wantJob } && wantJob.Length > 0 && jobName != wantJob)
+                continue;
             if (_search.Text.Length > 0 && !person.Name.Contains(_search.Text, StringComparison.OrdinalIgnoreCase))
                 continue;
 
@@ -440,7 +464,7 @@ public sealed class PersonMoveDialog : GameWindow
                              // 무력 — 인물표 능력 셋째 칸(일기토 · 해전이 그대로 쓰는 값, DisevRunner · CityPicView)(건의).
                              $"{Lang.T("무력")} {(person.Stats.Length > 2 ? person.Stats[2] : 0)}",
                              // 직업 — 인물 밑표의 직업 이름(0x00560AA8[직업]). 밑표가 없는 사람(이벤트 · 괴물)은 빈칸이다(건의).
-                             _game.PersonTemplates?.Find(person.Id) is { JobName.Length: > 0 } t ? $"{Lang.T("직업")}: {Lang.T(t.JobName)}" : ""));
+                             jobName.Length > 0 ? $"{Lang.T("직업")}: {Lang.T(jobName)}" : ""));
         }
 
         _grid.ItemsSource = rows;

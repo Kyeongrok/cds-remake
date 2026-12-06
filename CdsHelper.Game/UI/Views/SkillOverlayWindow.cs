@@ -112,11 +112,13 @@ public sealed class SkillOverlayWindow : Window
             : null;
         var skills = GameSettings.ShowSkillOverlay ? SkillBoardDialog.Build(game.Player, people, language: false) : null;
         var tongues = GameSettings.ShowSkillOverlay ? SkillBoardDialog.Build(game.Player, people, language: true) : null;
+        var land = GameSettings.ShowSkillOverlay ? LandLevels(game.Player) : null;
 
         // 도시 창이 다시 활성화될 때마다(대사 창이 닫힐 때마다) 불린다 — 보일 것이 그대로면 판을 다시 짓지 않는다.
         // 새로 지으면 창이 제 크기를 다시 재며 한 번 꿀렁거린다.
         string shown = string.Join("|", new[] { hint ?? "-" }
             .Concat((skills ?? []).Concat(tongues ?? []).Select(i => $"{i.Name}={i.BestLevel}"))
+            .Concat((land ?? []).Select(i => $"L{i.Name}={i.Level}"))
             .Append(skills == null ? "-" : "+"));
         if (shown == _shown) return;
         _shown = shown;
@@ -129,11 +131,18 @@ public sealed class SkillOverlayWindow : Window
         }
 
         // 기능·언어는 제 체크상자가 따로 있다 — 계약 힌트만 켰으면 힌트만 낸다.
-        if (skills != null && tongues != null)
+        if (skills != null && tongues != null && land != null)
         {
             var columns = new StackPanel { Orientation = Orientation.Horizontal };
-            columns.Children.Add(Column("기능", skills));
-            columns.Children.Add(Column("언어", tongues));
+            // 기능 밑에 육상전 값을 따로 둔다 — 위 막대는 부하 넷 중 제일 높은 값이지만
+            // 육상전 병종은 제독과 부관만 견준다(버그 리포트 #110).
+            var left = new StackPanel();
+            left.Children.Add(Column("기능", skills.Select(i => (i.Name, (int)i.BestLevel))));
+            var landColumn = Column("육상전(제독·부관)", land);
+            landColumn.Margin = new Thickness(0, _fontSize * 0.6, _fontSize * 1.2, 0);
+            left.Children.Add(landColumn);
+            columns.Children.Add(left);
+            columns.Children.Add(Column("언어", tongues.Select(i => (i.Name, (int)i.BestLevel))));
             content.Children.Add(columns);
         }
 
@@ -143,9 +152,26 @@ public sealed class SkillOverlayWindow : Window
     /// <summary>지금 판에 보이는 것을 한 줄로 적은 것 — 같으면 다시 안 짓는다.</summary>
     private string? _shown;
 
-    /// <summary>한 갈래(기능·언어) — 이름 · 제일 높은 값을 안에 적은 막대.</summary>
-    private UIElement Column(string title, List<SkillDisplayItem> items)
+    /// <summary>
+    /// 육상전 병종을 가르는 검술 · 사격술 · 포술 — 전투가 쓰는 그대로 <b>제독과 부관 자리(0번)</b>만
+    /// 견준 값이다(<see cref="Engine.Land.LandRoster.For"/>, 원본 <c>0x00446F70</c>). 3 이면 그 갈래가
+    /// 중장기병 · 머스켓총대 · 캐논포병으로, 셋 다 3 이면 제독이 무적제독으로 선다.
+    /// </summary>
+    private static List<(string Name, int Level)> LandLevels(Player player)
     {
+        var roster = Engine.Land.LandRoster.For(player, player.MateInfoAt(0));
+        return
+        [
+            (Skill.Names[Skill.Sword], roster.LevelAt(Engine.Land.LandRoster.Melee)),
+            (Skill.Names[Skill.Shooting], roster.LevelAt(Engine.Land.LandRoster.Shot)),
+            (Skill.Names[Skill.Gunnery], roster.LevelAt(Engine.Land.LandRoster.Cannon)),
+        ];
+    }
+
+    /// <summary>한 갈래(기능·언어·육상전) — 이름 · 값을 안에 적은 막대.</summary>
+    private Grid Column(string title, IEnumerable<(string Name, int Level)> source)
+    {
+        var items = source.ToList();
         var grid = new Grid { Margin = new Thickness(0, 0, _fontSize * 1.2, 0) };
         for (int c = 0; c < 2; c++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -157,14 +183,14 @@ public sealed class SkillOverlayWindow : Window
 
         for (int i = 0; i < items.Count; i++)
         {
-            var item = items[i];
+            var (itemName, itemLevel) = items[i];
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             int row = i + 1;
 
-            var name = Text(item.Name);
+            var name = Text(itemName);
             name.Margin = new Thickness(0, 0, _fontSize * 0.6, 0);
             // 막대 — 3 이 가득이다. 빈 자리는 옅은 반투명이라 바탕이 비친다. 값은 막대 한가운데에 적는다.
-            double full = BarWidth, filled = full * Math.Clamp(item.BestLevel / 3.0, 0, 1);
+            double full = BarWidth, filled = full * Math.Clamp(itemLevel / 3.0, 0, 1);
             var bar = new Grid
             {
                 Width = full,
@@ -187,7 +213,7 @@ public sealed class SkillOverlayWindow : Window
                     BorderBrush = Brushes.Black,
                     BorderThickness = new Thickness(1),
                 });
-            var level = Text(item.BestLevel.ToString());
+            var level = Text(itemLevel.ToString());
             level.FontSize = _fontSize * 0.8;
             level.HorizontalAlignment = HorizontalAlignment.Center;
             bar.Children.Add(level);

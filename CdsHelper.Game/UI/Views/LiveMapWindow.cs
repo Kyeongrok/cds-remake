@@ -1218,9 +1218,9 @@ public sealed class LiveMapWindow : Window
             return;
         }
         string where = _shipAt is { } me ? $"   ·   {Lang.T("내 위치")} {LatLon(me.X, me.Y)}" : "";
-        _status.Text = $"{Lang.T("배율")} x{Z:0.##}{where}   ·   " + Lang.T(CityPicking
-            ? "도시를 누르면 그 도시에서 비싸게 팔리는 교역품 · 휠 키우기·줄이기 · 끌어서 옮기기"
-            : "휠 키우기·줄이기 · 끌어서 옮기기 · 노랑 지나온 뱃길 · 하늘색 갈 길 · 파랑 내 위치");
+        // 휠 · 끌기 · 선 색깔 풀이는 보면 아는 것이라 적지 않는다(요청). 도시 고르기만 누르면 무엇이 나오는지 알린다.
+        _status.Text = $"{Lang.T("배율")} x{Z:0.##}{where}"
+                       + (CityPicking ? "   ·   " + Lang.T("도시를 누르면 그 도시에서 비싸게 팔리는 교역품") : "");
     }
 
     /// <summary>마우스를 올린 칸 — 좌표 · 바다/육지 · 가까운 도시.</summary>
