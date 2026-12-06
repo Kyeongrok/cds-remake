@@ -5571,7 +5571,7 @@ public sealed class WorldMapWindow : Window
         int nation = _game.CityRows?.NationOf(city) ?? -1;
         int entry = Standoff.EntryOf(_game.Player, _game.Nations, nation);
         bool angry = nation >= 0 && Standoff.Barred(entry, byLand);
-        bool treaty = Standoff.TreatyBars(_game.Player.Date.Year, _game.Player.Nation, nation);
+        bool treaty = Standoff.TreatyBars(_game.Player.Date.Year, _game.FlagNation, nation);   // 계약 중이면 후원자 나라(0x005B394C)
         if (!angry && !treaty) return true;
 
         // 조약 쪽은 무엇에 막혔는지를 먼저 이른다(0x0046A6C0) — <b>문지기가 얼굴을 걸고</b>
@@ -5581,7 +5581,7 @@ public sealed class WorldMapWindow : Window
         if (treaty && !angry)
         {
             string theirs = _game.Nations?.Find(nation)?.Name ?? "";
-            string mine = _game.Player.NationName;
+            string mine = _game.FlagNationName;   // 0x0046A6C0 — 계약 중이면 후원자 나라 이름
             int culture = _game.CityRows?.CultureOf(city) ?? 0;
             var gate = _game.SpeakerFace(Standoff.GateSpeaker(byLand), culture);
             // 문지기 말이다 — 대사 창이 말 수준만큼 뭉개고 부관 · 통역이 옮긴다(HostileCityMenu.Run 이 GateListener 를 걸어 둔 채 부른다).

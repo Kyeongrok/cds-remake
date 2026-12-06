@@ -191,11 +191,13 @@ internal static class HostileCityMenu
 
                     // 그리고 그 도시를 <b>내 나라로 넘긴다</b>(0x004689F1 → 0x00468AC0). 그 도시가 제 나라의
                     // 수도였으면 그 나라 도시가 모두 넘어간다(0x00468B40, 226곳을 훑는다). 넘겨받는 나라는
-                    // 0x005B394C 인데, 늘 제독 국적(vt+0x14)을 옮겨 둔 값이다.
-                    Engine.Market.CityHistory.ChangeNation(player, game.CityRows, game.Nations, city, player.Nation);
-                    // 행적에 공략을 적는다(0x00468A01, 원본 갈래 1) — 은퇴하면 누적 캐릭터가 이 도시를 되빼앗는다.
-                    player.Note(Player.TraceCapture, city, player.Nation);
-                    player.NoteConquest(player.Date, player.Name, city, player.Nation);   // 향상된 연표
+                    // 0x005B394C 다 — 계약 중이면 후원자 나라(0x004ADF81), 아니면 제독 국적이다(Game.FlagNation).
+                    // 제노바 주인공이 포르투갈 후원자와 계약한 채 공략하면 포르투갈령이 된다.
+                    int taker = game.FlagNation;
+                    Engine.Market.CityHistory.ChangeNation(player, game.CityRows, game.Nations, city, taker);
+                    // 행적에 공략을 적는다(0x00468A01, 원본 갈래 1 — 나라도 같은 ebp 를 넘긴다) — 은퇴하면 누적 캐릭터가 이 도시를 되빼앗는다.
+                    player.Note(Player.TraceCapture, city, taker);
+                    player.NoteConquest(player.Date, player.Name, city, taker);   // 향상된 연표
                     // 공략 문구는 교섭 것과 따로다(0x004689BA) — 마을 이름이 안 들어간다.
                     if (game.AideFace is { } wonFace)
                         TalkDialog.Say(owner, wonFace, "", Standoff.RaidWonWord);

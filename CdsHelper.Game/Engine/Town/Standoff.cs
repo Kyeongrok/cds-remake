@@ -491,7 +491,8 @@ public static class Standoff
     /// 뜬다(<c>0x0046ABB0</c>) — 적대도만으로는 안 열리는 문이 하나 더 있는 셈이다.
     /// </remarks>
     /// <param name="year">지금 해.</param>
-    /// <param name="mine">내 나라 번호(0 포르투갈 · 1 에스파니아).</param>
+    /// <param name="mine">내 나라 번호(0 포르투갈 · 1 에스파니아) — 주인공 국적이 아니라 <c>0x005B394C</c>, 곧 계약 중이면
+    /// 후원자 나라다(<see cref="Engine.Game.FlagNation"/>).</param>
     /// <param name="theirs">그 도시가 딸린 나라 번호.</param>
     public static bool TreatyBars(int year, int mine, int theirs) =>
         year >= TreatyYear && mine is 0 or 1 && theirs is 0 or 1 && theirs != mine;   // 조약 밖 나라(파워업키트)는 안 막힌다

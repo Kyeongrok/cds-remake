@@ -1026,6 +1026,26 @@ public sealed class Game
     public string CityName(int city) => CityTable.NameOf(city);
 
     /// <summary>
+    /// 함대가 내건 나라 — 계약 중이면 <b>후원자의 나라</b>, 아니면 주인공 국적이다(원본 <c>0x005B394C</c>).
+    /// </summary>
+    /// <remarks>
+    /// 원본은 계약을 맺을 때(<c>0x004ADF81</c>) 이 칸을 후원자 vtbl+0x14(<c>0x004AD770</c> — 후원자 표 <c>+0x0C</c> 국적)로
+    /// 바꾸고, 계약이 끝나면(<c>0x0044EE7F</c> · <c>0x00477084</c>) 제독 국적으로 되돌린다. 값이 −1 이면 안 바꾼다.
+    /// 이 칸을 보는 곳은 셋이다 — 토르데시야스 조약 판정(<c>0x00469880</c>), 조약 문지기 대사의 「○○의 함대」
+    /// (<c>0x0046A6C0</c> 이 <c>0x005B3928+0x24</c> 의 나라 이름을 쓴다), 공략한 도시를 넘겨받는 나라(<c>0x004689CE</c>).
+    /// 그래서 에스파니아 주인공이 포르투갈 후원자와 계약하면 1494년 뒤에도 포르투갈 항구에 들어가고 에스파니아 항구가 막히며,
+    /// 그동안 공략한 도시는 포르투갈령이 된다.
+    /// </remarks>
+    public int FlagNation =>
+        Player.Contract is { } deal && Sponsors?.FindByName(deal.Sponsor) is { Nation: >= 0 } patron
+            ? patron.Nation : Player.Nation;
+
+    /// <summary><see cref="FlagNation"/> 의 이름.</summary>
+    public string FlagNationName =>
+        FlagNation == Player.Nation ? Player.NationName
+        : Nations?.Find(FlagNation)?.Name is { Length: > 0 } name ? name : Player.NationName;
+
+    /// <summary>
     /// 화면을 닫을 때 부른다 — 소리를 끄고, 20MB 짜리 도시 그림을 놓는다.
     /// </summary>
     public void Close()
