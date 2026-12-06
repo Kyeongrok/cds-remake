@@ -173,6 +173,13 @@ public sealed class DisevBook
     /// <summary>줄 나무로 적은 파트 하나를 바이트로 굽는다 — 사람이 지어 넣은 발견물의 장면(<see cref="UserDiscoveries.Compile"/>)이 쓴다.</summary>
     public static byte[]? Compile(Entry entry, out string error) => Join(entry, out error);
 
+    /// <summary>줄 나무로 적은 파트들로 책을 짓는다 — 파일에는 안 적는다. 사람이 지은 퀘스트(<see cref="UserQuests"/>)가 쓴다.</summary>
+    public static DisevBook? FromParts(List<Entry> rows, string cache)
+    {
+        LastError = "";
+        return FromEntries(rows, "", cache);
+    }
+
     /// <summary>그 파트를 갈아 끼운다. 적어 두는 것은 <see cref="Save"/> 가 한다.</summary>
     public void Replace(int index, byte[] data)
     {
@@ -189,6 +196,8 @@ public sealed class DisevBook
     public static DisevBook? Open(string cache = CacheName)
     {
         LastError = "";
+        // 사람이 지은 퀘스트 — 파일이 아니라 퀘스트 폴더에서 굽는다.
+        if (UserQuests.IsQuest(cache)) return UserQuests.Book(cache);
 
         // 판 1 은 버리지 않고 옮겨 적는다 — 사람이 고쳐 둔 대본이 들어 있을 수 있다.
         var cached = TableCache.Read<Snapshot>(cache);

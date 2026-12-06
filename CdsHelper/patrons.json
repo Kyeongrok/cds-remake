@@ -2197,6 +2197,56 @@
     "fame": 8000,
     "wealth": 900000,
     "power": "B",
-    "note": "원본에 없는 후원자 — 말라카 술탄국의 마지막 술탄 마흐무드 샤(재위 1488~1511). 말라카해협 교역으로 번영한 항구를 다스렸고, 1511년 알부케르크의 포르투갈군에 말라카를 잃었다. 얼굴은 말레이 전통 차림(탱콜록 · 바주 · 크리스)을 그려 넣은 그림(asset/face/male-9009.png)."
+    "note": "원본에 없는 후원자 — 말라카 술탄국의 마지막 술탄 마흐무드 샤(재위 1488~1511). 말라카해협 교역으로 번영한 항구를 다스렸고, 1511년 알부케르크의 포르투갈군에 말라카를 잃었다 — 게임에서도 1511년 알브켈케의 말라카 공략과 함께 물러나고 포르투갈의 루이 데 브리토가 왕궁을 잇는다. 얼굴은 말레이 전통 차림(탱콜록 · 바주 · 크리스)을 그려 넣은 그림(asset/face/male-9009.png)."
+  },
+  {
+    "id": 88,
+    "name": "자모린",
+    "nationality": "비자푸르 왕국",
+    "city": "캘리컷",
+    "supportRate": "60%",
+    "discernment": 70,
+    "occupation": "국왕",
+    "appearYear": 1480,
+    "retireYear": null,
+    "preferences": {
+      "geography": true,
+      "treasure": false,
+      "tradeGoods": true,
+      "creature": false,
+      "history": false,
+      "religion": true,
+      "superstition": true,
+      "ethnicity": true
+    },
+    "fame": 8000,
+    "wealth": 900000,
+    "power": "B",
+    "note": "원본에 없는 후원자 — 캘리컷의 힌두 왕 자모린(사모티리). 후추 교역으로 인도양 상인을 끌어모았고, 1498년 바스코 다 가마를 맞았다. 캘리컷에 왕궁 건물이 없어 케샤바 사원(건물 12)에 앉는다. 나라는 게임에서 캘리컷을 가진 비자푸르 왕국을 따른다. 얼굴은 말라얄리 차림(문두 · 이마의 재)을 그려 넣은 그림(asset/face/male-9012.png)."
+  },
+  {
+    "id": 89,
+    "name": "루이 데 브리토",
+    "nationality": "포르투갈 왕국",
+    "city": "말라카",
+    "supportRate": "70%",
+    "discernment": 60,
+    "occupation": "총독",
+    "appearYear": 1511,
+    "retireYear": null,
+    "preferences": {
+      "geography": true,
+      "treasure": true,
+      "tradeGoods": true,
+      "creature": false,
+      "history": false,
+      "religion": false,
+      "superstition": false,
+      "ethnicity": false
+    },
+    "fame": 4200,
+    "wealth": 500000,
+    "power": "C",
+    "note": "원본에 없는 후원자 — 1511년 알부케르크가 말라카를 빼앗은 뒤 세운 첫 포르투갈 장관(카피탕) 루이 드 브리투 파탈링(재임 1511~1514). 성채 아 파모자를 지키며 향료 교역을 맡았다. 마흐무드 샤가 물러난 말라카 왕궁이 비지 않게 1511년부터 앉고 물러나지 않는다. 얼굴은 16세기 포르투갈 귀족 차림을 그려 넣은 그림(asset/face/male-9013.png)."
   }
 ]

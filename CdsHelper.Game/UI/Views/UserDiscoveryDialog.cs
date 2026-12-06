@@ -189,7 +189,7 @@ public sealed class UserDiscoveryDialog : GameWindow
         {
             Margin = new Thickness(90, 0, 0, 6), Foreground = Brushes.DimGray, TextWrapping = TextWrapping.Wrap, Width = 720,
             HorizontalAlignment = HorizontalAlignment.Left,
-            Text = "한 줄에 하나 — 「부관: 제독！ 저기를 보십시오．」 · 「[그림]」 · 「[동영상]」 · 「[발견]」(뒤에 글을 붙이면 그 글로 알립니다, 비우면 「~을 발견했다！」)\n"
+            Text = "한 줄에 하나 — 「부관: 제독！ 저기를 보십시오．」 · 「아이누 촌장(남 123): 잘 오셨소．」(초상화를 붙인 화자 — 아래 「초상화 고르기…」로 보면서 고릅니다) · 「[그림]」 · 「[동영상]」 · 「[발견]」(뒤에 글을 붙이면 그 글로 알립니다, 비우면 「~을 발견했다！」)\n"
                    + "싸우려면 「[육상전] 인물 이름 상대 100~139 아군 70 그림 3」(아래 「육상전 넣기…」로 짓습니다) — 그 아래 줄은 이겼을 때,"
                    + " 「[놓쳤을 때]」 아래 줄은 졌을 때입니다. 놓치면 다음에 또 만나고, 「[게임 오버]」를 두면 게임이 끝납니다."
                    + " 「[아이템] 이름」은 아이템을 줍니다(아래 「아이템 넣기…」로 고릅니다). 「[그림]」 · 「[동영상]」은 위에서 올린 것을 띄웁니다."
@@ -201,7 +201,12 @@ public sealed class UserDiscoveryDialog : GameWindow
         _form.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Margin = new Thickness(90, 0, 0, 8),
-            Children = { Edit("아이템 넣기…", InsertItem), Edit("육상전 넣기…", InsertLand), Edit("효과음 넣기…", InsertSound), Edit("날짜 경과 넣기", InsertDays) },
+            Children =
+            {
+                // 화자 초상화 — 커서 줄의 대사에 얼굴을 붙인다(인물 표에 없는 화자도 그 얼굴 · 이름으로 선다, 요청).
+                Edit("초상화 고르기…", () => { if (PortraitPickerDialog.ApplyToLine(this, _scene, _game?.Faces) is { } said) Tell(said); }),
+                Edit("아이템 넣기…", InsertItem), Edit("육상전 넣기…", InsertLand), Edit("효과음 넣기…", InsertSound), Edit("날짜 경과 넣기", InsertDays),
+            },
         });
         _share.Children.Add(Line("출처", _credit));
         _share.Children.Add(new TextBlock
@@ -507,7 +512,7 @@ public sealed class UserDiscoveryDialog : GameWindow
         "sound" => UserDiscoveries.SoundPart(line.Text) is int part ? SoundPickerDialog.SceneLine(part) : $"[효과음] {line.Text}",
         "lose" => "[놓쳤을 때]",
         "days" => $"[날짜 경과] {line.Text}",
-        _ => string.IsNullOrWhiteSpace(line.Speaker) ? line.Text : $"{line.Speaker}: {line.Text}",
+        _ => UserDiscoveries.SpokenText(line),
     };
 
     private List<UserDiscoveries.SceneLine> ParseScene(string text)
@@ -536,9 +541,7 @@ public sealed class UserDiscoveryDialog : GameWindow
                 string what = s[5..].Trim();
                 lines.Add(new("sound", null, UserDiscoveries.SoundPart(what) is int part ? $"{part}" : what));
             }
-            else if (s.IndexOf(':') is var at and > 0 and <= 12 && !s[..at].Contains(' '))
-                lines.Add(new("say", s[..at].Trim(), s[(at + 1)..].Trim()));
-            else lines.Add(new("say", null, s));
+            else lines.Add(UserDiscoveries.ParseSpoken("say", s));
         }
         return lines;
     }

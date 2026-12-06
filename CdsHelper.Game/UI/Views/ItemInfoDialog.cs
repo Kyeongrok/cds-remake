@@ -142,7 +142,8 @@ public sealed class ItemInfoDialog : GameWindow
             row.Children.Add(effect);
         }
 
-        var kind = Label($"속성/{item.CategoryName}");
+        // 원본은 「속성/서적」처럼 머리를 붙이지만 갈래 이름만 둔다(요청) — 「속성/」은 군더더기다.
+        var kind = Label(item.CategoryName);
         kind.Margin = new Thickness(0, 0, 24, 0);
         DockPanel.SetDock(kind, Dock.Right);
         row.Children.Add(kind);

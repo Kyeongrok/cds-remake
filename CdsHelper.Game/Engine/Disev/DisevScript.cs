@@ -327,6 +327,8 @@ public static class DisevScript
         [29] = "STORY 의뢰 남은 기한(일)", [30] = "주인공 성격[7] 견실",
         // 모드 「작위」의 칸 — 원본에 없다(Town.Nobility).
         [40] = "공적", [41] = "작위", [42] = "본국 수도에 있음(1/0)",
+        // 사람이 지은 퀘스트의 기한 — 원본에 없다(UserQuests).
+        [43] = "퀘스트 남은 기한(일)",
         // 기능 열셋의 단계 — 원본에 없다(SkillStatBase). 조건에서 읽기만 한다.
         [50] = "항해술 단계", [51] = "운용술 단계", [52] = "검술 단계", [53] = "포술 단계", [54] = "사격술 단계",
         [55] = "의학 단계", [56] = "웅변 단계", [57] = "측량 단계", [58] = "역사학 단계", [59] = "회계 단계",
@@ -914,6 +916,40 @@ public static class DisevScript
     public static byte[] SpeakerTagOf(bool sponsor, int id) =>
         System.Text.Encoding.ASCII.GetBytes((sponsor ? "$" : "#") + id);
 
+    /// <summary>얼굴 태그에 붙일 화자 이름의 글자 수 한도 — 태그는 대사 앞 40바이트 안에서 찾는다.</summary>
+    public const int FaceNameLimit = 10;
+
+    /// <summary>
+    /// 화자를 <b>얼굴 번호</b>로 적은 태그 — <c>@m123</c>(MALE) · <c>@f45</c>(FEMALE), 뒤에 <c>|이름</c>(UTF-8)을 붙이면 대사 창 제목으로 낸다.
+    /// 원본에 없는 꼴이다. 커스텀 발견물 · 추가 퀘스트가 인물 표에 없는 화자(아이누 촌장 따위)에 초상화를 붙일 때 쓴다.
+    /// </summary>
+    public static byte[] SpeakerFaceTagOf(bool female, int face, string? name)
+    {
+        string head = $"@{(female ? 'f' : 'm')}{face}";
+        string tail = string.IsNullOrWhiteSpace(name) ? "" : "|" + new string(name.Trim().Take(FaceNameLimit).ToArray());
+        return [.. System.Text.Encoding.ASCII.GetBytes(head), .. System.Text.Encoding.UTF8.GetBytes(tail)];
+    }
+
+    /// <summary>화자 태그가 얼굴 태그(<c>@m123|이름</c>)면 그 얼굴과 이름. 아니면 false.</summary>
+    public static bool TrySpeakerFace(ReadOnlySpan<byte> tag, out bool female, out int face, out string? name)
+    {
+        female = false;
+        face = -1;
+        name = null;
+        if (tag.Length < 3 || tag[0] != (byte)'@' || (tag[1] != (byte)'m' && tag[1] != (byte)'f')) return false;
+        female = tag[1] == (byte)'f';
+        int i = 2, n = 0;
+        for (; i < tag.Length && tag[i] is >= (byte)'0' and <= (byte)'9'; i++) n = n * 10 + (tag[i] - '0');
+        if (i == 2) return false;
+        if (i < tag.Length)
+        {
+            if (tag[i] != (byte)'|') return false;
+            name = System.Text.Encoding.UTF8.GetString(tag[(i + 1)..]);
+        }
+        face = n;
+        return true;
+    }
+
     /// <summary>화자 태그가 번호(<c>#213</c> · <c>$5</c>)면 그 번호. 아니면 false.</summary>
     public static bool TrySpeakerId(ReadOnlySpan<byte> tag, out bool sponsor, out int id)
     {
@@ -957,7 +993,9 @@ public static class DisevScript
             if (data[i] != 0x81 || data[i + 1] != 0x46) continue;
             var tag = data[..i];
             string key = Hex(tag).Replace(" ", "");
-            speaker = SpeakerNames.TryGetValue(key, out var name) ? name : Cp932.GetString(tag);
+            speaker = SpeakerNames.TryGetValue(key, out var name) ? name
+                    : TrySpeakerFace(tag, out _, out _, out var faceName) ? faceName ?? ""
+                    : Cp932.GetString(tag);
             bodyStart = i + 2;
             break;
         }

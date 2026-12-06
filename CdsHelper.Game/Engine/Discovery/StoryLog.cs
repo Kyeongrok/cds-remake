@@ -69,6 +69,8 @@ public static class StoryLog
         yield return GenoaBook;
         yield return HwangBook;
         yield return MiyoshiBook;
+        // 사람이 지은 퀘스트(모드 「추가 퀘스트」) — 퀘스트 하나가 책 하나다.
+        foreach (string quest in Local.Helpers.UserQuests.ActiveBooks) yield return quest;
     }
 
     /// <summary>그 책(<paramref name="cache"/>)에서 그 사건으로 열리는 파트. 없으면 null.</summary>

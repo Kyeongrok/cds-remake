@@ -1,7 +1,7 @@
 {
   "Stamp": "손으로 더함",
   "Source": "더한 여급",
-  "Version": 1,
+  "Version": 2,
   "Data": {
     "Barmaids": [
       {
@@ -17,6 +17,21 @@
         "Year": 1500,
         "Age": -5,
         "Body": 9013
+      },
+      {
+        "Id": 128,
+        "Name": "시티",
+        "City": 160,
+        "Face": 9003,
+        "Zodiac": 7,
+        "Blood": 1,
+        "Fortune": 4,
+        "Personality": 1,
+        "Tongues": 4130,
+        "Year": 1528,
+        "Age": -33,
+        "Body": -1,
+        "Replaces": 107
       }
     ]
   }

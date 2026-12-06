@@ -12,6 +12,8 @@
 //   POST /v1/shares/<uuid>/hide {hidden}    숨기기 · 되살리기(관리자만)
 //   POST /v1/shares/<uuid>/like {install, on}  좋아요 · 취소 — 설치마다 하나. 답은 { ok, likes, liked }
 //   목록의 likes · liked — 좋아요 수와 이 설치가 눌렀는지(migrate-share-likes.sql)
+//   kind — 'discovery'(커스텀 발견물, 기본) · 'quest'(추가 퀘스트 .cdsquest). 올릴 때 meta.kind, 목록은 ?kind= (없으면 발견물만 —
+//          예전 게임이 퀘스트를 발견물로 받지 않게)(migrate-share-kind.sql)
 //
 // 파일은 KV(SHARES)에, 목록은 D1(shared_discoveries)에 둔다. 올린 설치 번호는 목록에 안 낸다.
 
@@ -50,13 +52,15 @@ export async function routeShares(request, env, url, { json, text, int, isId, is
 
 async function listShares(url, env, isId) {
   const install = url.searchParams.get('install') || '';
+  const kind = url.searchParams.get('kind') === 'quest' ? 'quest' : 'discovery';
   const { results } = await env.DB.prepare(
     `SELECT uuid, name, category, author, license, description, size, has_movie, has_picture, version,
             created_at, updated_at, rev, downloads, likes, wants_official, owner = ? AS mine,
             EXISTS (SELECT 1 FROM share_likes l WHERE l.uuid = shared_discoveries.uuid AND l.install = ?) AS liked
-       FROM shared_discoveries WHERE hidden = 0 ORDER BY updated_at DESC LIMIT 1000`).bind(isId(install) ? install : '', isId(install) ? install : '').all();
+       FROM shared_discoveries WHERE hidden = 0 AND kind = ? ORDER BY updated_at DESC LIMIT 1000`).bind(isId(install) ? install : '', isId(install) ? install : '', kind).all();
   const shares = results.map(r => ({ ...r, mine: !!r.mine, liked: !!r.liked, wants_official: !!r.wants_official, has_movie: !!r.has_movie, has_picture: !!r.has_picture }));
-  return new Response(JSON.stringify({ shares }),
+  // kind 를 함께 돌려준다 — 게임이 받는 곳이 퀘스트 공유를 아는지(워커를 올렸는지) 이것으로 본다.
+  return new Response(JSON.stringify({ shares, kind }),
     { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 }
 
@@ -85,9 +89,11 @@ async function postShare(request, env, json, text, int, isId) {
   }
 
   const uuid = meta.uuid.toLowerCase(), now = new Date().toISOString();
-  const had = await env.DB.prepare('SELECT owner, hidden, rev FROM shared_discoveries WHERE uuid = ?').bind(uuid).first();
+  const had = await env.DB.prepare('SELECT owner, hidden, rev, kind FROM shared_discoveries WHERE uuid = ?').bind(uuid).first();
   if (had && had.owner !== meta.install) return json({ error: 'not yours' }, 403);
   if (had && had.hidden) return json({ error: 'hidden' }, 403);
+  const kind = meta.kind === 'quest' ? 'quest' : 'discovery';
+  if (had && had.kind !== kind) return json({ error: 'kind mismatch' }, 409);
 
   // 하루 올리기 — 같은 날 고친 것도 센다(KV 쓰기 몫). 날마다 셈 열쇠 하나.
   const day = now.slice(0, 10);
@@ -112,8 +118,8 @@ async function postShare(request, env, json, text, int, isId) {
       .bind(...row, now, uuid).run();
   else
     await env.DB.prepare(`INSERT INTO shared_discoveries (uuid, name, category, author, license, description, size, has_movie, has_picture,
-                            version, wants_official, owner, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(uuid, ...row, meta.install, now, now).run();
+                            version, wants_official, owner, created_at, updated_at, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(uuid, ...row, meta.install, now, now, kind).run();
   await env.DB.prepare('INSERT OR REPLACE INTO share_revisions (uuid, rev, note, size, created_at) VALUES (?, ?, ?, ?, ?)')
     .bind(uuid, rev, text(meta.note || '', 200), bytes.byteLength, now).run();
   return json({ ok: true, updated: !!had, rev });

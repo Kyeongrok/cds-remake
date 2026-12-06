@@ -576,6 +576,7 @@ public sealed class WorldMapWindow : Window
                 LiveMapRow => GameSettings.ShowLiveMapMenu,
                 AddOnsRow => GameSettings.AddOns,
                 UserDiscoveriesRow => GameSettings.ExtraDiscoveries,
+                UserQuestsRow => UserQuests.On,   // 아직 감춰 둔다(UserQuests.Released)
                 _ => true,
             },
             // 햄버거 왼쪽 도시락 — 모드로 켜는 보조 창(여급 수첩 · 인물 이동 · 애드온 · 추가 발견물)만 따로 둔다. 다 꺼 두면 단추째 숨는다.
@@ -592,6 +593,8 @@ public sealed class WorldMapWindow : Window
                 // 지은 발견물은 모드 「추가 발견물」을 켜야 게임에 나오므로 그때만 줄이 선다. 닫은 뒤 지도의 발견물 그림을 다시 맞춘다.
                 // 먼저 「공유 발견물」 목록을 보이고, 거기서 「발견물 추가」로 짓는 창에 간다(요청).
                 (UserDiscoveriesRow, MenuItem(() => { SharedDiscoveryDialog.Open(this, _game, DiscoveryAreaMap); HideCities(); })),
+                // 사람이 지어 넣는 퀘스트 — 짓기 · 고치기 · 내보내기 · 불러오기 · 클라우드 공유(요청). 모드 「추가 퀘스트」를 켜야 줄이 선다.
+                (UserQuestsRow, MenuItem(() => UserQuestDialog.Open(this, _game))),
             ],
             out _refreshApps,
             // 햄버거 오른쪽 「네비게이션(R)」 — 목적지 도시를 골라 자동항해(도시 안이면 출항부터)를 건다.
@@ -902,6 +905,9 @@ public sealed class WorldMapWindow : Window
 
     /// <summary>도시락의 커스텀 발견물 줄 이름. 모드 「추가 발견물」이 이 줄을 켜고 끈다.</summary>
     internal const string UserDiscoveriesRow = "추가 발견물";
+
+    /// <summary>도시락의 추가 퀘스트 줄 이름. 모드 「추가 퀘스트」가 이 줄을 켜고 끈다.</summary>
+    internal const string UserQuestsRow = "추가 퀘스트";
 
     private void ShowDiscoveryMap()
     {

@@ -98,9 +98,14 @@ public sealed class BarmaidTable
     /// 1480 년의 나이(표 <c>+0x08</c>, 음수면 아직 안 태어났다). 술집에 서는지가 이것으로 갈린다(<see cref="Works"/>).
     /// 이 칸이 없던 JSON 이면 <see cref="NoAge"/> 이고 <see cref="Year"/> 에서 어림한다.
     /// </param>
+    /// <param name="Replaces">
+    /// 뒤를 잇는 앞사람의 번호(원본에 없는 칸, 없으면 −1). 앞사람이 제독의 아내가 되거나 마을을 떠나 술집을 비우면, 제 나이와
+    /// 상관없이 그해부터 대신 선다(<see cref="Working"/>) — 말라카의 루키아와 시티(요청).
+    /// </param>
     public readonly record struct Barmaid(
         int Id, string Name, int City, int Face, int Zodiac, int Blood,
-        int Fortune, int Personality, int Tongues, int Year, int Age = NoAge, int Body = -1)
+        int Fortune, int Personality, int Tongues, int Year, int Age = NoAge, int Body = -1,
+        int Replaces = -1)
     {
         /// <summary>그해의 나이(<c>0x00479770</c> = 표 <c>+0x08</c> + 지금 해 - 1480).</summary>
         public int AgeIn(int year) => (Age == NoAge ? WorkFrom - (Year - FirstYear) : Age) + year - FirstYear;
@@ -191,7 +196,17 @@ public sealed class BarmaidTable
     /// 도시 칸(<c>+0x24</c>)이 맞는 여급만 세운다(<c>0x004A18D4</c>).
     /// </param>
     public List<Barmaid> Working(int cityId, int year, Func<int, bool>? away = null) =>
-        [.. Barmaids.Where(b => b.City == cityId && b.Works(year) && away?.Invoke(b.Id) != true)];
+        [.. Barmaids.Where(b => b.City == cityId && (b.Works(year) || StandsIn(b, year, away)) && away?.Invoke(b.Id) != true)];
+
+    /// <summary>
+    /// 앞사람(<see cref="Barmaid.Replaces"/>)이 술집을 비워 대신 서는지 — 앞사람이 나온 해부터 제가 물러나는 해까지,
+    /// 앞사람이 아내가 됐거나 마을을 떠났을 때다.
+    /// </summary>
+    private bool StandsIn(in Barmaid b, int year, Func<int, bool>? away)
+    {
+        if (b.Replaces < 0 || away == null || Find(b.Replaces) is not { } before) return false;
+        return year >= before.Year && year <= b.LastYear && away(before.Id);
+    }
 
     /// <summary>
     /// 그 나이의 주인공이 내는 <b>표시 얼굴 코드</b>. 서른여섯부터 열여섯이 더 붙는다.

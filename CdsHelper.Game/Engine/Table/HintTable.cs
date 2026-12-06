@@ -265,7 +265,9 @@ public sealed class HintTable
     {
         get
         {
-            var merged = _hints.Select(HintEdits.Apply).ToList();
+            // 들어낸 힌트(노예)는 표에서 뺀다 — 버그 리포트 #108.
+            var merged = _hints.Where(h => !CdsHelper.Support.Local.Models.Player.RemovedHints.Contains(h.Id))
+                               .Select(HintEdits.Apply).ToList();
             // 원본에 없던 힌트는 모드 「추가 발견물」을 켰을 때만 낸다.
             if (!Local.Settings.GameSettings.ExtraDiscoveries) return merged;
             var baseIds = _hints.Select(h => h.Id).ToHashSet();
@@ -295,6 +297,7 @@ public sealed class HintTable
     /// </remarks>
     public Hint? Find(int id)
     {
+        if (CdsHelper.Support.Local.Models.Player.RemovedHints.Contains(id)) return null;   // 들어낸 힌트 — 어느 길로도 안 나온다
         if (Original(id) is { } row) return HintEdits.Apply(row);
         if (!Local.Settings.GameSettings.ExtraDiscoveries) return null;
         return HintEdits.Of(id) is { } entry ? HintEdits.Synthesize(entry) : UserDiscoveries.Hint(id);

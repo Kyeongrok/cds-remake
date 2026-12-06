@@ -46,6 +46,7 @@ public static class HardcoreRules
         (nameof(GameSettings.PortShipAshore), () => GameSettings.PortShipAshore),
         (nameof(GameSettings.PatronGivesArms), () => GameSettings.PatronGivesArms),
         (nameof(GameSettings.BarmaidProxyReport), () => GameSettings.BarmaidProxyReport),
+        (nameof(GameSettings.BarmaidInterpreter), () => GameSettings.BarmaidInterpreter),
         (nameof(GameSettings.AddOns), () => GameSettings.AddOns),
     ];
 

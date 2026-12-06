@@ -134,9 +134,47 @@
         "Zodiac": 0,
         "Wealth": 900000,
         "Retire": 1511
+      },
+      {
+        "Index": 88,
+        "Name": "자모린",
+        "Face": 9012,
+        "IsFemale": false,
+        "JobCode": 14,
+        "Eye": 70,
+        "Closeness": 60,
+        "Tastes": 185,
+        "Nation": 50,
+        "Blood": 0,
+        "Languages": 288,
+        "City": 152,
+        "Building": 12,
+        "Appear": 0,
+        "Zodiac": 0,
+        "Wealth": 900000,
+        "Retire": 0
+      },
+      {
+        "Index": 89,
+        "Name": "루이·데·브리토",
+        "Face": 9013,
+        "IsFemale": false,
+        "JobCode": 16,
+        "Eye": 60,
+        "Closeness": 60,
+        "Tastes": 21,
+        "Nation": 0,
+        "Blood": 0,
+        "Languages": 4099,
+        "City": 160,
+        "Building": 2,
+        "Appear": 31,
+        "Zodiac": 0,
+        "Wealth": 500000,
+        "Retire": 0
       }
     ]
   },
   "Source": "더한 후원자",
-  "Version": 12
+  "Version": 15
 }

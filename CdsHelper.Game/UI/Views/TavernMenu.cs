@@ -1022,6 +1022,8 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
     /// </summary>
     private int OwnTongueWith(in BarmaidTable.Barmaid her)
     {
+        // 모드 「여급 통역」 — 부관 · 통역이 옮겨 주면 그 수준까지 본다(요청).
+        if (Local.Settings.GameSettings.BarmaidInterpreter) return TongueWith(her);
         var theirs = new int[Skill.Languages.Length];
         for (int i = 0; i < theirs.Length; i++)
             theirs[i] = (her.Tongues & (1 << i)) != 0 ? FluentTongue : 0;

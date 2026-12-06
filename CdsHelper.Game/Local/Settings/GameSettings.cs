@@ -406,6 +406,9 @@ public sealed class GameSettingsData
     /// <summary>원본 274개에 <b>더해 넣은 발견물</b>(돌묵상어 따위)과 그 힌트를 게임에 낼지. 켜 두고 시작한다.</summary>
     public bool ExtraDiscoveries { get; set; } = true;
 
+    /// <summary>사람이 지은 퀘스트를 돌릴지. 지은 것이 있을 때만 도는 것이라 켜 두고 시작한다.</summary>
+    public bool ExtraQuests { get; set; } = true;
+
     /// <summary>앱에 실은 <b>추가 선박</b>(asset/ship-added — 바사 · 케치)을 조선소에 낼지. 켜 두고 시작한다(파워업키트가 켠다).</summary>
     public bool ExtraShips { get; set; } = true;
 
@@ -420,6 +423,9 @@ public sealed class GameSettingsData
 
     /// <summary>친해진 여급이 후원자 보고를 대신 보내 줄지. 원본에 없어 꺼 두고 시작한다.</summary>
     public bool BarmaidProxyReport { get; set; }
+
+    /// <summary>여급과 말이 안 통하면 부관 · 통역이 옮겨 줄지. 원본에 없어 꺼 두고 시작한다.</summary>
+    public bool BarmaidInterpreter { get; set; }
 
     /// <summary>Lua 애드온을 읽을지. 원본에 없어 꺼 두고 시작한다.</summary>
     public bool AddOns { get; set; }
@@ -1711,6 +1717,17 @@ public static class GameSettings
     }
 
     /// <summary>
+    /// 여급 통역 — 제독이 여급 말을 못 해도 부관 · 통역이 그 말을 하면 옮겨 준다. 여급 말이 또렷이 들리고 설득 · 선물 · 프로포즈 줄이 서서
+    /// 친밀도를 올릴 수 있다(요청). 원본은 이 줄들을 제독 본인의 말 수준으로만 연다(<c>0x00466850</c>). 기본은 끔, 파워업키트면 켬.
+    /// </summary>
+    public static bool BarmaidInterpreter
+    {
+        // 파워업키트면 늘 켜진다(사용자 — 파워업키트는 기본 켬).
+        get => Get(d => d.BarmaidInterpreter) || ModPreset == 4;
+        set => Set(d => d.BarmaidInterpreter = value);
+    }
+
+    /// <summary>
     /// 애드온 — <c>%APPDATA%\CdsHelper\AddOns</c> 의 Lua 애드온을 읽어 지도 위에 제 패널을 띄운다(<see cref="UI.AddOns.AddOnHost"/>).
     /// 원본에 없다. 기본은 끔.
     /// </summary>
@@ -2084,6 +2101,16 @@ public static class GameSettings
     {
         get => Get(d => d.ExtraDiscoveries);
         set => Set(d => d.ExtraDiscoveries = value);
+    }
+
+    /// <summary>
+    /// 사람이 지은 퀘스트(<see cref="Local.Helpers.UserQuests"/>)를 게임에서 돌릴지 — 끄면 퀘스트가 안 일어나고, 「추가 퀘스트」 줄도 숨는다.
+    /// 진행은 세이브에 남아 다시 켜면 이어진다.
+    /// </summary>
+    public static bool ExtraQuests
+    {
+        get => Get(d => d.ExtraQuests);
+        set => Set(d => d.ExtraQuests = value);
     }
 
     /// <summary>

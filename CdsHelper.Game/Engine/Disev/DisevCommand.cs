@@ -49,7 +49,7 @@ public enum DisevCall
     Result, ResultFalse, LastConditionFalse, LastCondition, NoAide, HasAide, ChoiceIs, ChoiceIsNot,
     HintActive, HintInactive, HasItem, LacksItem, Discovered, NotDiscovered, DiscoveryDone, DiscoveryNotDone,
     YearAtLeast, YearBefore, YearAtMost, YearAfter, YearIs, YearBetween, YearOutside, YearMonthIs,
-    InNation, InCity, NotInCity, InBuilding, NotInBuilding, BuildingCommand, SpeechIs, DiscoveryOpenIs, GoodsOnSale, GoodsNotOnSale, SponsorVisitEnded, HasFleet, NoFleet, InCulture, PersonUnmet, PersonMet, SponsorActive, SponsorInactive,
+    InNation, InCity, NotInCity, InBuilding, NotInBuilding, BuildingCommand, SpeechIs, DiscoveryOpenIs, GoodsOnSale, GoodsNotOnSale, SponsorVisitEnded, HasFleet, NoFleet, EnteredCity, InCulture, PersonUnmet, PersonMet, SponsorActive, SponsorInactive,
     CityNationCheck, CityNationIs, CityStanding, CityGone, BuildingStanding, BuildingGone, LeftCityBySea, LeftCityOnLand,
     Story0, NotStory0, Story1, NotStory1, Unknown0015, NoContract, Or, RandomChance,
     GreaterThan, GreaterOrEqual, LessThan, LessOrEqual, EqualTo, NotEqualTo,
@@ -233,6 +233,9 @@ public static class DisevCalls
         // 79 — 원본에 없는 꼴. 함대에 배가 한 척도 없으면 참(59 의 반대). 시나리오가 배 없이 항구에 든 것을 본다 —
         // 선원 0 으로 가리면 배를 사고 아직 선원을 안 태운 때도 걸렸다.
         C(DisevCall.NoFleet, null, "79"),
+        // 7C — 원본에 없는 꼴. 도시에 들어선 사건(갈래 1)일 때 참 — 17 08 은 그 도시 건물에 들 때 · 대사 사건에도 참이라
+        // 사람이 지은 퀘스트(UserQuests)의 「도시에 들어설 때」 단계가 이것으로 들어선 때만 걸린다.
+        C(DisevCall.EnteredCity, null, "7C"),
         C(DisevCall.InCulture, null, "17 19 u16", "Culture"),
         C(DisevCall.PersonUnmet, DisevCall.PersonMet, "37 0D u16", "Person"),
         C(DisevCall.SponsorActive, DisevCall.SponsorInactive, "37 12 u16", "Sponsor"),
@@ -367,7 +370,14 @@ public static class DisevCalls
                             // 원본 CDS 의 이름 글자는 여기서 한 번 표에 대 번호로 바꾼다. 부관·시설 같은 자리 화자만 이름이다.
                             var head = text[..tag];
                             string key = Convert.ToHexString(head);
-                            if (DisevScript.TrySpeakerId(head, out bool sponsor, out int id)
+                            // 얼굴 태그(@m123|이름) — 원본에 없는 꼴, 커스텀 발견물 · 추가 퀘스트의 화자 초상화.
+                            if (DisevScript.TrySpeakerFace(head, out bool female, out int face, out string? faceName))
+                            {
+                                args["Face"] = face;
+                                args["Female"] = female;
+                                if (faceName != null) args["Name"] = faceName;
+                            }
+                            else if (DisevScript.TrySpeakerId(head, out bool sponsor, out int id)
                                 || DisevScript.TryResolveSpeaker(head, out sponsor, out id))
                                 args[sponsor ? "Sponsor" : "Person"] = id;
                             else if (DisevScript.SpeakerNames.TryGetValue(key, out var who)) args["Speaker"] = who;
@@ -555,7 +565,10 @@ public static class DisevCalls
                     case "say":
                     {
                         byte[] tag = [];
-                        if (args["Person"] is { } person)
+                        if (args["Face"] is { } face)
+                            tag = DisevScript.SpeakerFaceTagOf(args["Female"]?.GetValue<bool>() == true, face.GetValue<int>(),
+                                                               args["Name"]?.GetValue<string>());
+                        else if (args["Person"] is { } person)
                             tag = DisevScript.SpeakerTagOf(false, person.GetValue<int>());
                         else if (args["Sponsor"] is { } sponsor)
                             tag = DisevScript.SpeakerTagOf(true, sponsor.GetValue<int>());

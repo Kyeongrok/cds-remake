@@ -2040,7 +2040,7 @@ public sealed class Player
     public bool HasHint(int hint) => _hints.Contains(hint);
 
     /// <summary>힌트를 얻는다. 처음 얻는 것이면 true.</summary>
-    public bool GainHint(int hint) => hint >= 0 && _hints.Add(hint);
+    public bool GainHint(int hint) => hint >= 0 && !RemovedHints.Contains(hint) && _hints.Add(hint);
 
     /// <summary>힌트를 잃는다 — 개발 창 「힌트」 탭만 쓴다(게임에는 힌트를 잃는 길이 없다). 가지고 있었으면 true.</summary>
     public bool LoseHint(int hint) => _hints.Remove(hint);
@@ -2062,6 +2062,12 @@ public sealed class Player
     /// 안 잡힌다(요청으로 원본과 달리한다). 옛 세이브에 적혀 있던 것도 열 때 걷는다.
     /// </summary>
     public static readonly IReadOnlySet<int> RemovedDiscoveries = new HashSet<int> { 229 };
+
+    /// <summary>
+    /// 게임에서 들어낸 힌트 — <b>노예(184)</b>, 들어낸 발견물 노예(229)의 힌트다. 책 · 소문 · 후원자 의뢰 · 힌트 목록 어디에도 안 나오고,
+    /// 옛 세이브에 지닌 것으로 적혀 있어도 열 때 걷는다(버그 리포트 #108).
+    /// </summary>
+    public static readonly IReadOnlySet<int> RemovedHints = new HashSet<int> { 184 };
 
     /// <summary>그것을 이미 발견했는지.</summary>
     public bool HasFound(int discovery) => _found.Contains(discovery);
@@ -2798,6 +2804,16 @@ public sealed class Player
     /// <summary>그 장을 닫는다.</summary>
     public void CloseStoryArc(string arcKey) => _closedStoryArcs.Add(arcKey);
 
+    /// <summary>
+    /// 카운터 표에 값 하나를 그대로 적는다(null 이면 지운다) — 사람이 지은 퀘스트의 기한(날 번호)처럼 진행값이 아닌 것을
+    /// 세이브 꼴을 안 바꾸고 함께 들 때 쓴다.
+    /// </summary>
+    public void SetStoryValue(string key, int? value)
+    {
+        if (value is int v) _storyProgress[key] = v;
+        else _storyProgress.Remove(key);
+    }
+
     /// <summary>세이브를 되돌릴 때.</summary>
     public void RestoreStory(string? activeBook, DateTime? questDeadline,
                              IEnumerable<KeyValuePair<string, int>>? progress,
@@ -2837,7 +2853,7 @@ public sealed class Player
         _skills.Clear();
         foreach (var (name, level) in skills) _skills[name] = Math.Clamp(level, 0, Skill.MaxLevel);
         _hints.Clear();
-        if (hints != null) foreach (int hint in hints) _hints.Add(hint);
+        if (hints != null) foreach (int hint in hints) if (!RemovedHints.Contains(hint)) _hints.Add(hint);
         // 보급은 자리째로 되돌린다. 옛 세이브에는 없으므로 그때는 빈 채로 둔다.
         // 판 16 앞의 세이브는 식량·물도 <b>통</b>으로 적혀 있어 열 배로 펴 준다.
         Array.Clear(_supplies);

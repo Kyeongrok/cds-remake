@@ -80,7 +80,65 @@ public static class UserDiscoveries
     /// 「sound」 효과음을 낸다(글이 WAVES.CDS 파트 번호, <see cref="SoundPart"/>).
     /// </param>
     /// <param name="Speaker">대사 화자(부관 · 감찰관 · 항해사 …). 비우면 화자 없는 글.</param>
-    public sealed record SceneLine(string Kind, string? Speaker = null, string Text = "");
+    /// <param name="Face">
+    /// 화자 초상화 — 「m123」(남자 얼굴 123) · 「f45」(여자 얼굴 45). 있으면 그 얼굴로 서고 화자 이름이 대사 창 제목이 된다
+    /// (인물 표에 없는 화자 — 아이누 촌장 따위). 비우면 화자 이름으로 얼굴을 찾는다(요청).
+    /// </param>
+    public sealed record SceneLine(string Kind, string? Speaker = null, string Text = "", string? Face = null);
+
+    /// <summary>대사 줄을 칸에 보일 글로 — 「화자(남 123): 대사」 · 「화자: 대사」 · 「대사」.</summary>
+    public static string SpokenText(SceneLine line)
+    {
+        string who = string.IsNullOrWhiteSpace(line.Speaker) ? "" : line.Speaker.Trim();
+        if (FaceOf(line.Face) is var (female, id)) return $"{who}({(female ? "여" : "남")} {id}): {line.Text}";
+        return who.Length > 0 ? $"{who}: {line.Text}" : line.Text;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex FacedLine =
+        new(@"^(?<who>[^:：]{0,24}?)\s*\(\s*(?<sex>남|여|男|女|m|f)\s*(?<id>\d{1,5})\s*\)\s*[:：]\s*(?<text>.*)$");
+
+    /// <summary>
+    /// 칸의 글 한 줄을 대사 줄로 — 「화자(남 123): 대사」면 초상화까지(화자 이름에 띄어쓰기가 있어도 된다),
+    /// 「화자: 대사」면 화자(12자 안, 띄어쓰기 없이), 아니면 해설.
+    /// </summary>
+    public static SceneLine ParseSpoken(string kind, string s)
+    {
+        if (FacedLine.Match(s) is { Success: true } m)
+        {
+            string sex = m.Groups["sex"].Value;
+            string who = m.Groups["who"].Value.Trim();
+            return new(kind, who.Length > 0 ? who : null, m.Groups["text"].Value.Trim(),
+                       $"{(sex is "여" or "女" or "f" ? 'f' : 'm')}{int.Parse(m.Groups["id"].Value)}");
+        }
+        if (s.IndexOf(':') is var at and > 0 and <= 12 && !s[..at].Contains(' '))
+            return new(kind, s[..at].Trim(), s[(at + 1)..].Trim());
+        return new(kind, null, s);
+    }
+
+    /// <summary>「m123」 · 「f45」 를 (여자인지, 번호)로. 못 읽으면 null.</summary>
+    public static (bool Female, int Id)? FaceOf(string? face) =>
+        face is { Length: >= 2 } && face[0] is 'm' or 'f' && int.TryParse(face[1..], out int id) && id >= 0
+            ? (face[0] == 'f', id) : null;
+
+    /// <summary>
+    /// 대사 줄 하나(00 0A Say)의 JSON — 커스텀 발견물 · 추가 퀘스트가 함께 쓴다. 초상화를 골랐으면 얼굴 태그로,
+    /// 아니면 아는 화자(부관 · 시설 따위)면 화자로, 모르는 화자면 「화자: 대사」 글로 낸다(얼굴 없이 — 예전 그대로).
+    /// </summary>
+    public static JsonObject SayLine(string text, string? speaker, string? face = null)
+    {
+        var args = new JsonObject();
+        string? who = string.IsNullOrWhiteSpace(speaker) ? null : speaker.Trim();
+        if (FaceOf(face) is var (female, id))
+        {
+            args["Face"] = id;
+            args["Female"] = female;
+            if (who != null) args["Name"] = who;
+        }
+        else if (who != null && DisevTree.SpeakerTagOf(who) != null) args["Speaker"] = who;
+        else if (who != null) text = $"{who}: {text}";
+        args["Text"] = text;
+        return new JsonObject { ["OpCode"] = "00 0A", ["Call"] = "Say", ["Args"] = args };
+    }
 
     /// <summary>사람이 지은 발견물 한 벌 — 번호 없이 들고 다니는 모양.</summary>
     /// <param name="Category">발견물 갈래(<see cref="DiscoveryTable.CategoryNames"/>).</param>
@@ -559,7 +617,7 @@ public static class UserDiscoveries
                     body.Add(new JsonObject { ["OpCode"] = "01 0B", ["Call"] = "Discover", ["Args"] = new JsonObject { ["Discovery"] = l.Numbers.Id } });
                     break;
                 case "say" when line.Text.Length > 0:
-                    body.Add(Say(line.Text, line.Speaker));
+                    body.Add(SayLine(line.Text, line.Speaker, line.Face));
                     break;
                 // 아이템은 번호(앱에 실린 것)나 UUID(사람이 지은 것)로 든다 — UUID 는 이 PC 에서 받은 번호로 바꾼다. 없는 아이템이면 건너뛴다.
                 case "item" when UserItems.Resolve(line.Text) is int item:

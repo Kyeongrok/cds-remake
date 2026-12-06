@@ -60,6 +60,8 @@ public sealed class DisevRunner
     /// <summary>그 게임 폴더의 대본 책. 없으면 null 이고, 그러면 대본 없이 지나간다.</summary>
     public static DisevBook? Open(string gameDirectory, string cache = DisevBook.CacheName)
     {
+        // 사람이 지은 퀘스트는 퀘스트 쪽이 구워 들고 있다가 고치면 버린다 — 파일 시각으로 견줄 수 없다.
+        if (UserQuests.IsQuest(cache)) return UserQuests.Book(cache);
         var when = Stamp(cache);
         if (_shared.TryGetValue(cache, out var entry) && entry.Dir == gameDirectory && entry.When == when)
             return entry.Book;
@@ -262,6 +264,8 @@ public sealed class DisevRunner
         int body = runner.PickBody(part);
         if (body < 0) return false;
 
+        // 떠 있는 세계지도 창은 이벤트 동안 숨겼다가 끝나면 도로 띄운다(요청).
+        using var hideMap = CdsHelper.Game.UI.Views.LiveMapWindow.HideDuringEvent(owner);
         try
         {
             runner.RunChunk(part, body);
@@ -620,6 +624,7 @@ public sealed class DisevRunner
             case DisevCall.NotInBuilding: return _event.Kind == DisevEvent.BuildingKind && _building != I("Building");
             case DisevCall.HasFleet: return player.Ships.Count > 0;                   // 59 (0x00407DA9)
             case DisevCall.NoFleet: return player.Ships.Count == 0;                   // 79 — 원본에 없는 꼴
+            case DisevCall.EnteredCity: return _event.Kind == DisevEvent.CityKind;    // 7C — 원본에 없는 꼴(도시에 들어선 사건)
             // 42 10 [건물] 21 [명령] — 건물 차림표에서 그 명령을 고른 사건(갈래 4)이고 건물(+0x14)·명령(+0x18)이
             // 같으면 참(0x00407D31). 초심자 이야기가 설득·출항·외출 앞에서 이것으로 설명하고 단계를 올린다 —
             // 예전에는 이 사건을 안 올려 이야기가 파트 4 에서 멈췄다.
@@ -871,6 +876,11 @@ public sealed class DisevRunner
                         break;
                     case 29: _game.Player.SetStoryQuestDeadline(value); break;   // STORY 의뢰 남은 기한(일)
                     case Town.Nobility.RankStat: _game.Player.SetNobleRank(value); break;   // 작위(모드 「작위」)
+                    // 43 퀘스트 남은 기한(일) — 원본에 없는 칸. 책마다 따로, 이야기 카운터 표에 날 번호로 적는다. 0 이면 기한을 걷는다.
+                    case UserQuests.DeadlineStat:
+                        _game.Player.SetStoryValue(UserQuests.DeadlineKey(_cache),
+                            value > 0 ? UserQuests.DayNumber(_game.Player.Date) + value : (int?)null);
+                        break;
                 }
                 return null;
             }
@@ -1986,6 +1996,15 @@ public sealed class DisevRunner
     /// </remarks>
     private (uint[]? Face, string? Title) Portrait(string? speaker, JsonObject args)
     {
+        // 얼굴 태그(@m123|이름) — 원본에 없는 꼴. 커스텀 발견물 · 추가 퀘스트가 고른 초상화와, 적었으면 이름을 제목으로.
+        if (args["Face"] is { } f)
+        {
+            int id = f.GetValue<int>();
+            bool female = args["Female"]?.GetValue<bool>() == true;
+            string? name = args["Name"]?.GetValue<string>() is { Length: > 0 } n ? n : null;
+            var face = _game.Faces?.TryGetBgra(id, female);
+            return face != null ? (face, name) : (MissingFace, $"[초상화 없음] {(female ? "여자" : "남자")} {id}");
+        }
         if (args["Person"] is { } p)
         {
             int id = p.GetValue<int>();
@@ -2109,6 +2128,9 @@ public sealed class DisevRunner
             Town.Nobility.MeritStat => Town.Nobility.MeritOf(_game),             // 40 공적
             Town.Nobility.RankStat => player.NobleRank,                          // 41 작위
             Town.Nobility.HomeCapitalStat => Town.Nobility.InHomeCapital(_game) ? 1 : 0,   // 42 본국 수도에 있음
+            // 43 퀘스트 남은 기한(일) — 이 책(사람이 지은 퀘스트)의 기한. 없으면 넉넉한 값이라 「≤ 0」에 안 걸린다.
+            UserQuests.DeadlineStat => player.StoryProgress.TryGetValue(UserQuests.DeadlineKey(_cache), out int due)
+                ? Math.Max(0, due - UserQuests.DayNumber(player.Date)) : UserQuests.NoDeadline,
             // 기능 열셋의 단계 — 원본에 없는 칸이다(원본은 과학 하나만 25 로 낸다). 50 항해술 … 61 신학 · 62 과학.
             >= DisevScript.SkillStatBase and < DisevScript.SkillStatBase + 13 =>
                 player.LevelOf(Support.Local.Models.Skill.Names[(int)N(stat) - DisevScript.SkillStatBase]),

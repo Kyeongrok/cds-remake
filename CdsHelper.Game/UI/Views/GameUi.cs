@@ -348,15 +348,16 @@ internal static class GameUi
     /// 줄 하나를 고르면 차림표가 닫히고 그 일이 벌어진다.
     /// </remarks>
     /// <param name="at">띄울 화면 자리(WPF 단위). 보통 누른 자리다.</param>
+    /// <param name="title">차림표 머리에 얹을 제목(시설 명령 창처럼). 빈 글이면 제목 없이 줄만 낸다.</param>
     public static void ContextMenu(Window owner, Point at,
-                                   IReadOnlyList<(string Text, Action? Run)> rows)
+                                   IReadOnlyList<(string Text, Action? Run)> rows, string title = "")
     {
         var host = new Engine.Menu.GameMenuHost(owner);
         var lines = new List<Engine.Menu.GameMenuRow>(rows.Count);
         foreach (var (text, run) in rows)
             lines.Add(new Engine.Menu.GameMenuRow(
                 text, run == null ? null : () => { host.Close(); run(); }));
-        host.Open(() => new Engine.Menu.GameMenu("", lines, null), at);
+        host.Open(() => new Engine.Menu.GameMenu(title, lines, null), at);
     }
 
     /// <summary>
@@ -369,8 +370,8 @@ internal static class GameUi
     /// 그래서 옮기는 일을 여기 한 군데로 모은다.
     /// </remarks>
     public static void ContextMenuAt(Window owner, Point insideWindow,
-                                     IReadOnlyList<(string Text, Action? Run)> rows) =>
-        ContextMenu(owner, ToScreen(owner, insideWindow), rows);
+                                     IReadOnlyList<(string Text, Action? Run)> rows, string title = "") =>
+        ContextMenu(owner, ToScreen(owner, insideWindow), rows, title);
 
     /// <summary>창 안의 한 자리를 화면 좌표(WPF 단위)로 옮긴다.</summary>
     public static Point ToScreen(Window owner, Point at)

@@ -165,7 +165,8 @@ CREATE TABLE IF NOT EXISTS shared_discoveries (
   reports     INTEGER NOT NULL DEFAULT 0,
   hidden      INTEGER NOT NULL DEFAULT 0,  -- 관리자가 숨겼거나 신고가 쌓여 숨은 것
   wants_official INTEGER NOT NULL DEFAULT 0,  -- 올린 분이 정식 버전에 넣어도 좋다고 했는지(올리기 창 체크박스)
-  likes       INTEGER NOT NULL DEFAULT 0      -- 좋아요 수(share_likes 줄 수)
+  likes       INTEGER NOT NULL DEFAULT 0,     -- 좋아요 수(share_likes 줄 수)
+  kind        TEXT NOT NULL DEFAULT 'discovery'  -- 'discovery' 커스텀 발견물 · 'quest' 추가 퀘스트
 );
 
 -- 좋아요 — 설치마다 한 번. 누른 줄을 지우면 취소다.
