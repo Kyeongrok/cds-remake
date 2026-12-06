@@ -107,6 +107,8 @@ public static class PlayStats
         _startedAt = DateTime.UtcNow;
         UploadInBackground();
         BugReport.ResendInBackground();
+        // 받은 커스텀 발견물 가운데 서버에서 지워진 것을 치운다(겹쳐 보이던 카일라스 산).
+        DiscoveryShare.PruneGone();
     }
 
     private static string ReadUrl()

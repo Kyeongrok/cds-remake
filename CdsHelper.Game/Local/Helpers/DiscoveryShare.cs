@@ -339,6 +339,63 @@ public static class DiscoveryShare
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException) { return null; }
     }
 
+    /// <summary>서버에서 지워진 것으로 나온 받은 발견물 — 다음에 켤 때 치운다.</summary>
+    private static string GoneFile => Path.Combine(UserDiscoveries.Folder, "gone.json");
+
+    /// <summary>
+    /// 게임을 켤 때 한 번 — 지난번에 서버에서 지워진 것으로 나온 받은 발견물을 치우고, 이번에 가진 것을 다시 물어 둔다.
+    /// </summary>
+    /// <remarks>
+    /// 만든 분이 공유를 내려도 이미 받은 PC 에는 사본이 남아, 고쳐 올리지 않고 새로 올린 것과 둘이 겹쳐 보였다
+    /// (카일라스 산). 받은 남의 것(<c>share.json</c> 의 Mine 거짓)만 보고, 숨긴 것(신고 · 관리자)은 서버에 줄이 남아 안 든다.
+    /// 치우는 것은 다음 켤 때, 세이브를 불러오기 전인 타이틀에서다 — 게임 도중에 표가 바뀌면 번호가 밀릴 수 있다.
+    /// UI 스레드에서 불러야 한다(<see cref="UserDiscoveries.Delete"/> 가 Changed 를 낸다).
+    /// </remarks>
+    public static void PruneGone()
+    {
+        try
+        {
+            if (File.Exists(GoneFile))
+            {
+                var gone = JsonSerializer.Deserialize<List<string>>(File.ReadAllText(GoneFile)) ?? [];
+                File.Delete(GoneFile);
+                foreach (string uuid in gone)
+                    if (StateOf(uuid) is { Mine: false }) UserDiscoveries.Delete(uuid);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+
+        if (BugReport.Url.Length == 0) return;
+        _ = Task.Run(AskGone);
+    }
+
+    private static async Task AskGone()
+    {
+        try
+        {
+            if (!Directory.Exists(UserDiscoveries.Folder)) return;
+            var others = Directory.GetDirectories(UserDiscoveries.Folder)
+                .Select(Path.GetFileName)
+                .Where(uuid => uuid is { Length: 36 } && StateOf(uuid) is { Mine: false })
+                .Cast<string>()
+                .Take(200)
+                .ToList();
+            if (others.Count == 0) return;
+
+            using var http = Client(15);
+            using var content = new StringContent(JsonSerializer.Serialize(new { uuids = others }, Json), Encoding.UTF8, "application/json");
+            using var reply = await http.PostAsync(BugReport.Url + "/v1/shares/gone", content);
+            if (!reply.IsSuccessStatusCode) return;
+            using var doc = JsonDocument.Parse(await reply.Content.ReadAsStringAsync());
+            if (!doc.RootElement.TryGetProperty("gone", out var list) || list.ValueKind != JsonValueKind.Array) return;
+            var gone = list.EnumerateArray().Select(e => e.GetString() ?? "")
+                .Where(u => others.Contains(u, StringComparer.OrdinalIgnoreCase)).ToList();
+            if (gone.Count > 0) File.WriteAllText(GoneFile, JsonSerializer.Serialize(gone, Json));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException
+                                       or UnauthorizedAccessException or JsonException) { }
+    }
+
     private static async Task<bool> Post(string path, object body)
     {
         string url = BugReport.Url;

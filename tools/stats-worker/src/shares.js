@@ -8,6 +8,7 @@
 //   GET  /v1/shares/<uuid>/picture          미리보기 그림
 //   GET  /v1/shares/<uuid>/history          판 이력(새 판부터) — { revisions: [{ rev, note, size, created_at }] }
 //   POST /v1/shares/<uuid>/delete {install} 지우기 — 올린 설치 또는 관리자(Authorization: Bearer <BUG_ADMIN_KEY>)
+//   POST /v1/shares/gone {uuids}            받은 UUID 가운데 서버에서 지워진 것(숨긴 것은 안 든다) — 답은 { gone: [uuid] }
 //   POST /v1/shares/<uuid>/report {install, reason}  신고 — 설치마다 한 번, 다섯 곳이 신고하면 숨는다
 //   POST /v1/shares/<uuid>/hide {hidden}    숨기기 · 되살리기(관리자만)
 //   POST /v1/shares/<uuid>/like {install, on}  좋아요 · 취소 — 설치마다 하나. 답은 { ok, likes, liked }
@@ -29,6 +30,10 @@ export async function routeShares(request, env, url, { json, text, int, isId, is
     if (request.method === 'GET') return listShares(url, env, isId);
     if (request.method === 'POST') return postShare(request, env, json, text, int, isId);
     return json({ error: 'not found' }, 404);
+  }
+  if (pathname === '/v1/shares/gone') {
+    if (request.method !== 'POST') return json({ error: 'not found' }, 404);
+    return goneShares(request, env, json);
   }
   const m = pathname.match(/^\/v1\/shares\/([0-9a-fA-F-]{36})\/(file|picture|history|delete|report|hide|like)$/);
   if (!m || !isUuid(m[1])) return json({ error: 'not found' }, 404);
@@ -147,6 +152,19 @@ async function getPicture(uuid, env, json) {
   const bytes = await env.SHARES.get(`pic:${uuid}`, 'arrayBuffer');
   if (!bytes) return json({ error: 'not found' }, 404);
   return new Response(bytes, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=300' } });
+}
+
+// 받은 쪽이 가진 UUID 가운데 서버에서 아예 지워진 것 — 숨긴 것(신고 · 관리자)은 줄이 남아 있어 안 든다.
+// 게임은 켤 때 받아 둔 남의 발견물 · 퀘스트를 물어 지워진 것만 치운다.
+async function goneShares(request, env, json) {
+  let b = {};
+  try { b = (await request.json()) || {}; } catch { b = {}; }
+  const asked = [...new Set((Array.isArray(b.uuids) ? b.uuids : []).filter(isUuid).map((u) => u.toLowerCase()))].slice(0, 200);
+  if (asked.length === 0) return json({ gone: [] });
+  const { results } = await env.DB.prepare(
+    `SELECT uuid FROM shared_discoveries WHERE uuid IN (${asked.map(() => '?').join(',')})`).bind(...asked).all();
+  const alive = new Set(results.map((r) => r.uuid));
+  return json({ gone: asked.filter((u) => !alive.has(u)) });
 }
 
 async function deleteShare(uuid, b, request, env, json, isId, isAdmin) {
