@@ -1873,7 +1873,7 @@ public sealed class WorldMapWindow : Window
     private void SyncWeather()
     {
         bool show = _weatherView.Busy && _started && IsActive
-                    && !OwnedWindows.Cast<Window>().Any(w => w.IsVisible && w is not (FleetLabelWindow or SeaDaysBadge or SkillOverlayWindow))
+                    && !EventWindowOpen()
                     && WindowState != WindowState.Minimized
                     && ReferenceEquals(_screen.Content, _mapRoot)
                     && _input.ActualWidth > 0 && _input.ActualHeight > 0;
@@ -1891,6 +1891,18 @@ public sealed class WorldMapWindow : Window
     }
 
     /// <summary>
+    /// 지도 창에 딸린 <b>사건 창</b>(발견물 그림 · 물음 상자 따위)이 떠 있는지 — 미니맵과 비·눈 층이 이것을 보고 숨는다.
+    /// </summary>
+    /// <remarks>
+    /// 지도에 늘 붙어 있는 쪽지 창(배 속도 <see cref="FleetLabelWindow"/> · 항해 일수 · 기능 쪽지 ·
+    /// 빠른 메뉴 ☰ 단추 <see cref="SeaQuickButton"/>)은 사건 창이 아니다. 세면 그것이 떠 있는 내내 숨는다 —
+    /// 빠른 메뉴 단추가 빠져 있어 항해 중에만 미니맵 · 비 그림이 안 떴다(버그 리포트 #113 · #114 · #115).
+    /// </remarks>
+    private bool EventWindowOpen() =>
+        OwnedWindows.Cast<Window>().Any(w => w.IsVisible
+            && w is not (FleetLabelWindow or SeaDaysBadge or SkillOverlayWindow or SeaQuickButton));
+
+    /// <summary>
     /// 미니맵을 띄울 때인지 따지고 배 자리로 옮긴다 — 켜 두었고, 지도가 앞이고, <b>도시 밖</b>(항해·뭍 이동)일 때만.
     /// </summary>
     /// <remarks>
@@ -1901,9 +1913,7 @@ public sealed class WorldMapWindow : Window
     /// </remarks>
     private void SyncMiniMap()
     {
-        bool calm = !_asking && !_host.Paused
-                    // 쪽지 창(배 속도 따위, FleetLabelWindow)은 사건 창이 아니다 — 세면 쪽지가 떠 있는 내내 미니맵이 숨었다.
-                    && !OwnedWindows.Cast<Window>().Any(w => w.IsVisible && w is not (FleetLabelWindow or SeaDaysBadge or SkillOverlayWindow));
+        bool calm = !_asking && !_host.Paused && !EventWindowOpen();
         var now = DateTime.UtcNow;
         if (!calm) _miniCalmSince = null;
         else _miniCalmSince ??= now;
