@@ -445,6 +445,7 @@ public sealed partial class DevDialog : GameWindow
             pages.Add(("여급", BarmaidPage(maids, options.CityName ?? (c => $"도시 {c}"), options.Faces, options.ReloadFaces,
                                                   options.Guests, options.CultureOf)));
         pages.Add(("선박", ShipsPage()));
+        pages.Add(("도크", DockPage()));
         pages.Add(("대항2", dh2));
         pages.Add(("애드온", addOns));
         // 「편집기 색」은 「색」 안의 탭이다(요청).
@@ -464,6 +465,76 @@ public sealed partial class DevDialog : GameWindow
 
         Sync();
         KeyDown += (_, e) => { if (e.Key is Key.Escape) Close(); };
+    }
+
+    /// <summary>
+    /// 「도크」 탭 — 마을마다 맡겨 둔 배를 늘어놓고, 배마다 함대로 넣거나 없앤다(요청).
+    /// </summary>
+    /// <remarks>
+    /// 맡긴 배가 있는 마을은 모항이 아니면 출항 · 탐험이 막힌다(<c>0x004688A0</c>). 망명 · 해적 가담으로 모항을 옮겨
+    /// 옛 모항에 맡긴 배가 그 마을을 막았을 때(버그 리포트 #119) 게임 규칙을 안 건드리고 스스로 풀게 둔다.
+    /// 「함대로 넣기」는 그 마을에 안 가도 곧장 넣는다 — 함대가 찼으면 안 넣는다.
+    /// </remarks>
+    private FrameworkElement DockPage()
+    {
+        var page = new StackPanel { Margin = new Thickness(12, 10, 12, 4), Width = 760 };
+        var list = new StackPanel();
+        var said = new TextBlock { Foreground = GameUi.Text, FontSize = 13, Margin = new Thickness(0, 6, 0, 2), TextWrapping = TextWrapping.Wrap };
+        page.Children.Add(new TextBlock
+        {
+            Text = "모항이 아닌 마을에 맡긴 배가 있으면 그 마을에서 출항 · 탐험을 할 수 없습니다. 여기서 함대로 넣거나 없앨 수 있습니다.",
+            Foreground = GameUi.Text, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6),
+        });
+        page.Children.Add(list);
+        page.Children.Add(said);
+
+        void Paint()
+        {
+            list.Children.Clear();
+            var cities = CityTable.Open();
+            var docked = _player.Docked.Where(e => e.Value.Count > 0).OrderBy(e => e.Key).ToList();
+            if (docked.Count == 0)
+            {
+                list.Children.Add(new TextBlock { Text = "맡겨 둔 배가 없습니다.", Foreground = GameUi.Text, FontSize = 14 });
+                return;
+            }
+            foreach (var (city, ships) in docked)
+            {
+                string where = cities.Find(city)?.Name ?? $"도시 {city}";
+                list.Children.Add(new TextBlock
+                {
+                    Text = city == _player.HomePort ? $"{where} (모항)" : where,
+                    Foreground = GameUi.Text, FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 6, 0, 2),
+                });
+                for (int i = 0; i < ships.Count; i++)
+                {
+                    int at = i, from = city;
+                    var ship = ships[i];
+                    var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 2, 0, 2) };
+                    line.Children.Add(new TextBlock
+                    {
+                        Text = $"{ship.Name}호  {ship.Hull.Name}  내구 {ship.Hp}/{ship.MaxHp}{(ship.Lent ? "  · 대출" : "")}",
+                        Width = 380, Foreground = GameUi.Text, FontSize = 14, VerticalAlignment = VerticalAlignment.Center,
+                    });
+                    line.Children.Add(GameUi.PushButton("함대로 넣기", () =>
+                    {
+                        said.Text = _player.Undock(from, at)
+                            ? $"{ship.Name}호를 함대에 넣었습니다."
+                            : $"함대가 다 찼습니다({Player.MaxShips}척).";
+                        Paint();
+                    }, 120));
+                    line.Children.Add(GameUi.PushButton("없애기", () =>
+                    {
+                        if (!ConfirmDialog.Ask(this, $"{where}에 맡긴 {ship.Name}호를 없앱니다. 되돌릴 수 없습니다. 괜찮겠습니까?", "도크")) return;
+                        if (_player.RemoveDocked(from, at)) said.Text = $"{ship.Name}호를 없앴습니다.";
+                        Paint();
+                    }, 96));
+                    list.Children.Add(line);
+                }
+            }
+        }
+        Paint();
+        return page;
     }
 
     /// <summary>

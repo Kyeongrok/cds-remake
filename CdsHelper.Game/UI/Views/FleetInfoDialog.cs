@@ -83,10 +83,16 @@ internal sealed class FleetInfoDialog : InfoDialog
         if (!Player.IgnoresWeight())
             rows.Children.Add(Row("짐중량", Bar(player.LoadedWeight, player.Tonnage)));
 
-        Build("함대정보", rows, BoardWidth, BoardHeight,
-              new GameButton("대열", () => FormationDialog.Show(this, player)),
-              new GameButton("짐", () => CargoView.Show(this, player, cargoName, cargoInfo, game)),
-              new GameButton("취소", Close));
+        var buttons = new List<GameButton>
+        {
+            new("대열", () => FormationDialog.Show(this, player)),
+            new("짐", () => CargoView.Show(this, player, cargoName, cargoInfo, game)),
+        };
+        // 마을에 맡겨 둔 배가 있으면 「맡긴 배」 줄을 더한다 — 원본에 없는 판이다(요청). 없으면 원본 그대로 셋이다.
+        if (player.Docked.Values.Any(l => l.Count > 0))
+            buttons.Add(new("맡긴 배", () => DockedView.Show(this, player, game)));
+        buttons.Add(new("취소", Close));
+        Build("함대정보", rows, BoardWidth, BoardHeight, [.. buttons]);
     }
 
     /// <summary>이름 한 칸에 값 한 칸인 줄. 값 자리는 줄마다 같다.</summary>
@@ -158,6 +164,40 @@ internal sealed class FleetInfoDialog : InfoDialog
                             ItemTable? items = null, Func<Player.Cargo, string>? cargoName = null,
                             Action<Window, Player.Cargo>? cargoInfo = null, Engine.Game? game = null) =>
         new FleetInfoDialog(player, coord, items, cargoName, cargoInfo, game) { Owner = owner }.ShowDialog();
+
+    /// <summary>
+    /// 맡겨 둔 배를 한 척에 한 줄로 — 「세비야  산티아고호(카락)」. 하나도 없으면 빈 목록이다.
+    /// 망명 · 해적 가담 물음과 「맡긴 배」 판이 같이 쓴다.
+    /// </summary>
+    /// <param name="except">이 마을에 맡긴 배는 빼고 — 새 모항에 남는 배다. -1 이면 다 낸다.</param>
+    public static List<string> DockedLines(Player player, Engine.Game? game, int except = -1) =>
+        [.. player.Docked.Where(e => e.Value.Count > 0 && e.Key != except).OrderBy(e => e.Key).SelectMany(e =>
+            e.Value.Select(s => $"{game?.CityTable.Find(e.Key)?.Name ?? $"도시 {e.Key}"}  "
+                                + $"{s.Name}호({s.Hull.Name}{(s.Lent ? " · 대출" : "")})"))];
+
+    /// <summary>「맡긴 배」 판 — 마을마다 맡겨 둔 배. 원본에 없다(요청). 편입은 그 마을 항구의 함대편성에서 한다.</summary>
+    private sealed class DockedView : InfoDialog
+    {
+        private DockedView(Player player, Engine.Game? game)
+        {
+            var rows = new StackPanel { Margin = new Thickness(RowInset, 0, RowInset, 0) };
+            foreach (string line in DockedLines(player, game))
+                rows.Children.Add(Label(line));
+            rows.Children.Add(Gap(8));
+            rows.Children.Add(Label("모항이 아닌 마을에 맡긴 배가 있으면"));
+            rows.Children.Add(Label("그 마을에서는 출항 · 탐험을 할 수 없습니다."));
+            rows.Children.Add(Label("그 마을 항구의 함대편성에서 편입하면"));
+            rows.Children.Add(Label("함대로 돌아옵니다."));
+            rows.Children.Add(Gap(8));
+            Build("맡긴 배", rows, CargoWidth, double.NaN, new GameButton("취소", Close));
+        }
+
+        /// <summary>판 폭 — 짐 판과 같다.</summary>
+        private const double CargoWidth = 480;
+
+        public static void Show(Window owner, Player player, Engine.Game? game) =>
+            new DockedView(player, game) { Owner = owner }.ShowDialog();
+    }
 
     /// <summary>「짐」 판만 곧바로 연다 — 항해 화면 빠른 메뉴(모드)가 쓴다.</summary>
     public static void ShowCargo(Window owner, Player player, Func<Player.Cargo, string>? cargoName = null,

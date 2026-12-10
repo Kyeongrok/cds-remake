@@ -2995,6 +2995,34 @@ public sealed class Player
         return true;
     }
 
+    /// <summary>
+    /// 다른 마을에 맡겨 둔 배를 모두 버린다 — 망명 · 해적 가담으로 모항을 옮길 때다. 원본에 없는 길이다. 버린 척수를 돌려준다.
+    /// </summary>
+    /// <remarks>
+    /// 맡겨 둔 배가 있는 마을은 모항이 아니면 출항 · 탐험이 막힌다(<c>0x004688A0</c>). 원본은 모항이 안 바뀌지만 우리는 옮겨 가서,
+    /// 옛 모항에 맡겨 둔 배가 그 마을을 막아 정복하고 들어갔다가 못 나왔다(버그 리포트 #119). 그래서 옮기기 전에 물어 버리게 한다.
+    /// </remarks>
+    /// <param name="keepCity">새 모항 — 그 마을에 맡긴 배는 모항에 남는 것이라 버리지 않는다.</param>
+    public int AbandonDocked(int keepCity)
+    {
+        int count = 0;
+        foreach (int city in _docked.Keys.Where(c => c != keepCity).ToList())
+        {
+            count += _docked[city].Count;
+            _docked.Remove(city);
+        }
+        return count;
+    }
+
+    /// <summary>그 마을에 맡겨 둔 배 하나를 버린다 — 개발 창이 쓴다. 없는 자리면 false.</summary>
+    public bool RemoveDocked(int cityId, int index)
+    {
+        if (!_docked.TryGetValue(cityId, out var list) || index < 0 || index >= list.Count) return false;
+        list.RemoveAt(index);
+        if (list.Count == 0) _docked.Remove(cityId);
+        return true;
+    }
+
     /// <summary>맡겨 둔 배를 함대에 넣는다(선박 편입).</summary>
     public bool Undock(int cityId, int index)
     {

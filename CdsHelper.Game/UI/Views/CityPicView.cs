@@ -3076,7 +3076,9 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
         if (!ConfirmDialog.Ask(owner, needs + nl + $"금화 {Engine.Town.Exile.Fee}닢과 명성 {Engine.Town.Exile.FameCost}이 깎이는데 괜찮겠습니까?",
                                title: Facility.Exile))
             return;
+        if (!LeaveDockedShips(owner, Facility.Exile)) return;
         if (!_player.Pay(Engine.Town.Exile.Fee)) return;
+        _player.AbandonDocked(_cityId);
         _player.Fame -= Engine.Town.Exile.FameCost;
 
         // 해적이 망명해 돌아가면 해적 가담으로 내려진 수배가 풀린다(Piracy).
@@ -3089,6 +3091,23 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
             AddSpot(home, _pic);
         GameDialog.Show(owner, $"{nationName}에 망명했습니다{Environment.NewLine}자택이 {_player.CityName}{GameUi.Josa(_player.CityName, "으로", "로")} 옮겨졌습니다");
         Menu.Refresh();
+    }
+
+    /// <summary>
+    /// 모항을 옮기기 전에 — 다른 마을에 맡겨 둔 배가 있으면 두고 가야 한다고 묻는다. 없거나 괜찮다고 하면 true.
+    /// </summary>
+    /// <remarks>
+    /// 맡긴 배가 있는 마을은 모항이 아니면 출항 · 탐험이 막혀(<c>0x004688A0</c>), 옛 모항에 맡긴 배가 그 마을을 막았다(버그 리포트 #119).
+    /// 원본은 모항이 안 바뀌어 이런 물음이 없다. 이 마을(새 모항)에 맡긴 배는 그대로 남는다.
+    /// </remarks>
+    private bool LeaveDockedShips(Window owner, string title)
+    {
+        var lines = FleetInfoDialog.DockedLines(_player, _game, except: _cityId);
+        if (lines.Count == 0) return true;
+        string nl = Environment.NewLine;
+        return ConfirmDialog.Ask(owner, $"다른 마을에 맡겨 둔 배가 있습니다. 모항을 옮기면 이 배들은 잃게 됩니다.{nl}"
+                                        + string.Join(nl, lines.Select(l => "· " + l)) + nl
+                                        + "그래도 괜찮겠습니까?", title: title);
     }
 
     /// <summary>나소 총독부의 건물 코드 — 「해적 가담」 줄이 서는 자리.</summary>
@@ -3124,7 +3143,9 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
                                       + "그래도 감수할 준비가 되었습니까?",
                                title: Facility.JoinPirates))
             return;
+        if (!LeaveDockedShips(owner, Facility.JoinPirates)) return;
 
+        _player.AbandonDocked(_cityId);
         int wanted = Engine.Town.Piracy.Join(_player, _game.Sponsors, _game.CityRows);
         // 자택이 이 도시에 선다 — 망명처럼 도시 그림을 다시 열지 않아도 곧바로 들어가지게 판을 얹는다.
         if (Standing(_cityId).FirstOrDefault(b => b.Code == CityExeTable.HomeCode) is { } home
