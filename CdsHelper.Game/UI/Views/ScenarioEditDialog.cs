@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -114,6 +114,7 @@ public sealed class ScenarioEditDialog : GameWindow
     private sealed class Row
     {
         public string Book { get; init; } = "";
+        public string? Id { get; init; }
         public string Title { get; set; } = "";
         public string Given { get; set; } = "";
         public string Family { get; set; } = "";
@@ -152,7 +153,7 @@ public sealed class ScenarioEditDialog : GameWindow
     {
         _rows = [.. scenarios.Select(s => new Row
         {
-            Book = s.Book, Title = s.Title, Given = s.Given, Family = s.Family,
+            Book = s.Book, Id = s.Id, Title = s.Title, Given = s.Given, Family = s.Family,
             BirthYear = s.BirthYear, Month = s.Month, Day = s.Day,
             Face = s.Face, Nation = s.Nation, Blood = s.Blood, Job = s.Job,
             HomeCity = s.HomeCity, HomeX = s.HomeX, HomeY = s.HomeY,
@@ -212,7 +213,7 @@ public sealed class ScenarioEditDialog : GameWindow
                 Math.Max(0, row.Gold), Math.Max(0, row.Fame),
                 Math.Max(-1, row.HomeCity), row.HomeX, row.HomeY,
                 Math.Clamp(row.Ship, -1, 7), Math.Max(0, row.Crew),
-                row.StartYear, Math.Clamp(row.StartMonth, 1, 12), Math.Clamp(row.StartDay, 1, 31)));
+                row.StartYear, Math.Clamp(row.StartMonth, 1, 12), Math.Clamp(row.StartDay, 1, 31), row.Id));
         }
         return made;
     }
@@ -236,13 +237,15 @@ public sealed class ScenarioEditDialog : GameWindow
     {
         if (Collect() is not { } now) return;
 
-        string book = Scenarios.NextBook(now);
+        // 깐 게임에서 지은 것은 사용자 폴더에 적는다 — 업데이트가 설치 폴더를 갈아 끼워도 남는다.
+        var (id, book) = Scenarios.NextBook();
+        if (Scenarios.NewGoesToUser) Scenarios.MarkUser(book);
         if (DisevBook.CreateBlank(book) == null)
         {
             Guide($"이야기 책을 못 지었습니다 — {DisevBook.LastError}");
             return;
         }
-        now.Add(Scenarios.Blank(book));
+        now.Add(Scenarios.Blank(book, id));
         Scenarios.Save(now);
         Rebuild(now, book);
         Guide($"시나리오를 지었습니다 — 이야기 책 {DisevBook.PathOf(book)}");
@@ -257,9 +260,11 @@ public sealed class ScenarioEditDialog : GameWindow
                 "시나리오 지우기"))
             return;
 
+        // 책 자리는 표에서 빼기 전에 잡는다 — 빼고 나면 사용자 층 책인지 잊어 설치 폴더 쪽을 가리킨다.
+        string bookPath = DisevBook.PathOf(row.Book);
         now.RemoveAll(s => s.Book == row.Book);
         Scenarios.Save(now);
-        try { File.Delete(DisevBook.PathOf(row.Book)); }
+        try { File.Delete(bookPath); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         Rebuild(now);
         Guide($"「{row.Title}」 을 지웠습니다.");
@@ -281,8 +286,12 @@ public sealed class ScenarioEditDialog : GameWindow
     private void Export()
     {
         if (_grid.SelectedItem is not Row row || Collect() is not { } now) return;
+        if (now.FindIndex(x => x.Book == row.Book) is var at && at < 0) return;
+        // 고유 번호가 없는 예전 줄은 지금 준다 — 받는 쪽이 같은 파일을 다시 불러오면 이것으로 갈아 끼운다.
+        if (now[at].Id == null) now[at] = now[at] with { Id = Scenarios.NewId() };
         Scenarios.Save(now);
-        if (now.FirstOrDefault(x => x.Book == row.Book) is not { } scenario) return;
+        var scenario = now[at];
+        Rebuild(now, scenario.Book);
 
         var pick = new Microsoft.Win32.SaveFileDialog
         {
@@ -311,7 +320,11 @@ public sealed class ScenarioEditDialog : GameWindow
         if (pick.ShowDialog(this) != true) return;
         var got = ScenarioPackage.Import(pick.FileName, _game, face => ConfirmDialog.Ask(this,
             $"얼굴 {face} 번에 다른 그림이 이미 있습니다. 불러온 그림으로 덮어쓸까요? 그 번호를 쓰는 다른 시나리오의 얼굴도 바뀝니다.",
-            "시나리오 불러오기"));
+            "시나리오 불러오기"),
+            had => ConfirmDialog.Ask(this,
+                $"이미 불러온 「{had.Title}」(이야기 책 {had.Book})이 있습니다. 새 파일로 갈아 끼울까요? 책 이름이 그대로라 세이브의 진행이 이어집니다. "
+                + "NO 를 고르면 따로 하나 더 넣습니다.",
+                "시나리오 불러오기"));
         Rebuild(Scenarios.All, got.Scenario?.Book);
         Guide(got.Message);
     }

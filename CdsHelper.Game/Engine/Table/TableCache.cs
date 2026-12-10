@@ -103,6 +103,8 @@ internal static class TableCache
     /// <summary>그 표의 <b>기본 자리</b>(<see cref="Folder"/>) 파일 — 켠 커스텀 팩은 안 본다.</summary>
     public static string BasePathFor(string name)
     {
+        // 사람이 지은 · 불러온 시나리오의 책은 사용자 폴더에 산다 — 업데이트가 설치 폴더를 갈아 끼워도 남는다.
+        if (Engine.Scenarios.UserBookPath(name) is { } user) return user;
         string path = Path.Combine(Folder, FileNameOf(name) + ".json");
         if (File.Exists(path)) return path;
         string legacy = Path.Combine(Folder, name + ".json");
@@ -320,7 +322,13 @@ internal static class TableCache
     }
 
     /// <summary>적을 자리 — 늘 ASCII 이름이다.</summary>
-    private static string WritePathFor(string name) => Path.Combine(Folder, FileNameOf(name) + ".json");
+    private static string WritePathFor(string name) =>
+        Engine.Scenarios.UserBookPath(name) ?? Path.Combine(Folder, FileNameOf(name) + ".json");
+
+    /// <summary>깐 게임인지 — 표 자리가 Velopack 설치 폴더(<c>…\current\exe-tables</c>, 곁에 Update.exe) 안이면. 개발 중(저장소 exe-tables)은 아니다.</summary>
+    public static bool Installed =>
+        new DirectoryInfo(Folder).Parent is { Name: "current", Parent: { } root }
+        && File.Exists(Path.Combine(root.FullName, "Update.exe"));
 
     /// <summary>지금까지 적어 둔 파일 전부. 하나도 없으면 빈 목록.</summary>
     public static IReadOnlyList<string> Saved()
@@ -420,8 +428,8 @@ internal static class TableCache
     {
         try
         {
-            Directory.CreateDirectory(Folder);
             string path = WritePathFor(name), legacy = Path.Combine(Folder, name + ".json");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);   // 사람의 시나리오 책은 사용자 폴더다
             File.WriteAllText(path, JsonSerializer.Serialize(cached, Pretty));
             // 예전 한글 이름 파일은 걷는다 — 남겨 두면 ASCII 파일이 지워졌을 때 옛 값으로 되읽힌다.
             if (legacy != path && File.Exists(legacy)) File.Delete(legacy);

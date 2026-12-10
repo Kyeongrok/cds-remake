@@ -378,9 +378,7 @@ public sealed class DisevBook
     // 다르면 물어본다(요청). 판이 같은 동안은 설치 폴더의 책이 곧 고친 책이라 할 일이 없다. 개발 중(저장소 exe-tables)은 안 한다.
 
     /// <summary>깐 게임인지 — 표 자리가 Velopack 설치 폴더(<c>…\current\exe-tables</c>, 곁에 Update.exe) 안이면.</summary>
-    private static bool Installed =>
-        new DirectoryInfo(TableCache.Folder).Parent is { Name: "current", Parent: { } root }
-        && File.Exists(Path.Combine(root.FullName, "Update.exe"));
+    private static bool Installed => TableCache.Installed;
 
     /// <summary>고친 책을 지켜 두는 자리.</summary>
     private static string KeptFolder =>
@@ -397,7 +395,8 @@ public sealed class DisevBook
     /// <summary>사람이 적은 책을 사용자 폴더에 한 벌 남긴다 — 깐 게임만.</summary>
     private void Keep()
     {
-        if (!Installed) return;
+        // 사람의 시나리오 책은 처음부터 사용자 폴더에 적혀 지킬 것이 없다.
+        if (!Installed || Scenarios.IsUserBook(_cache)) return;
         try
         {
             Directory.CreateDirectory(KeptFolder);
@@ -420,6 +419,7 @@ public sealed class DisevBook
         if (!Installed) return;
         foreach (var (cache, title, _) in Books)
         {
+            if (Scenarios.IsUserBook(cache)) continue;
             string kept = KeptPathOf(cache);
             try
             {

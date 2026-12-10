@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -20,7 +20,11 @@ namespace CdsHelper.Game.Engine;
 ///   faces/male-N.png     9000 넘는 얼굴 — 주인공 얼굴이거나 대본이 화자 「#N」 · Person N 으로 세우는 사람
 /// </code>
 /// 초상화 벌의 얼굴은 「초상화 넣기」로 PC 마다 번호가 달라질 수 있어 그림째 싣는다. 받는 쪽은 그림을
-/// <see cref="Portraits.UserFaceFolder"/> 에 두고, 책 이름은 겹치지 않게 새로 받는다.
+/// <see cref="Portraits.UserFaceFolder"/> 에 두고, 시나리오 줄과 책은 사용자 폴더(<see cref="Scenarios.UserFolder"/>)에 둔다.
+/// <para>
+/// 책 이름은 세이브의 이야기 진행이 열쇠로 쓰므로 PC 를 건너가도 그대로 쓴다 — 내보낸 쪽의 이름이 안 겹치면 그것을, 겹치면
+/// 고유 번호(<see cref="Scenario.Id"/>)에서 지은 이름을 쓴다. 같은 고유 번호(예전 파일은 같은 책 이름)의 줄이 이미 있으면 물어서 갈아 끼운다.
+/// </para>
 /// </remarks>
 public static class ScenarioPackage
 {
@@ -98,7 +102,8 @@ public static class ScenarioPackage
     /// 불러온다 — 책은 새 이름으로, 얼굴 그림은 <see cref="Portraits.UserFaceFolder"/> 에 둔다.
     /// </summary>
     /// <param name="overwrite">같은 번호에 다른 얼굴 그림이 이미 있을 때 덮어쓸지 묻는다.</param>
-    public static Result Import(string path, Game? game, Func<int, bool> overwrite)
+    /// <param name="replace">같은 시나리오를 이미 불러왔을 때 그 줄을 갈아 끼울지 묻는다. 아니면 따로 하나 더 넣는다.</param>
+    public static Result Import(string path, Game? game, Func<int, bool> overwrite, Func<Scenario, bool> replace)
     {
         try
         {
@@ -110,7 +115,26 @@ public static class ScenarioPackage
 
             var notes = new List<string>();
             var all = Scenarios.All.ToList();
-            string book = Scenarios.NextBook(all);
+
+            // 이미 불러온 같은 시나리오 — 고유 번호로, 예전 파일(번호 없음)은 책 이름으로 찾는다.
+            string? id = scenario.Id;
+            var had = Scenarios.UserScenarios.FirstOrDefault(s => id != null ? s.Id == id : s.Book == scenario.Book);
+            string book;
+            if (had != null && replace(had))
+            {
+                book = had.Book;
+                id = had.Id ?? id;
+                all.RemoveAll(s => s.Book == book);
+            }
+            else
+            {
+                // 따로 하나 더 넣으면 고유 번호도 새로 — 두 줄이 한 번호를 나눠 가지면 다음 불러오기가 어느 쪽인지 모른다.
+                if (had != null) id = null;
+                book = had == null && !string.IsNullOrWhiteSpace(scenario.Book) && !Scenarios.BookTaken(scenario.Book)
+                    ? scenario.Book
+                    : NewBook(ref id);
+            }
+            Scenarios.MarkUser(book);
 
             // 이야기 책 — 없으면 본보기 파트 하나로 짓는다.
             if (zip.GetEntry("book.json") is { } bookEntry)
@@ -129,10 +153,10 @@ public static class ScenarioPackage
                 bool female = m.Groups[1].Value == "female";
                 int face = int.Parse(m.Groups[2].Value);
                 byte[] bytes = Read(entry);
-                string had = Portraits.ShippedPathOf(female, face);
-                if (File.Exists(had))
+                string present = Portraits.ShippedPathOf(female, face);
+                if (File.Exists(present))
                 {
-                    if (File.ReadAllBytes(had).AsSpan().SequenceEqual(bytes)) continue;
+                    if (File.ReadAllBytes(present).AsSpan().SequenceEqual(bytes)) continue;
                     if (!overwrite(face)) { notes.Add($"얼굴 {face} 은 이미 있는 그림을 그대로 둡니다."); continue; }
                 }
                 File.WriteAllBytes(Path.Combine(Portraits.UserFaceFolder, Portraits.ShippedFileName(female, face)), bytes);
@@ -142,11 +166,17 @@ public static class ScenarioPackage
             if (zip.GetEntry("hero.png") is { } heroEntry && scenario.Face < Portraits.ShippedBase)
             {
                 var mine = game?.Faces?.TryGetBgra(scenario.Face, female: false);
-                if (mine == null || Hash(mine) != package.HeroFace)
+                byte[] hero = Read(heroEntry);
+                // 갈아 끼우는 줄이 전에 받아 둔 같은 그림이면 그 번호를 그대로 쓴다 — 다시 불러올 때마다 얼굴이 하나씩 늘지 않게.
+                if (had?.Book == book && had.Face >= ImportedFaceBase
+                    && Portraits.ShippedPathOf(false, had.Face) is var kept && File.Exists(kept)
+                    && File.ReadAllBytes(kept).AsSpan().SequenceEqual(hero))
+                    scenario = scenario with { Face = had.Face };
+                else if (mine == null || Hash(mine) != package.HeroFace)
                 {
                     int face = ImportedFaceBase;
                     while (File.Exists(Portraits.ShippedPathOf(false, face)) || File.Exists(Portraits.ShippedPathOf(true, face))) face++;
-                    File.WriteAllBytes(Path.Combine(Portraits.UserFaceFolder, Portraits.ShippedFileName(false, face)), Read(heroEntry));
+                    File.WriteAllBytes(Path.Combine(Portraits.UserFaceFolder, Portraits.ShippedFileName(false, face)), hero);
                     scenario = scenario with { Face = face };
                     notes.Add($"주인공 얼굴을 {face} 번으로 넣었습니다.");
                 }
@@ -154,10 +184,11 @@ public static class ScenarioPackage
             Portraits.ForgetShipped();
 
             // 주인공 나라가 시나리오 나라면 함께 들인다 — 같은 번호에 다른 나라가 있으면 있는 것을 둔다.
-            var nations = Scenarios.ExtraNations.ToList();
+            var have = Scenarios.ExtraNations;
+            var nations = new List<NationTable.Nation>();
             foreach (var nation in package.Nations ?? [])
             {
-                if (nations.FirstOrDefault(n => n.Id == nation.Id) is { } same)
+                if (have.FirstOrDefault(n => n.Id == nation.Id) is { } same)
                 {
                     if (same.Name != nation.Name) notes.Add($"나라 {nation.Id} 에 이미 「{same.Name}」 이 있어 「{nation.Name}」 은 안 들였습니다.");
                     continue;
@@ -165,16 +196,26 @@ public static class ScenarioPackage
                 nations.Add(nation);
             }
 
-            scenario = scenario with { Book = book };
+            scenario = scenario with { Book = book, Id = id };
             all.Add(scenario);
             Scenarios.Save(all, nations);
-            return new(scenario, string.Join(" ", notes.Prepend($"「{scenario.Title}」 을 불러왔습니다 — 이야기 책 {book}.")));
+            return new(scenario, string.Join(" ", notes.Prepend(had?.Book == book
+                ? $"「{scenario.Title}」 을 갈아 끼웠습니다 — 이야기 책 {book}."
+                : $"「{scenario.Title}」 을 불러왔습니다 — 이야기 책 {book}.")));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
                                       or JsonException or NotSupportedException)
         {
             return new(null, $"불러오지 못했습니다 — {ex.Message}");
         }
+    }
+
+    /// <summary>고유 번호에서 지은 안 쓴 책 이름. 번호가 없거나 그 이름이 이미 쓰였으면 새 번호를 받는다.</summary>
+    private static string NewBook(ref string? id)
+    {
+        if (id != null && !Scenarios.BookTaken(Scenarios.BookFor(id))) return Scenarios.BookFor(id);
+        (id, string book) = Scenarios.NextBook();
+        return book;
     }
 
     private static byte[] Read(ZipArchiveEntry entry)
