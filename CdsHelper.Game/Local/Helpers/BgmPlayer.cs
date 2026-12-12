@@ -280,6 +280,37 @@ public sealed class BgmPlayer : IDisposable
             _player.Rewind();
             _player.Play();
         };
+
+        // 끝나기 조금 앞에서 미리 되감는다 — 끝남 알림을 받고 다시 틀면 그사이 잠깐 조용해, 짧은 곡(인도 도시 곡 102초)이
+        // 돌 때마다 끊긴 듯하다 다시 나왔다(버그 리포트 #122). 끝남 알림은 이 감시가 놓쳤을 때의 뒷길로 남긴다.
+        _loopWatch = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+        _loopWatch.Tick += (_, _) => LoopEarly();
+        _loopWatch.Start();
+    }
+
+    /// <summary>곡 끝을 지켜보는 시계 — <see cref="LoopEarly"/>.</summary>
+    private readonly System.Windows.Threading.DispatcherTimer _loopWatch;
+
+    /// <summary>끝에서 이만큼 남으면 미리 되감는다 — 시계 한 칸(40ms)보다 넉넉히.</summary>
+    private static readonly TimeSpan LoopLead = TimeSpan.FromMilliseconds(90);
+
+    /// <summary>
+    /// 곡이 끝 <see cref="LoopLead"/> 앞까지 왔으면 처음으로 되감는다(기다리던 곡이 있으면 갈아탄다).
+    /// 멈춘 척(<see cref="Pause"/>) · 숨죽임 동안에도 곡은 흐르므로 똑같이 돈다.
+    /// </summary>
+    private void LoopEarly()
+    {
+        if (_track < 0 || !_enabled || _player.Duration is not { } length || length < TimeSpan.FromSeconds(2)) return;
+        if (_player.Position < length - LoopLead) return;
+
+        if (_queued >= 0)
+        {
+            int next = _queued;
+            _queued = -1;
+            Play(next);
+            return;
+        }
+        _player.Rewind();
     }
 
     /// <summary>지금 곡이 끝나면 갈아탈 곡. 없으면 -1.</summary>
