@@ -1730,7 +1730,7 @@ public sealed class SeaCombatDialog : GameWindow, SeaBattle.IStage
         // 제독 값(0x00441D8A) — 제독·부관(부하 첫 자리) 가운데 큰 값이다. 능력은 +1, 기능은 그대로,
         // 무력도 +1 이다(예전에는 +1 을 안 먹였다). 운세칸[0](+0x920)도 부관 것과 제독 것 가운데 큰 값이다
         // (0x00441D78 · 0x00441E77 — 부관 값이 제독 값 이상이면 부관 것). 예전에는 제독 것만 썼다.
-        var mate = player.MateInfoOf(player.MateAt(0));
+        var mate = game?.MateInfoAt(0) ?? player.MateInfoOf(player.MateAt(0));
         int Best(int mine, int? theirs) => Math.Max(mine, theirs ?? 0);
         int SkillOf(int k) => player.LevelOf(Skill.Names[k]);
         battle.MineSide = new SeaBattle.Side(

@@ -856,7 +856,7 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
     /// 건물이나 도시 명령 창이 떠 있는지. 원본은 창이 열린 채로는 <b>다른 건물을 못 누른다</b> —
     /// 먼저 창을 닫아야 한다. 예전에는 눌러지는 대로 그 건물 창으로 갈아탔다.
     /// </summary>
-    private bool MenuOpen => Menus.FacilityWindow != null || _cityMenu.IsOpen;
+    private bool MenuOpen => _entering || Menus.FacilityWindow != null || _cityMenu.IsOpen;
 
     /// <summary>
     /// 명령 창이 떠 있어 그 자리를 못 누르는지 — 그러면 손 모양 커서도 거둔다. 창이 닫히면 다시 손이다.
@@ -873,6 +873,19 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
     /// 이 길을 지난다.
     /// </summary>
     private void Enter(CityBuildingTable.Building building, bool arrived = false)
+    {
+        // 발견 대본 · 이야기가 대사 창을 띄우고 도는 동안 쌓인 클릭 · 글쇠로 또 들지 않는다 — 느린 PC 에서 바자를
+        // 여러 번 누르면 융단 대본이 겹쳐 돌아 금화 500닢이 누른 만큼 나갔다(버그 리포트 #120).
+        if (_entering) return;
+        _entering = true;
+        try { EnterCore(building, arrived); }
+        finally { _entering = false; }
+    }
+
+    /// <summary><see cref="Enter"/> 가 돌고 있는지 — 그동안 다른 건물 · 같은 건물에 또 들지 않는다.</summary>
+    private bool _entering;
+
+    private void EnterCore(CityBuildingTable.Building building, bool arrived)
     {
         // 건물이 곧 발견물이면 <b>그것이 맨 먼저</b>다 — 원본은 시설을 열기(0x00490AD0) 전에 도시 화면
         // 쪽에서 발견 대본을 돌리고(0x00492A5E~0x00492AF9), 결과가 밑값 2 로 남으면 건물에 안 든다.
