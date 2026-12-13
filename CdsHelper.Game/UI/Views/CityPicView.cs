@@ -1230,14 +1230,32 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
         {
             if (dice.Next(3) != 0 || (_player.Stored.Count == 0 && _player.Savings == 0)) return false;
 
+            var stolen = new List<string>();
             for (int i = _player.Stored.Count - 1; i >= 0; i--)
-                if (dice.Next(3) == 0) _player.LoseStored(i);
+                if (dice.Next(3) == 0)
+                {
+                    int item = _player.Stored[i];
+                    stolen.Insert(0, _game.Items?.Find(item)?.Name ?? $"아이템 {item}");
+                    _player.LoseStored(i);
+                }
+            int savedBefore = _player.Savings;
             _player.LoseSavings(30);
+            int taken = savedBefore - _player.Savings;
 
             if (_player.Spouse.Length > 0)
                 TalkDialog.Say(this, WifeFace(), "", "여보, 미안해요. 내가 없는 동안 도둑이 들었어요!");
             else
                 TalkDialog.Say(this, aide, "", "도둑이 들었습니다. 스폰서의 보복이겠지요.");
+
+            // 원본은 무엇을 잃었는지 말하지 않는다 — 알 수 없다는 제보(버그 리포트 #124 · #125)로 알려 준다.
+            var lost = new List<string>();
+            if (stolen.Count > 0)
+            {
+                string names = string.Join(" · ", stolen);
+                lost.Add($"보관품 {names}{GameUi.Josa(names, "을", "를")} 도둑맞았습니다.");
+            }
+            if (taken > 0) lost.Add($"예금에서 금화 {taken:N0}닢을 도둑맞았습니다.");
+            NoticeDialog.Show(this, lost.Count > 0 ? string.Join("\n", lost) : "다행히 없어진 것은 없습니다.");
             return true;
         }
 

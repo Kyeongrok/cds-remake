@@ -448,6 +448,7 @@ public static class GameSave
         List<Support.Local.Models.Player.Rumor>? Rumors = null,
         List<Support.Local.Models.Player.Rumor>? PersonLines = null,
         Dictionary<int, int>? CityBuildings = null, Dictionary<int, int>? NationStatus = null,
+        Dictionary<int, DateTime>? NationFellOn = null,
         List<int>? GiftedBarmaids = null, List<int>? RefusedBarmaids = null,
         List<int>? MetBarmaids = null,
         int? Laps = null, Dictionary<string, int>? Purses = null,
@@ -604,6 +605,7 @@ public static class GameSave
                             PersonLines: [.. player.PersonLines],
                             CityBuildings: player.CityBuildings.ToDictionary(e => e.Key, e => e.Value),
                             NationStatus: player.NationStatus.ToDictionary(e => e.Key, e => e.Value),
+                            NationFellOn: player.NationFellOn.ToDictionary(e => e.Key, e => e.Value),
                             // 여급 형편 — 선물을 받아 봤는지, 퇴짜를 놓았는지.
                             GiftedBarmaids: [.. player.GiftedBarmaids],
                             RefusedBarmaids: [.. player.RefusedBarmaids],

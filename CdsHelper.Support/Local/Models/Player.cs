@@ -3743,20 +3743,39 @@ public sealed class Player
     /// </summary>
     public IReadOnlyDictionary<int, int> NationStatus => _nationStatus;
 
-    /// <summary>나라 형편을 적는다.</summary>
-    public void SetNationStatus(int nation, int status)
+    private readonly Dictionary<int, DateTime> _nationFellOn = [];
+
+    /// <summary>나라가 멸망한 때(역사 대본의 그 달 1일 · 발견 대본이면 그날). 원본에는 없는 칸이다.</summary>
+    public IReadOnlyDictionary<int, DateTime> NationFellOn => _nationFellOn;
+
+    /// <summary>나라 형편을 적는다. 새로 멸망하면 그때(<paramref name="on"/>, 없으면 오늘)를 함께 적는다.</summary>
+    public void SetNationStatus(int nation, int status, DateTime? on = null)
     {
-        if (nation >= 0) _nationStatus[nation] = status;
+        if (nation < 0) return;
+        if (status == 2 && !IsNationFallen(nation)) _nationFellOn[nation] = on ?? Date;
+        else if (status != 2) _nationFellOn.Remove(nation);
+        _nationStatus[nation] = status;
     }
 
     /// <summary>그 나라가 역사 대본으로 멸망했는지.</summary>
     public bool IsNationFallen(int nation) => _nationStatus.TryGetValue(nation, out int s) && s == 2;
 
+    /// <summary>
+    /// 그 날 뒤에 멸망했는지 — 이미 망한 나라의 후원자와 맺은 계약은 멸망 소문으로 깨지 않는다(버그 리포트 #128).
+    /// 멸망한 때를 모르는(이 칸 앞의) 세이브는 오래전에 망한 것으로 본다.
+    /// </summary>
+    public bool NationFellAfter(int nation, DateTime since) =>
+        IsNationFallen(nation) && _nationFellOn.TryGetValue(nation, out var on) && on >= since;
+
     /// <summary>세이브에서 나라 형편을 되돌린다.</summary>
-    public void RestoreNationStatus(IReadOnlyDictionary<int, int>? status)
+    public void RestoreNationStatus(IReadOnlyDictionary<int, int>? status,
+                                    IReadOnlyDictionary<int, DateTime>? fellOn = null)
     {
         _nationStatus.Clear();
-        foreach (var (nation, s) in status ?? new Dictionary<int, int>()) SetNationStatus(nation, s);
+        _nationFellOn.Clear();
+        foreach (var (nation, s) in status ?? new Dictionary<int, int>()) _nationStatus[nation] = s;
+        foreach (var (nation, on) in fellOn ?? new Dictionary<int, DateTime>())
+            if (IsNationFallen(nation)) _nationFellOn[nation] = on;
     }
 
     private readonly Dictionary<int, bool> _scriptedCities = [];
@@ -3823,6 +3842,7 @@ public sealed class Player
             _cityScales.Clear();
             _cityBuildings.Clear();
             _nationStatus.Clear();
+            _nationFellOn.Clear();
             _rumors.Clear();
             _personLines.Clear();
         }
