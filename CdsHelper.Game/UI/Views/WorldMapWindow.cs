@@ -4328,7 +4328,7 @@ public sealed class WorldMapWindow : Window
             if (saved.Version < GameSave.VirtualItemsFrom)
                 foreach (int item in GameInfo.VirtualItems(_game)) _game.Player.Drop(item);
             _game.Player.RestoreScriptedCities(saved.ScriptedCities);
-            _game.Player.RestoreNationStatus(saved.NationStatus, saved.NationFellOn);
+            _game.Player.RestoreNationStatus(saved.NationStatus);
             _game.Player.RestoreBarmaidFlags(saved.GiftedBarmaids, saved.RefusedBarmaids, saved.MetBarmaids,
                                               saved.GoneBarmaids);
             _game.Player.Laps = saved.Laps ?? 0;
@@ -5517,9 +5517,7 @@ public sealed class WorldMapWindow : Window
         if (player.Contract is not { } deal) return;
         if (_game.Sponsors?.FindByName(deal.Sponsor) is not { Nation: >= 0 } sponsor) return;
         _game.CatchUpMonths();
-        // 계약을 맺을 때 이미 망한 나라면 소문이 새삼스럽지 않다(버그 리포트 #128 — 1526년에 망한 로디 왕조의
-        // 시칸다르 로디는 델리 왕궁에 그대로 앉아 계약을 받는다).
-        bool fell = player.NationFellAfter(sponsor.Nation, deal.SignedOn);
+        bool fell = player.IsNationFallen(sponsor.Nation);
         bool seatGone = !fell && sponsor.City >= 0
                         && !(_game.CityRows?.HasBuilding(sponsor.City, Local.Helpers.SponsorTable.SeatOf(sponsor)) ?? true);
         if (!fell && !seatGone) return;

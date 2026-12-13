@@ -114,7 +114,7 @@
         "Appear": 0,
         "Zodiac": 0,
         "Wealth": 800000,
-        "Retire": 0
+        "Retire": 1526
       },
       {
         "Index": 87,
@@ -171,6 +171,44 @@
         "Appear": 31,
         "Zodiac": 0,
         "Wealth": 500000,
+        "Retire": 0
+      },
+      {
+        "Index": 90,
+        "Name": "바부르",
+        "Face": 9014,
+        "IsFemale": false,
+        "JobCode": 14,
+        "Eye": 80,
+        "Closeness": 60,
+        "Tastes": 195,
+        "Nation": 48,
+        "Blood": 0,
+        "Languages": 320,
+        "City": 145,
+        "Building": 2,
+        "Appear": 46,
+        "Zodiac": 0,
+        "Wealth": 900000,
+        "Retire": 1530
+      },
+      {
+        "Index": 91,
+        "Name": "후마윤",
+        "Face": 9015,
+        "IsFemale": false,
+        "JobCode": 14,
+        "Eye": 75,
+        "Closeness": 60,
+        "Tastes": 43,
+        "Nation": 48,
+        "Blood": 0,
+        "Languages": 320,
+        "City": 145,
+        "Building": 2,
+        "Appear": 50,
+        "Zodiac": 0,
+        "Wealth": 1000000,
         "Retire": 0
       }
     ]

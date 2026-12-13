@@ -323,7 +323,7 @@ public sealed class CityHistory
                     break;
                 }
                 case (0x22 or 0x26, 0x00) when i + 3 < end:                     // 나라 멸망·등장(0x409D9B · 0x409F03)
-                    player.SetNationStatus(U16(p, i + 2), a == 0x22 ? 2 : 1, when);
+                    player.SetNationStatus(U16(p, i + 2), a == 0x22 ? 2 : 1);
                     i += 4;
                     break;
                 case (0x01 or 0x26 or 0x22 or 0x23 or 0x25, 0x08):              // 도시 드러냄·세움·깃발

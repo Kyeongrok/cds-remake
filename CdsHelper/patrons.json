@@ -2158,7 +2158,7 @@
     "discernment": 85,
     "occupation": "국왕",
     "appearYear": 1480,
-    "retireYear": null,
+    "retireYear": 1526,
     "preferences": {
       "geography": true,
       "treasure": false,
@@ -2172,7 +2172,7 @@
     "fame": 8000,
     "wealth": 800000,
     "power": "B",
-    "note": "원본에 없는 후원자 — 델리 술탄국 로디 왕조의 술탄 시칸다르 로디(재위 1489~1517). 영토를 넓히고 1504년 아그라를 세웠으며, 학문과 페르시아어 문예를 아꼈다. 뒷사람이 없어 델리 왕궁이 비지 않게 1480년부터 물러나지 않는다. 얼굴은 무굴 세밀화 「파니파트 전투의 이브라힘 로디」(퍼블릭 도메인)의 차림을 참고로 그린 그림(asset/face/male-9008.png)."
+    "note": "원본에 없는 후원자 — 델리 술탄국 로디 왕조의 술탄 시칸다르 로디(재위 1489~1517). 영토를 넓히고 1504년 아그라를 세웠으며, 학문과 페르시아어 문예를 아꼈다. 1480년부터 델리 왕궁에 앉고, 게임에서 로디 왕조가 망하는 1526년(파니파트 전투)에 물러나 무갈 제국의 바부르가 잇는다. 얼굴은 무굴 세밀화 「파니파트 전투의 이브라힘 로디」(퍼블릭 도메인)의 차림을 참고로 그린 그림(asset/face/male-9008.png)."
   },
   {
     "id": 87,
@@ -2248,5 +2248,55 @@
     "wealth": 500000,
     "power": "C",
     "note": "원본에 없는 후원자 — 1511년 알부케르크가 말라카를 빼앗은 뒤 세운 첫 포르투갈 장관(카피탕) 루이 드 브리투 파탈링(재임 1511~1514). 성채 아 파모자를 지키며 향료 교역을 맡았다. 마흐무드 샤가 물러난 말라카 왕궁이 비지 않게 1511년부터 앉고 물러나지 않는다. 얼굴은 16세기 포르투갈 귀족 차림을 그려 넣은 그림(asset/face/male-9013.png)."
+  },
+  {
+    "id": 90,
+    "name": "바부르",
+    "nationality": "무갈 제국",
+    "city": "델리",
+    "supportRate": "60%",
+    "discernment": 80,
+    "occupation": "국왕",
+    "appearYear": 1526,
+    "retireYear": 1530,
+    "preferences": {
+      "geography": true,
+      "treasure": false,
+      "tradeGoods": false,
+      "creature": true,
+      "history": true,
+      "religion": false,
+      "superstition": false,
+      "ethnicity": true
+    },
+    "fame": 8000,
+    "wealth": 900000,
+    "power": "B",
+    "note": "원본에 없는 후원자 — 무갈 제국을 세운 바부르(재위 1526~1530). 티무르와 칭기즈 칸의 핏줄로, 1526년 파니파트 전투에서 이브라힘 로디를 꺾고 델리에 들어왔다. 회고록 『바부르나마』에 인도의 땅 · 짐승 · 풀꽃 · 사람을 꼼꼼히 적었다. 로디 왕조가 망한 델리 왕궁을 1526년부터 잇고, 1530년 후마윤이 뒤를 잇는다. 얼굴은 티무르 계 차림(흰 터번 · 긴 겉옷)을 그려 넣은 그림(asset/face/male-9014.png)."
+  },
+  {
+    "id": 91,
+    "name": "후마윤",
+    "nationality": "무갈 제국",
+    "city": "델리",
+    "supportRate": "60%",
+    "discernment": 75,
+    "occupation": "국왕",
+    "appearYear": 1530,
+    "retireYear": null,
+    "preferences": {
+      "geography": true,
+      "treasure": false,
+      "tradeGoods": false,
+      "creature": false,
+      "history": true,
+      "religion": true,
+      "superstition": true,
+      "ethnicity": false
+    },
+    "fame": 8000,
+    "wealth": 1000000,
+    "power": "B",
+    "note": "원본에 없는 후원자 — 무갈 제국 2대 황제 후마윤(재위 1530~1540, 1555~1556). 별자리와 점성술에 빠져 요일마다 옷 색을 바꿨다고 하며, 책을 아껴 서재 계단에서 떨어져 죽었다. 1540년 수르 왕조에 쫓겨 페르시아로 피했다가 1555년 델리를 되찾았다. 게임에서는 1530년부터 델리 왕궁에 앉고 물러나지 않는다. 얼굴은 무굴 세밀화 차림(터번 · 짧은 수염)을 그려 넣은 그림(asset/face/male-9015.png)."
   }
 ]
