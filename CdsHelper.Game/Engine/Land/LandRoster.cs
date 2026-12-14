@@ -148,15 +148,49 @@ public sealed class LandRoster
     /// 발견 대본이 빌려 준 병력(<c>26 1C 02</c>). 주면 함대 선원 대신 이 수로 부대를 짓는다 —
     /// 파르테논 신전은 70명을 준다. 안 주면(−1) 함대 선원이다.
     /// </param>
-    public static LandRoster For(Player player, Player.MateInfo? aide, int borrowedMen = -1)
+    public static LandRoster For(Player player, Player.MateInfo? aide, int borrowedMen = -1) =>
+        For(player, aide, borrowedMen, record: true);
+
+    private static LandRoster For(Player player, Player.MateInfo? aide, int borrowedMen, bool record)
     {
         int Best(int slot, int mine) => Math.Max(mine, Mate(slot, aide));
 
-        return new LandRoster(
+        var roster = new LandRoster(
             Best(Skill.Sword, player.LevelOf(Skill.Names[Skill.Sword])),
             Best(Skill.Shooting, player.LevelOf(Skill.Names[Skill.Shooting])),
             Best(Skill.Gunnery, player.LevelOf(Skill.Names[Skill.Gunnery])),
             (borrowedMen >= 0 ? borrowedMen : player.Crew) + 1);
+        if (record) LastBuilt = $"{DateTime.Now:HH:mm:ss} {player.Date:yyyy-MM-dd} {Describe(player, aide, roster)}";
+        return roster;
+    }
+
+    /// <summary>
+    /// 마지막으로 지은 배치의 재료와 결과 — 버그 리포트 context(<c>land</c>)에 싣는다. 안 지었으면 빈 글.
+    /// </summary>
+    /// <remarks>
+    /// 「가끔 무적제독이 제독이 되고 기병이 1부대만 나온다, 세이브 로드하면 돌아온다」(버그 리포트 #110 · #129)를 가르려고 둔다 —
+    /// 부관 몫이 빠졌는지(자리가 비었는지, 부하 자료에 없는지, 기능이 0 인지), 제독 기능이 바뀌었는지가 여기서 보인다.
+    /// </remarks>
+    public static string LastBuilt { get; private set; } = "";
+
+    /// <summary>지금 부대배치를 연다면 쓰일 재료와 결과 — 부대배치 화면과 같은 길로 부관을 찾는다.</summary>
+    public static string DescribeNow(Player player)
+    {
+        string seat = player.MateAt(0);
+        var aide = seat.Length > 0 ? player.MateInfoOf(seat) : null;
+        return Describe(player, aide, For(player, aide, -1, record: false));
+    }
+
+    private static string Describe(Player player, Player.MateInfo? aide, LandRoster roster)
+    {
+        string seat = player.MateAt(0);
+        string mate = seat.Length == 0 ? "부관 없음"
+            : aide is not { } who ? $"부관 {seat}(자료 없음)"
+            : $"부관 {seat}{(who.Name == seat ? "" : $"/{who.Name}")} 검{who.Sword}사{who.Shooting}포{who.Gunnery}";
+        string Lv(int skill) => player.LevelOf(Skill.Names[skill]).ToString();
+        return $"제독 검{Lv(Skill.Sword)}사{Lv(Skill.Shooting)}포{Lv(Skill.Gunnery)} · {mate}"
+             + $" → {roster.NameAt(Leader)} · {roster.NameAt(Melee)}×{roster.CapAt(Melee)}"
+             + $" · {roster.NameAt(Shot)}×{roster.CapAt(Shot)} · {roster.NameAt(Cannon)}×{roster.CapAt(Cannon)} · 인원 {roster.Men}";
     }
 
     private static int Mate(int slot, Player.MateInfo? aide) => aide is not { } who ? 0 : slot switch

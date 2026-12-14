@@ -3784,6 +3784,12 @@ public sealed class WorldMapWindow : Window
             title ? null : _game.Nations?.Find(player.Nation)?.Name,
             title ? null : player.FlagshipHull?.Hull.Name);
         if (!title) context["mapState"] = _beforeMenu;
+        // 육상전 부대배치 — 마지막에 지은 것과 지금 열면 지어질 것(버그 리포트 #110 · #129: 가끔 부관 기능이 빠진다)
+        if (!title) context["land"] = new Dictionary<string, string>
+        {
+            ["last"] = Engine.Land.LandRoster.LastBuilt,
+            ["now"] = Engine.Land.LandRoster.DescribeNow(player),
+        };
         context["keys"] = GameWindow.RecentKeys();   // 단축키가 안 먹는 까닭(버그 리포트 #78)
         if (BugReportDialog.Ask(this, BugReport.Summary(context), text => BugReport.Submit(text, context)) is not { } result) return;
         NoticeDialog.Show(this, result switch
