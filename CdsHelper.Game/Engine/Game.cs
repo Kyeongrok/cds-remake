@@ -683,6 +683,17 @@ public sealed class Game
     /// </remarks>
     public bool CityStanding(int city) => CityFounding.Standing(city, Player.Date, Player.ScriptedCities);
 
+    /// <summary>그 후원자를 만난 적이 있는지 — 후원자 번호로 본다. 표에 없는 사람만 이름으로 물러선다.</summary>
+    public bool HasMetPatron(string name) =>
+        Sponsors?.FindByName(name) is { } row ? Player.HasMetSponsor(row.Index) : Player.HasMet(name);
+
+    /// <summary>그 후원자를 만난 것으로 적는다(<see cref="HasMetPatron"/>).</summary>
+    public void MeetPatron(string name)
+    {
+        if (Sponsors?.FindByName(name) is { } row) Player.MeetSponsor(row.Index);
+        else Player.Meet(name);
+    }
+
     /// <summary>
     /// 그 도시를 <b>아는지</b> — 지도에 뜨는지.
     /// </summary>

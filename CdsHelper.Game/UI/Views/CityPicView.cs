@@ -1605,9 +1605,7 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
         // <b>이미 만난 후원자면 문을 안 본다.</b> 원본의 관문(0x0044E740)은 후원자 +0x28 비트 15(첫 알현 전)가
         // 서 있을 때만 명성을 잰다(vtbl+0x34 = 0x004AD800). 첫 알현(0x004AE595)이나 이야기 대본의 38 12 가
         // 그 비트를 지운다 — 라몬의 파브리스, 에밀리오의 에란쪼가 명성 없이 열리는 까닭이다.
-        if (_player.HasMet(patron.Name) ||
-            _game.Sponsors?.FindByName(patron.Name) is { } known && _player.HasMet(known.Name))
-            return true;
+        if (_game.HasMetPatron(patron.Name)) return true;
 
         // <b>작위를 받은 사람은 본국 수도 왕궁의 문을 안 본다</b>(모드 「작위」, 원본에 없다). 작위 장면은 문간보다 먼저 돌고
         // 건물을 나서므로(CheckStory), 국왕이 기사로 서임해 놓고 다음에 들면 문지기가 명성으로 내쫓았다(버그 리포트 #5).

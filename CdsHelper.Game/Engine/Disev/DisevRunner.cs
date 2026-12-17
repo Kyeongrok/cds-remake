@@ -1214,8 +1214,7 @@ public sealed class DisevRunner
             // 40 0D — 그 인물을 부관 자리에 앉힌다. 신상은 게임 세이브 인물표에서 채운다(Game.MateInfo).
             // 38 12 — 그 후원자를 이미 만난 것으로 친다. 문간 명성 관문이 안 걸린다(CityPicView.PassFameGate).
             case DisevCall.MeetSponsor:
-                if (_game.Sponsors?.Sponsors.FirstOrDefault(s => s.Index == I("Sponsor")) is { Name.Length: > 0 } sponsor)
-                    _game.Player.Meet(sponsor.Name);
+                _game.Player.MeetSponsor(I("Sponsor"));
                 return null;
 
             // 1F 0A [이름] 0B [발견물] — 대본이 <b>기본 이름</b>을 박는다. 무르고 나서

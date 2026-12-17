@@ -449,7 +449,7 @@ public static class GameSave
         List<Support.Local.Models.Player.Rumor>? PersonLines = null,
         Dictionary<int, int>? CityBuildings = null, Dictionary<int, int>? NationStatus = null,
         List<int>? GiftedBarmaids = null, List<int>? RefusedBarmaids = null,
-        List<int>? MetBarmaids = null,
+        List<int>? MetBarmaids = null, List<int>? MetSponsors = null,
         int? Laps = null, Dictionary<string, int>? Purses = null,
         List<int>? Hidden = null,
         List<int>? KeptEvidence = null,
@@ -609,6 +609,8 @@ public static class GameSave
                             RefusedBarmaids: [.. player.RefusedBarmaids],
                             // 낯을 튼 여급. 이 칸 앞의 세이브는 친밀도가 0 보다 큰 여급을 아는 사이로 연다.
                             MetBarmaids: [.. player.MetBarmaids],
+                            // 만난 후원자 번호. 이 칸 앞의 세이브는 Met 의 이름에서 옮긴다(SponsorTable.MetFromNames).
+                            MetSponsors: [.. player.MetSponsors],
                             // 지구를 몇 바퀴 돌았는지. 이 칸 앞의 세이브는 0 바퀴로 연다.
                             Laps: player.Laps,
                             // 후원자 지갑. 이 칸 앞의 세이브는 재력 가득으로 연다.

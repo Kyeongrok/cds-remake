@@ -137,7 +137,7 @@ public sealed class PlayerInfoDialog : GameWindow
             string who = i < p.Mates.Count ? p.Mates[i] : "";
             Row(Player.MateRoles[i], who.Length > 0 ? Mate(p, who) : "(빈자리)");
         }
-        Row("낯 튼 사람", $"{p.Met.Count}명");
+        Row("낯 튼 사람", $"{p.Met.Count + p.MetSponsors.Count}명");
 
         Head("짐");
         Row("가진 것", Items(game, p.Items, p.Items.Count == 0 ? "(없다)" : ""));

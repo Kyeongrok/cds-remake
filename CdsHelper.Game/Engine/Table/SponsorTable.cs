@@ -187,6 +187,20 @@ public sealed class SponsorTable
     public Sponsor? FindByName(string name) =>
         _byName.TryGetValue(Key(name), out var s) ? s : null;
 
+    /// <summary>
+    /// 이름으로만 적던 옛 세이브의 만난 사람에서 후원자 번호를 골라낸다.
+    /// </summary>
+    /// <remarks>
+    /// 옛 세이브는 알현을 <c>patrons.json</c> 이름("페르난 마르틴스")으로, 이야기 대본(<c>38 12</c>)을 표 이름("페르난·마르틴스")으로
+    /// 적었다. 인물은 늘 표 이름이라, <b>같은 이름의 인물이 있는 표 이름</b>(알브켈케)은 인물을 만난 것으로 보고 뺀다(버그 리포트 #133).
+    /// </remarks>
+    public List<int> MetFromNames(IEnumerable<string> names)
+    {
+        var people = PersonTable.Open();
+        return [.. names.Where(n => people.FindByName(n) is null)
+                        .Select(FindByName).OfType<Sponsor>().Select(s => s.Index).Distinct()];
+    }
+
     /// <summary>앉는 자리(도시·건물)를 아는 표인지 — 판 4 로 적어 둔 옛 JSON 이면 다 -1 이다.</summary>
     public bool KnowsSeats => _sponsors.Any(s => s.City >= 0 && s.Building >= 0);
 

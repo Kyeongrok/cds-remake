@@ -1812,7 +1812,8 @@ public sealed class WorldMapWindow : Window
         if (left.Count == 1) left.Add("  아직 말을 걸어 본 여급이 없다");
 
         var right = new List<string> { "만난 인물" };
-        foreach (string name in player.Met.OrderBy(n => n, StringComparer.Ordinal))
+        var sponsors = (_game.Sponsors?.Sponsors ?? []).Where(s => player.HasMetSponsor(s.Index)).Select(s => s.Name);
+        foreach (string name in player.Met.Concat(sponsors).OrderBy(n => n, StringComparer.Ordinal))
             right.Add($"  {name}");
         if (right.Count == 1) right.Add("  아직 만난 인물이 없다");
 
@@ -4337,6 +4338,7 @@ public sealed class WorldMapWindow : Window
             _game.Player.RestoreNationStatus(saved.NationStatus);
             _game.Player.RestoreBarmaidFlags(saved.GiftedBarmaids, saved.RefusedBarmaids, saved.MetBarmaids,
                                               saved.GoneBarmaids);
+            _game.Player.RestoreMetSponsors(saved.MetSponsors ?? _game.Sponsors?.MetFromNames(saved.Met ?? []) ?? []);
             _game.Player.Laps = saved.Laps ?? 0;
             _game.Player.RestorePurses(saved.Purses);
             _game.Player.RestoreHidden(saved.Hidden);
@@ -9164,9 +9166,9 @@ public sealed class WorldMapWindow : Window
         var seated = new PatronService().LoadPatrons(Path.Combine(AppContext.BaseDirectory, "patrons.json"))
                                         .Where(p => _game.Sponsors?.FindByName(p.Name) is { } row
                                                     ? _game.Sponsors.IsSeated(row, year) : p.IsActive(year)).ToList();
-        foreach (var p in seated.Take(meet)) _game.Player.Meet(p.Name);
+        foreach (var p in seated.Take(meet)) _game.MeetPatron(p.Name);
         var byTable = seated.Skip(meet).Take(story).Select(p => _game.Sponsors?.FindByName(p.Name)?.Name ?? p.Name).ToList();
-        foreach (var name in byTable) _game.Player.Meet(name);
+        foreach (var name in byTable) _game.MeetPatron(name);
         string note = $"{year}년 자리에 있는 후원자 {seated.Count}명 중 {Math.Min(meet, seated.Count)}명을 만난 것으로 뒀다"
                       + (byTable.Count > 0 ? $" · 표 이름으로 {string.Join(", ", byTable)}" : "");
         if (city < 0)

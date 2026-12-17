@@ -246,7 +246,7 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
         // 교회는 들머리에 관문이 하나 더 있다(0x004AE1F0 — 건물 코드 3 일 때만). 아직 못 만난 후원자
         // (비트 15)면 안목 x 80 을 명성과 견주고(0x0044E740(0x50)), 모자라면 교회 사람이 돌려보낸다.
         // 판정을 내면 설득 때와 같은 명성 판정 그림(5번)이 돈다(0x0044E78A → 0x004A63A0) — 넘든 못 넘든 돈다.
-        if (church && !_player.HasMet(patron.Name) && !(sponsor is { } met && _player.HasMet(met.Name))
+        if (church && !_game.HasMetPatron(patron.Name)
             && ChurchGateFails())
         {
             Engine.Disev.TownLines.Say(_view, _game, "교회.명성부족",
@@ -392,7 +392,7 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
         //   처음    0x00545B98 집사 → 0x00545BD8 · 0x00545C00 · 0x00545C48
         //   구면    0x00545C78 집사 → 0x00545C98 · 0x00545CC0 · 0x00545CF8
         // </code>
-        bool known = _player.HasMet(patron.Name);
+        bool known = _game.HasMetPatron(patron.Name);
         if (known)
         {
             Steward($"{sir}. {me}{Particle(me)} 데리고 왔습니다.");
@@ -413,7 +413,7 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
 
         // 이 자리에서 낯을 튼다. 원본도 이 물음 바로 뒤에 후원자의 "아직 못 만남" 표를
         // 지운다(0x004AE595 — 객체 +0x28 의 비트 15). 그래야 스폰서 일람에 뜬다.
-        _player.Meet(patron.Name);
+        _game.MeetPatron(patron.Name);
 
         // 얻었고 아직 보고 안 한 힌트만 내밀 수 있다 — 원본 힌트 상태로 13 인 것이다
         // (0x0044E7B0 이 상태가 맞는 것만 목록에 올린다). 보고를 마치면 0x004AACA0 이
@@ -2828,7 +2828,7 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
     /// 비트 15 는 <b>아직 못 만났다</b> 는 표다. 알현이 이루어져 주인이 "…모험 목적을 말해
     /// 보게" 하고 물을 때 지운다(<c>0x004AE595</c>). 그래서 <b>한 번 만나야 목록에 뜬다.</b>
     ///
-    /// 우리 쪽은 비트를 따로 들지 않고 <see cref="Player.Met"/>(낯을 튼 사람)로 가른다.
+    /// 우리 쪽은 <see cref="Player.MetSponsors"/>(만난 후원자 번호)로 가른다.
     /// 자리 판정은 <see cref="SponsorTable.IsSeated"/>(<c>0x004ADD70</c> 그대로 — 같은 자리에서 가장 늦게 나온 사람)로 하고,
     /// 자리를 모르는 옛 표면 <see cref="Patron.IsActive"/> 로 물러선다.
     ///
@@ -2851,7 +2851,7 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
         var mine = LoadPatrons()
             .Select(p => (Patron: p, Row: table?.FindByName(p.Name)))
             .Select(m => (Patron: Edited(m.Patron, m.Row), m.Row))
-            .Where(m => Seated(m.Patron, m.Row) && Met(m.Patron, m.Row))
+            .Where(m => Seated(m.Patron, m.Row) && _game.HasMetPatron(m.Patron.Name))
             .ToList();
 
         // 자리 판정은 시설이 후원자를 물리는 것(At → SponsorTable.SeatedAt)과 같은 표로 한다 — patrons.json 의 은퇴 해는
@@ -2860,11 +2860,6 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
         bool Seated(Patron patron, SponsorTable.Sponsor? row) =>
             table is { KnowsSeats: true } && row is { } r ? table.IsSeated(r, year) : patron.IsActive(year);
 
-        // 낯을 튼 이름은 두 가지다 — 알현(Audience)은 patrons.json 이름("페르난 마르틴스")으로, 이야기 대본의 38 12 는
-        // 게임 표 이름("페르난·마르틴스")으로 적는다. json 이름만 보아 대본으로 만난 후원자(라몬의 파브리스 따위)가 빠졌다.
-        // 문간 관문(CityPicView.PassFameGate)은 이미 둘 다 본다.
-        bool Met(Patron patron, SponsorTable.Sponsor? row) =>
-            _player.HasMet(patron.Name) || row is { } r && _player.HasMet(r.Name);
         var names = mine.Select(m => m.Row?.Name ?? m.Patron.Name).ToList();
 
         // 줄 왼쪽에 작게 붙일 얼굴 — 알현 대사에 쓰는 것과 같은 그림이다. 게임 창에는 없는 것이다.
