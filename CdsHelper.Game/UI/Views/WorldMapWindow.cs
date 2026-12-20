@@ -3790,6 +3790,7 @@ public sealed class WorldMapWindow : Window
         {
             ["last"] = Engine.Land.LandRoster.LastBuilt,
             ["now"] = Engine.Land.LandRoster.DescribeNow(player),
+            ["recent"] = string.Join("\n", Engine.Land.LandRoster.Recent),   // 최근 몇 벌 — 안 된 판이 보이게(버그 리포트 #146)
         };
         context["keys"] = GameWindow.RecentKeys();   // 단축키가 안 먹는 까닭(버그 리포트 #78)
         if (BugReportDialog.Ask(this, BugReport.Summary(context), text => BugReport.Submit(text, context)) is not { } result) return;

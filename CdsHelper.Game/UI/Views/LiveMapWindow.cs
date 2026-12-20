@@ -595,10 +595,13 @@ public sealed class LiveMapWindow : Window
             _hiddenForEvent = null;
             if (!ReferenceEquals(_open, map)) return;   // 그사이 닫혔다(게임 불러오기 따위)
             // 다시 띄우며 앞을 뺏지 않는다 — 이벤트 뒤 지도 창이 하던 조작을 그대로 잇는다.
+            // 다만 최대화한 창은 WPF 가 ShowActivated = false 로 못 띄운다(InvalidOperationException) — 그때는 그냥 띄운다.
+            // 전에는 그 예외가 발견 판정(CheckDiscovery)까지 올라가 발견이 안 적히고, 같은 자리에서 또 떠 오류가 거듭났다(버그 리포트 #142 · #144 · #145).
+            if (map.WindowState == WindowState.Maximized) { map.Show(); return; }
             bool activated = map.ShowActivated;
             map.ShowActivated = false;
-            map.Show();
-            map.ShowActivated = activated;
+            try { map.Show(); }
+            finally { map.ShowActivated = activated; }
         }
     }
 

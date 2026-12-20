@@ -170,7 +170,7 @@ internal static class HostileCityMenu
                     // 배치가 끝나면 그 길로 싸움터로 넘어간다.
                     if (LandDeployDialog.Show(owner, game, cityName) is not { } line) break;
 
-                    var aide = player.MateInfoAt(0);
+                    var aide = game.MateInfoAt(0);   // 부대배치와 같은 길로(버그 리포트 #146)
                     var field = new LandBattle(line, player, aide,
                                                game.CityRows?.ScaleOf(city) ?? 0,
                                                nation, culture, CityField, dice, city: city)

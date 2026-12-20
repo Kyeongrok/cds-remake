@@ -160,7 +160,15 @@ public sealed class LandRoster
             Best(Skill.Shooting, player.LevelOf(Skill.Names[Skill.Shooting])),
             Best(Skill.Gunnery, player.LevelOf(Skill.Names[Skill.Gunnery])),
             (borrowedMen >= 0 ? borrowedMen : player.Crew) + 1);
-        if (record) LastBuilt = $"{DateTime.Now:HH:mm:ss} {player.Date:yyyy-MM-dd} {Describe(player, aide, roster)}";
+        if (record)
+        {
+            LastBuilt = $"{DateTime.Now:HH:mm:ss} {player.Date:yyyy-MM-dd} {Describe(player, aide, roster)}";
+            lock (_recent)
+            {
+                _recent.Add(LastBuilt);
+                if (_recent.Count > RecentKept) _recent.RemoveAt(0);
+            }
+        }
         return roster;
     }
 
@@ -172,6 +180,14 @@ public sealed class LandRoster
     /// 부관 몫이 빠졌는지(자리가 비었는지, 부하 자료에 없는지, 기능이 0 인지), 제독 기능이 바뀌었는지가 여기서 보인다.
     /// </remarks>
     public static string LastBuilt { get; private set; } = "";
+
+    /// <summary>
+    /// 최근 지은 배치 몇 벌(오랜 것부터) — 「안 되다가 다시 켜니 된다」고 알릴 때는 이미 된 뒤라 <see cref="LastBuilt"/> 하나로는 안 된 판이 안 보였다(버그 리포트 #146).
+    /// </summary>
+    public static string[] Recent { get { lock (_recent) return [.. _recent]; } }
+
+    private const int RecentKept = 8;
+    private static readonly List<string> _recent = [];
 
     /// <summary>지금 부대배치를 연다면 쓰일 재료와 결과 — 부대배치 화면과 같은 길로 부관을 찾는다.</summary>
     public static string DescribeNow(Player player)

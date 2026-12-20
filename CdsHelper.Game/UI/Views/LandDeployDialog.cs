@@ -183,7 +183,9 @@ internal sealed class LandDeployDialog : GameWindow
     /// <summary>부관 신상. 없으면 null — 그때는 제독의 기능만 본다.</summary>
     private static Support.Local.Models.Player.MateInfo? Aide(Engine.Game game)
     {
-        return game.Player.MateInfoAt(0);   // 자리의 인물 번호로
+        // 게임 쪽으로 찾는다 — 적어 둔 부하 자료에 없으면 인물 표에서 채워 적는다. 전에는 적어 둔 것만 보아, 없으면 부관이 없는 셈이 되어
+        // 부관 몫(검술 3 → 중장기병)이 빠졌다가 다시 켜면 돌아왔다(버그 리포트 #146 · #110 · #129).
+        return game.MateInfoAt(0);   // 자리의 인물 번호로
     }
 
     // ── 화면 ───────────────────────────────────────────────────────────────────

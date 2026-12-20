@@ -1720,8 +1720,7 @@ public sealed class DisevRunner
 
     private Support.Local.Models.Player.MateInfo? AideInfo()
     {
-        var player = _game.Player;
-        return player.MateInfoAt(0);   // 자리의 인物 번호로 찾는다
+        return _game.MateInfoAt(0);   // 적어 둔 것이 없으면 인물 표에서 채운다(버그 리포트 #146)   // 자리의 인物 번호로 찾는다
     }
 
     /// <summary>
