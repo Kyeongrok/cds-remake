@@ -39,6 +39,24 @@ public static class Standoff
     }
 
     /// <summary>
+    /// 성문이 보는 출입여부 — <see cref="EntryOf"/> 에 더해, <b>계약 중인 후원자 나라</b>(<paramref name="flagNation"/>)의
+    /// 표 값은 0 으로 친다(원본에 없는 규칙).
+    /// </summary>
+    /// <remarks>
+    /// 원본 후원자 81명은 모두 출입여부 0 인 나라라 이 규칙이 원본 동작을 바꾸지 않는다. 더해 넣은 후원자
+    /// (메흐메트 2세 · 아미르 2세 …)는 이슬람권이라, 예전에는 그 깃발을 달고도 그 나라 마을에 못 들어갔고,
+    /// 계약 중에 공략한 도시가 후원자 나라로 넘어간 뒤에도 문이 또 막혀 싸움이 되풀이됐다(버그 리포트 #141).
+    /// 대본(<c>77 1C</c>)이 따로 여닫은 값은 그대로 따른다.
+    /// </remarks>
+    public static int GateEntryOf(Player player, NationTable? nations, int nation, int flagNation)
+    {
+        if (nation < 0) return 0;
+        if (player.Hostility.TryGetValue(nation, out int moved)) return moved;
+        if (player.Contract != null && nation == flagNation) return 0;
+        return nations?.Find(nation)?.Entry ?? 0;
+    }
+
+    /// <summary>
     /// 그 문이 막혔는가 — <b>마을과 항구의 잣대가 다르다</b>.
     /// </summary>
     /// <remarks>
@@ -429,6 +447,9 @@ public static class Standoff
     /// </remarks>
     public const string RaidWonWord = "제독, 이것으로 마을에 들어갈 수 있습니다.";
     public const string RaidWonNews = "마을을 공략했습니다. 이것으로 마을에 들어갈 수 있습니다";
+
+    /// <summary>공략한 도시가 후원자 나라로 넘어갔을 때의 알림 — {0} 도시 · {1} 조사 · {2} 나라(원본에 없는 글).</summary>
+    public const string RaidTakerNews = "{0}{1} {2}의 영토가 되었습니다.";
     public const string RaidLostWord = "만만치 않군요. 제독, 일단 퇴각합시다.";
     public const string RaidLostNews = "공략에 실패했습니다";
 

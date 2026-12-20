@@ -5593,7 +5593,7 @@ public sealed class WorldMapWindow : Window
     private bool PassGate(int city, string name, bool byLand)
     {
         int nation = _game.CityRows?.NationOf(city) ?? -1;
-        int entry = Standoff.EntryOf(_game.Player, _game.Nations, nation);
+        int entry = Standoff.GateEntryOf(_game.Player, _game.Nations, nation, _game.FlagNation);   // 후원자 나라는 연다(#141)
         bool angry = nation >= 0 && Standoff.Barred(entry, byLand);
         bool treaty = Standoff.TreatyBars(_game.Player.Date.Year, _game.FlagNation, nation);   // 계약 중이면 후원자 나라(0x005B394C)
         if (!angry && !treaty) return true;
@@ -8939,7 +8939,7 @@ public sealed class WorldMapWindow : Window
             // 성문으로 나섰으면 뭍에 올라 말로 걷는다 — 곡도 뭍 것으로 바뀐다.
             // 이미 뭍에 서 있으면(말로 걸어 들어온 마을이면) Land() 는 거짓을 낸다 — 그때도 걷는
             // 것이다. 예전에는 그 거짓을 그대로 받아 성문으로 나섰는데 출항 곡이 돌았다.
-            bool walking = dialog.Explored && (_host.IsOnLand || _host.Land());
+            bool walking = dialog.Explored && (_host.IsOnLand || _host.Land(city));   // 그 도시 쪽 땅에 내린다(#140)
             // 입항한 도시의 성문으로 나섰으면 함대는 항구에 있다 — 바다에 배를 안 그리고 물가 승선도 막는다.
             if (walking) _host.MooredInPort = _game.Player.FleetCity >= 0;
             _game.Bgm.Play(walking ? BgmPlayer.LandTrack : SeaTrackHere());

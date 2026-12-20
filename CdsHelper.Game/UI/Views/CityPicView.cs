@@ -1114,7 +1114,7 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
     private bool PassTownGate()
     {
         int nation = _game.CityRows?.NationOf(_cityId) ?? -1;
-        int entry = Standoff.EntryOf(_player, _game.Nations, nation);
+        int entry = Standoff.GateEntryOf(_player, _game.Nations, nation, _game.FlagNation);   // 후원자 나라는 연다
         if (nation < 0 || !Standoff.Barred(entry, byLand: true)) return true;
 
         var end = HostileCityMenu.Run(this, _game, _cityId, _cityName, byLand: true, inCity: true, stage: this);

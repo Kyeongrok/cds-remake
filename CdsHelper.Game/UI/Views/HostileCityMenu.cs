@@ -203,6 +203,11 @@ internal static class HostileCityMenu
                         TalkDialog.Say(owner, wonFace, "", Standoff.RaidWonWord);
                     else
                         NoticeDialog.Show(owner, Standoff.RaidWonNews, "");
+                    // 후원자 나라로 넘어갔으면 어느 나라 땅이 됐는지 일러 준다(원본에 없는 알림) — 제 나라가 아니라
+                    // 점령이 안 된 것처럼 보였다(버그 리포트 #141, 메흐메트 2세와 계약한 채 베이루트를 공략).
+                    if (taker != player.Nation && game.Nations?.Find(taker)?.Name is { Length: > 0 } takerName)
+                        NoticeDialog.Show(owner, string.Format(Standoff.RaidTakerNews, cityName,
+                                                               GameUi.Josa(cityName, "은", "는"), takerName), "");
                     // 조약을 깨고 쳐서 이겼을 때만 부관이 걱정한다(0x0046A78E → 0x004696B0, 부관이 없으면 말 없음).
                     // 교섭·침입으로 들어갔을 때는 이 말이 없다.
                     if (byTreaty && Standoff.HasAide(player))
