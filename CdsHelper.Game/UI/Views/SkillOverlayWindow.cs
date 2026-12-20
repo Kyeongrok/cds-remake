@@ -117,7 +117,8 @@ public sealed class SkillOverlayWindow : Window
         // 도시 창이 다시 활성화될 때마다(대사 창이 닫힐 때마다) 불린다 — 보일 것이 그대로면 판을 다시 짓지 않는다.
         // 새로 지으면 창이 제 크기를 다시 재며 한 번 꿀렁거린다.
         string shown = string.Join("|", new[] { hint ?? "-" }
-            .Concat((skills ?? []).Concat(tongues ?? []).Select(i => $"{i.Name}={i.BestLevel}"))
+            .Concat((skills ?? []).Select((i, at) => $"{i.Name}={InEffect(i, at)}/{i.BestLevel}"))
+            .Concat((tongues ?? []).Select(i => $"{i.Name}={i.BestLevel}"))
             .Concat((land ?? []).Select(i => $"L{i.Name}={i.Level}"))
             .Append(skills == null ? "-" : "+"));
         if (shown == _shown) return;
@@ -137,12 +138,15 @@ public sealed class SkillOverlayWindow : Window
             // 기능 밑에 육상전 값을 따로 둔다 — 위 막대는 부하 넷 중 제일 높은 값이지만
             // 육상전 병종은 제독과 부관만 견준다(버그 리포트 #110).
             var left = new StackPanel();
-            left.Children.Add(Column("기능", skills.Select(i => (i.Name, (int)i.BestLevel))));
-            var landColumn = Column("육상전(제독·부관)", land);
+            // 기능은 <b>그 기능을 쓰는 자리</b>만 견준 값을 밝게 채운다 — 원본은 기능마다 제독과 정해진 한 자리를 견준다(0x0047CCA0,
+            // 항해술은 항해사 · 측량은 측량사 · 검술은 부관 …). 다른 자리 부하가 더 높으면 그 몫은 흐리게 잇는다 — 도서관 책 읽기만
+            // 네 자리를 다 본다. 전에는 다섯 중 제일 높은 값만 내어, 측량사로 옮긴 사람의 항해술 3 이 그대로 보였다(버그 리포트 #148).
+            left.Children.Add(Column("기능", skills.Select((i, at) => (i.Name, InEffect(i, at), (int)i.BestLevel))));
+            var landColumn = Column("육상전(제독·부관)", land.Select(i => (i.Name, i.Level, i.Level)));
             landColumn.Margin = new Thickness(0, _fontSize * 0.6, _fontSize * 1.2, 0);
             left.Children.Add(landColumn);
             columns.Children.Add(left);
-            columns.Children.Add(Column("언어", tongues.Select(i => (i.Name, (int)i.BestLevel))));
+            columns.Children.Add(Column("언어", tongues.Select(i => (i.Name, (int)i.BestLevel, (int)i.BestLevel))));
             content.Children.Add(columns);
         }
 
@@ -168,8 +172,27 @@ public sealed class SkillOverlayWindow : Window
         ];
     }
 
-    /// <summary>한 갈래(기능·언어·육상전) — 이름 · 값을 안에 적은 막대.</summary>
-    private Grid Column(string title, IEnumerable<(string Name, int Level)> source)
+    /// <summary>
+    /// 그 기능을 실제로 쓰는 값 — 제독과, 그 기능을 맡는 자리(<see cref="PersonInfoMenu.ActiveSkill"/>)의 부하 가운데 높은 쪽.
+    /// 맡는 자리가 정해지지 않은 기능(웅변 · 역사학 · 신학)은 다섯 중 제일 높은 값 그대로다.
+    /// </summary>
+    private static int InEffect(SkillDisplayItem item, int skill)
+    {
+        byte[] mates = [item.AdjutantLevel, item.NavigatorLevel, item.SurveyorLevel, item.InterpreterLevel];
+        if (!Enumerable.Range(0, mates.Length).Any(slot => PersonInfoMenu.ActiveSkill(slot, skill))) return item.BestLevel;
+        int best = item.PlayerLevel;
+        for (int slot = 0; slot < mates.Length; slot++)
+            if (PersonInfoMenu.ActiveSkill(slot, skill)) best = Math.Max(best, mates[slot]);
+        return best;
+    }
+
+    /// <summary>쓰이지 않는 몫 — 흐린 막대.</summary>
+    private static readonly SolidColorBrush BarIdle = new(Color.FromArgb(0x70, 0xF2, 0xE4, 0xC8));
+
+    /// <summary>
+    /// 한 갈래(기능·언어·육상전) — 이름 · 값을 안에 적은 막대. <c>Level</c> 까지 밝게 채우고, <c>Held</c> 가 더 크면 그 몫을 흐리게 잇는다.
+    /// </summary>
+    private Grid Column(string title, IEnumerable<(string Name, int Level, int Held)> source)
     {
         var items = source.ToList();
         var grid = new Grid { Margin = new Thickness(0, 0, _fontSize * 1.2, 0) };
@@ -183,14 +206,14 @@ public sealed class SkillOverlayWindow : Window
 
         for (int i = 0; i < items.Count; i++)
         {
-            var (itemName, itemLevel) = items[i];
+            var (itemName, itemLevel, itemHeld) = items[i];
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             int row = i + 1;
 
             var name = Text(itemName);
             name.Margin = new Thickness(0, 0, _fontSize * 0.6, 0);
             // 막대 — 3 이 가득이다. 빈 자리는 옅은 반투명이라 바탕이 비친다. 값은 막대 한가운데에 적는다.
-            double full = BarWidth, filled = full * Math.Clamp(itemLevel / 3.0, 0, 1);
+            double full = BarWidth, filled = full * Math.Clamp(itemLevel / 3.0, 0, 1), held = full * Math.Clamp(itemHeld / 3.0, 0, 1);
             var bar = new Grid
             {
                 Width = full,
@@ -204,6 +227,15 @@ public sealed class SkillOverlayWindow : Window
                 BorderBrush = Brushes.Black,
                 BorderThickness = new Thickness(1),
             });
+            if (held > filled)
+                bar.Children.Add(new Border
+                {
+                    Width = held,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Background = BarIdle,
+                    BorderBrush = Brushes.Black,
+                    BorderThickness = new Thickness(1),
+                });
             if (filled > 0)
                 bar.Children.Add(new Border
                 {

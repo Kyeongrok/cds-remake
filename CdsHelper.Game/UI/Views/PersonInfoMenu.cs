@@ -139,7 +139,7 @@ internal static class PersonInfoMenu
     /// </code>
     /// 도서관 책 읽기는 네 자리를 다 보지만(<c>0x00463E00</c>) 여기서는 자리 몫만 친다.
     /// </remarks>
-    private static bool ActiveSkill(int slot, int skill) => slot switch
+    internal static bool ActiveSkill(int slot, int skill) => slot switch
     {
         FirstMateSlot => skill is Skill.Sword or Skill.Gunnery or Skill.Shooting or Skill.Medicine or Skill.Science
                                  or Skill.Handling or Skill.Shipwright or Skill.Accounting,
