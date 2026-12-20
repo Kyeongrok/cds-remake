@@ -58,6 +58,9 @@ public sealed class MateRosterDialog : GameWindow
     /// <summary>들어올 때의 자리. 중단하면 이대로 되돌린다.</summary>
     private readonly string[] _before;
 
+    /// <summary>들어올 때 자리마다의 인물 번호 — 중단하면 이름과 함께 되돌린다.</summary>
+    private readonly int[] _beforeIds;
+
     private readonly GameList _list;
 
     /// <summary>인물정보 판을 찾을 게임. 없으면 오른쪽 단추가 아무 일도 안 한다.</summary>
@@ -69,6 +72,7 @@ public sealed class MateRosterDialog : GameWindow
         _game = game;
         _people = people;
         _before = [.. player.Mates];
+        _beforeIds = [.. player.MateIds];
 
         Title = "부하편성";
         WindowStyle = WindowStyle.None;
@@ -197,7 +201,10 @@ public sealed class MateRosterDialog : GameWindow
     private void Cancel()
     {
         for (int i = 0; i < _before.Length; i++)
-            _player.SetMate(i, _fired.Contains(_before[i]) ? "" : _before[i]);
+            // 인물 번호도 함께 되돌린다 — 전에는 이름만 앉혀 번호가 −1 이 되었고, 부하 자료는 번호로 적어 두므로
+            // 이 창을 열었다 닫기만 해도 부관 자료를 못 찾아(「자료 없음」) 육상전에서 부관 몫이 빠졌다.
+            // 다시 켜면 이름으로 번호를 채워 돌아왔다(버그 리포트 #146 · #147 · #110 · #129).
+            _player.SetMate(i, _fired.Contains(_before[i]) ? "" : _before[i], _beforeIds[i]);
         Close();
     }
 
