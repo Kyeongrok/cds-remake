@@ -76,7 +76,8 @@ public static class UserDiscoveries
     /// 「say」 대사 · 「picture」 발견물 그림 · 「movie」 발견물 동영상 · 「found」 효과음과 「~을 발견했다！」, 발견 처리 ·
     /// 「battle」 바다 괴물과 해전(<see cref="SceneLine.Text"/> 가 괴물 이름, <see cref="Monsters"/>) ·
     /// 「land」 인물이 이끄는 무리와 육상전(<see cref="LandTerms"/>) ·
-    /// 「lose」 싸움에서 지거나 놓쳤을 때의 갈래가 여기서부터다 · 「item」 아이템을 준다(글이 아이템 번호) · 「gameover」 게임 오버 ·
+    /// 「minigame」 미니게임 한 판(<see cref="MinigameOf"/>) — 싸움처럼 이기면 아래 줄, 지면 「lose」 아래로 간다 ·
+    /// 「lose」 싸움 · 미니게임에서 지거나 놓쳤을 때의 갈래가 여기서부터다 · 「item」 아이템을 준다(글이 아이템 번호) · 「gameover」 게임 오버 ·
     /// 「sound」 효과음을 낸다(글이 WAVES.CDS 파트 번호, <see cref="SoundPart"/>).
     /// </param>
     /// <param name="Speaker">대사 화자(부관 · 감찰관 · 항해사 …). 비우면 화자 없는 글.</param>
@@ -238,6 +239,28 @@ public static class UserDiscoveries
     {
         var m = System.Text.RegularExpressions.Regex.Match(text.Trim(), @"^\d+");
         return m.Success && int.TryParse(m.Value, out int part) && part >= 0 && part < SoundParts ? part : null;
+    }
+
+    /// <summary>이기고 지는 것이 갈리는 줄인지 — 해전 · 육상전 · 미니게임. 장면에 하나만 둘 수 있다.</summary>
+    public static bool IsContest(SceneLine line) => line.Kind is "battle" or "land" or "minigame";
+
+    /// <summary>
+    /// 「[미니게임]」 줄의 글을 푼다 — 「낚시 게임」 · 「발라몬의 탑 퍼즐 6장」. 이름(띄어쓰기는 안 본다)이나 번호(0~6)로 적고,
+    /// 발라몬의 탑만 뒤에 판자 수(4~8)를 붙일 수 있다. 판자 수를 비우면 0(할 때마다 굴린다)이다. 어긋나면 null.
+    /// </summary>
+    public static (DisevMinigame Game, int Planks)? MinigameOf(string text)
+    {
+        string s = text.Replace(" ", "").Trim();
+        foreach (var game in Enum.GetValues<DisevMinigame>())
+        {
+            string title = DisevMinigameExtensions.Title(game).Replace(" ", "");
+            if (s == title || s == $"{(int)game}") return (game, 0);
+            if (game != DisevMinigame.Tower || !s.StartsWith(title)) continue;
+            return int.TryParse(s[title.Length..].TrimEnd('장'), out int planks)
+                   && planks >= CdsHelper.Support.Local.Models.TowerPuzzle.LeastPlanks && planks <= CdsHelper.Support.Local.Models.TowerPuzzle.MostPlanks
+                ? (game, planks) : null;
+        }
+        return null;
     }
 
     /// <summary>날짜 경과 줄에 둘 수 있는 가장 긴 날수.</summary>
@@ -646,9 +669,20 @@ public static class UserDiscoveries
             }
         }
 
-        /// <summary>싸움 한 줄 — 해전이면 0D 0D 괴물, 육상전이면 그림 벌 · 병력을 맞춘 뒤 2F 0D 인물.</summary>
+        /// <summary>
+        /// 싸움 한 줄 — 해전이면 0D 0D 괴물, 육상전이면 그림 벌 · 병력을 맞춘 뒤 2F 0D 인물, 미니게임이면 0E 04
+        /// (코인 게임 · 발라몬의 탑은 원본처럼 0E 14)다. 셋 다 이겼는지를 「마지막 결과」에 둔다.
+        /// </summary>
         void Fight(SceneLine line)
         {
+            if (line.Kind == "minigame")
+            {
+                var (game, planks) = MinigameOf(line.Text) ?? (DisevMinigame.Fishing, 0);
+                body.Add(DisevMinigameExtensions.ByPuzzleCommand(game)
+                    ? new JsonObject { ["OpCode"] = "0E 14", ["Call"] = "PuzzleMinigame", ["Args"] = new JsonObject { ["Discs"] = planks, ["Game"] = (int)game } }
+                    : new JsonObject { ["OpCode"] = "0E 04", ["Call"] = "Minigame", ["Args"] = new JsonObject { ["Game"] = (int)game } });
+                return;
+            }
             if (line.Kind == "battle")
             {
                 int monster = Monsters.FirstOrDefault(m => m.Name == line.Text.Trim()) is { Name: not null } hit
@@ -681,7 +715,7 @@ public static class UserDiscoveries
         }
 
         var all = e.Lines ?? [];
-        int battle = all.FindIndex(x => x.Kind is "battle" or "land");
+        int battle = all.FindIndex(IsContest);
         if (battle < 0)
         {
             Emit(all);
@@ -707,7 +741,10 @@ public static class UserDiscoveries
             body.Add(new JsonObject { ["OpCode"] = "4C", ["Call"] = "EndDone" });
             body.Add(new JsonObject { ["Label"] = "LOSE", ["OpCode"] = "43 47", ["GotoIf"] = new JsonObject { ["Call"] = "Result" }, ["Target"] = "END" });
             Emit(missed);
-            body.Add(new JsonObject { ["OpCode"] = "4D", ["Call"] = "EndFailed" });
+            // 미니게임에 지면 원본 존왕의 술잔(낚시)처럼 결과 2(4E)로 끝낸다 — 4D 는 매듭을 지어(DiscoveryLog.Settle) 다시 못 한다.
+            body.Add(all[battle].Kind == "minigame"
+                ? new JsonObject { ["OpCode"] = "4E", ["Call"] = "EndUnhandled" }
+                : new JsonObject { ["OpCode"] = "4D", ["Call"] = "EndFailed" });
             body.Add(new JsonObject { ["Label"] = "END", ["OpCode"] = "FF", ["Call"] = "End" });
         }
 

@@ -8663,6 +8663,8 @@ public sealed class WorldMapWindow : Window
             // 안 그러면 다음 걸음에 곧바로 또 만난다. 예전에 매듭진 괴물을 모드로 다시 만난 것(DiscoveryLog.Rematch)은
             // 이미 매듭이 서 있으므로 매듭 여부로 거르지 않는다 — 모드가 꺼져 매듭지었으면 어차피 다시 안 뜬다.
             if (!over && DisevRunner.LastMissedMonster) _heldDiscovery = id;
+            // 사람이 지은 발견물의 미니게임에 졌을 때도 같다(결과 2 — 매듭이 안 선다). 그 자리를 벗어났다 오면 다시 한다.
+            else if (!over && DisevRunner.LastResult == 2 && UserDiscoveries.Record(id) != null) _heldDiscovery = id;
         }
         finally
         {
