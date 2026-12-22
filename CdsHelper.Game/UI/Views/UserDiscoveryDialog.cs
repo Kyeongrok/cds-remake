@@ -195,7 +195,7 @@ public sealed class UserDiscoveryDialog : GameWindow
                    + " 「[아이템] 이름」은 아이템을 줍니다(아래 「아이템 넣기…」로 고릅니다). 「[그림]」 · 「[동영상]」은 위에서 올린 것을 띄웁니다."
                    + " 「[효과음] 번호」는 효과음을 냅니다(아래 「효과음 넣기…」로 들어 보고 고릅니다)."
                    + " 「[날짜 경과] 5~9」는 미케네 발굴처럼 날짜를 넘깁니다(「5」면 5일, 「5~9」면 그 사이에서 굴립니다)."
-                   + " 「[미니게임] 낚시 게임」은 미니게임을 한 판 합니다(아래 「미니게임 넣기…」로 고릅니다). 육상전처럼 그 아래 줄은 이겼을 때, 「[놓쳤을 때]」 아래 줄은 졌을 때입니다. 지면 그 자리를 벗어났다 다시 와서 또 할 수 있습니다."
+                   + " 「[미니게임] 낚시 게임」은 미니게임을 한 판 합니다(아래 「미니게임 넣기…」로 고릅니다). 육상전처럼 그 아래 줄은 이겼을 때, 「[놓쳤을 때]」 아래 줄은 졌을 때입니다. 지면 그 자리를 벗어났다 다시 와서 또 할 수 있고, 「[게임 오버]」를 두면 게임이 끝납니다."
                    + " 「(예제) 파르테논 신전」을 보세요.",
         });
         // 장면에 줄을 넣는 단추들 — 장면 칸 옆에 두면 창 밖으로 잘려 아래 줄에 둔다.
@@ -1029,18 +1029,47 @@ public sealed class UserDiscoveryDialog : GameWindow
         var games = Enum.GetValues<DisevMinigame>().Select(DisevMinigameExtensions.Title).ToList();
         int at = ChoiceDialog.Ask(this, "미니게임", games);
         if (at < 0 || at >= games.Count) return;
+        // 지면 어떻게 되는지 — 원본은 낚시 · 스핑크스만 그냥 끝나고 나머지는 게임 오버다. 원본 쪽을 맨 위에 둔다.
+        bool gentle = (DisevMinigame)at is DisevMinigame.Fishing or DisevMinigame.Sphinx;
+        string[] ends = gentle ? ["놓친다 (다시 도전)", "게임 오버"] : ["게임 오버", "놓친다 (다시 도전)"];
+        int end = ChoiceDialog.Ask(this, "미니게임에 지면?", ends);
+        if (end < 0 || end >= ends.Length) return;
         string line = $"[미니게임] {games[at]}";
-        var lines = _scene.Text.Split('\n').ToList();
-        int had = ContestRow(lines);
-        if (had >= 0)
-        {
-            lines[had] = line;
-            _scene.Text = string.Join("\n", lines);
-            Tell($"싸움 줄을 「{line}」 로 바꿨습니다 — 「저장」을 눌러 주세요.");
-            return;
-        }
-        InsertSceneLine(line);
+        _scene.Text = WithMinigame(_scene.Text, _scene.CaretIndex, line, gameOver: gentle == (end == 1));
         Tell($"장면에 「{line}」 을 넣었습니다 — 그 아래에 이겼을 때의 줄을, 「[놓쳤을 때]」 아래에 졌을 때의 줄을 적고 「저장」을 눌러 주세요.");
+    }
+
+    /// <summary>
+    /// 장면 글에 미니게임 줄과 졌을 때의 끝을 넣는다 — 싸움 · 미니게임 줄이 이미 있으면 바꾸고, 없으면 커서 줄 뒤에 넣는다.
+    /// 「[놓쳤을 때]」가 없으면 맨 끝에 붙이고, 그 아래 「[게임 오버]」를 고른 대로 두거나 뺀다. 적어 둔 다른 줄은 안 건드린다.
+    /// </summary>
+    internal static string WithMinigame(string text, int caret, string line, bool gameOver)
+    {
+        text = text.Replace("\r\n", "\n");
+        int row = text.AsSpan(0, Math.Clamp(caret, 0, text.Length)).Count('\n');
+        var lines = text.Length == 0 ? [] : text.Split('\n').ToList();
+        int at = ContestRow(lines);
+        if (at >= 0) lines[at] = line;
+        else
+        {
+            // 커서가 「[놓쳤을 때]」 아래에 있어도 그 앞에 넣는다 — 뒤에 넣으면 진 갈래가 이긴 갈래에 섞인다.
+            int first = lines.FindIndex(l => l.Trim() == "[놓쳤을 때]");
+            at = Math.Min(row + 1, first >= 0 ? first : lines.Count);
+            lines.Insert(at, line);
+        }
+        int lose = lines.FindIndex(at + 1, l => l.Trim() == "[놓쳤을 때]");
+        if (lose < 0)
+        {
+            while (lines.Count > at + 1 && lines[^1].Trim().Length == 0) lines.RemoveAt(lines.Count - 1);
+            lose = lines.Count;
+            lines.Add("[놓쳤을 때]");
+        }
+        int over = lines.FindIndex(lose + 1, l => l.Trim() == "[게임 오버]");
+        if (gameOver && over < 0) lines.Add("[게임 오버]");
+        else if (!gameOver)
+            for (int i = lines.Count - 1; i > lose; i--)
+                if (lines[i].Trim() == "[게임 오버]") lines.RemoveAt(i);
+        return string.Join("\n", lines);
     }
 
     /// <summary>문화권 탭으로 도시를 늘어놓는 창을 띄워 그 소문의 도시를 넷까지 고른다.</summary>
