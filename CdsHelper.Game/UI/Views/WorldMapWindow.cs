@@ -117,7 +117,7 @@ public sealed class WorldMapWindow : Window
     /// 멈춤 · 묻는 중 · 커맨드 창 가운데 무엇이 남았는지 알 길이 없었다.
     /// </summary>
     private string MapState() =>
-        $"paused={_host.Paused} asking={_asking} inCity={_host.SeaBlocked} onLand={_host.IsOnLand} " +
+        $"paused={_host.Paused} asking={_asking} askedCity={_askedCity} towns=[{string.Join(",", _host.TownsAt())}] inCity={_host.SeaBlocked} onLand={_host.IsOnLand} " +
         $"command={CommandMenu.IsOpen} autoSail={_host.AutoSailing} cityView={_cityView != null}";
 
     /// <summary>첫 출항 갈매기(장면 16)를 이미 치렀는가 — 원본 항해 고리의 <c>[ebp-0x2C]</c>.</summary>
@@ -1306,7 +1306,10 @@ public sealed class WorldMapWindow : Window
 
         // 창이 띄운 후보들 — 고른 차례로 여기서 되찾는다.
         var goals = new List<SailGoal>();
-        var (chosen, pick) = AutoSailDialog.Show(this, cities, chart, id =>
+        // 도시 화면이 떠 있으면 그 창을 주인으로 삼는다(ShowDiscoveryMap 과 같다) — 지도 창이 주인이면 다른 앱에 갔다 올 때
+        // 도시 화면이 이 창 위로 올라오고, 덮개도 지도 창에만 씌워져 창을 띄운 채 항구를 눌러 출항할 수 있었다(버그 리포트 #153).
+        Window owner = town is { IsVisible: true } ? town : this;
+        var (chosen, pick) = AutoSailDialog.Show(owner, cities, chart, id =>
         {
             if (!GameMapCoords.TryCityCell(id, out double cx, out double cy))
                 return (false, "그 도시의 좌표를 모릅니다", []);
@@ -4059,10 +4062,15 @@ public sealed class WorldMapWindow : Window
     /// <summary>창이 떠 있는 동안 배를 세운다 — 묻는 사이에 흘러가지 않게.</summary>
     private void Hold(Action show)
     {
-        bool paused = _host.Paused;
+        bool paused = _host.Paused, blocked = _host.SeaBlocked;
         _host.Paused = true;
         try { show(); }
-        finally { _host.Paused = paused; }
+        finally
+        {
+            // 도시에서 연 창을 띄운 채 출항하면 출항이 멈춤을 풀었는데, 창이 닫히며 도시에서 연 값(멈춤)을 되살려
+            // 바다에서 배가 영영 섰다(버그 리포트 #153 — MenuItem 의 #36 과 같은 까닭). 도시 안팎이 바뀌었으면 지금 값을 둔다.
+            if (_host.SeaBlocked == blocked) _host.Paused = paused;
+        }
     }
 
     /// <param name="path">열 세이브 칸. 안 주면 가장 새로 적은 것(<see cref="GameSave.Path"/>)이다.</param>
