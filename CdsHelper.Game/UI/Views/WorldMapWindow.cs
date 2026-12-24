@@ -8069,6 +8069,8 @@ public sealed class WorldMapWindow : Window
                 ConfirmDialog.Tell(this,
                     $"제독 {names}{GameUi.Josa(names, "이", "가")} 눈에 띄지 않습니다. " +
                     $"{word}에서 놓친 것 같습니다.", face: face);
+                if (storm.Cargo is { Any: true } gone)
+                    ConfirmDialog.Tell(this, $"그 배에 실려 있던 짐도 함께 잃었습니다. ({gone.Text(_game.Goods)})", face: face);
             }
             else if (_game.Player.CrewShares.Any(c => c <= 0))
             {
@@ -8911,12 +8913,11 @@ public sealed class WorldMapWindow : Window
 
         // 지구를 돌고 계약을 맺은 도시로 돌아왔으면 그 자리에서 세계일주 장면이 돈다
         // (0x00492040) — 항구 명령 창보다 먼저다.
-        // 부관이 없으면 제독 자신이 부관 몫 대사를 한다(0x0047CC60(0,1) 이 제독을 돌려준다).
+        // 부관이 없으면 뱃사람(299)이 부관 몫 대사를 한다 — 0x0047CC60(0,1) 은 제독을 돌려주지만 말 창 0x00478280 이
+        // 제독 객체면 뱃사람 얼굴을 세운다. 예전에는 제독 얼굴로 「제독···이상한데요」라고 했다(버그 리포트 #158).
         if (WorldRouteScene.Due(_game, city))
             WorldRouteScene.Play(dialog, _game, _game.Faces?.TryGetBgra(Inspector.Face, female: false),
-                                 _game.Player.MateAt(0).Length > 0
-                                     ? MateFace()
-                                     : _game.Faces?.TryGetBgra(PortraitAges.At(_game.Player.Face, _game.Player.Age, false, _game.Faces), female: false));
+                                 MateFace());
         // 들어가는 데 열흘 — 다만 새 판은 이미 자택 안에서 시작하므로 날을 안 보낸다.
         // 원본도 새 판은 1월 1일에 자택 명령 창이 떠 있다. 여기서 열흘을 보내 1월 11일이 되었었다.
         // 세이브를 열어 이어 가는 도시도 이미 들어와 있던 것이라 날을 안 보낸다 — 예전에는 불러올

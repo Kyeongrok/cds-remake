@@ -242,15 +242,12 @@ internal static class PersonInfoMenu
     {
         hold?.Invoke(true);
         var window = menu.Window;
-        if (window != null) window.Visibility = Visibility.Hidden;
+        GameWindow.TrySetVisibility(window, Visibility.Hidden);
         try { show(); }
         finally
         {
-            if (window != null && window.IsLoaded)
-            {
-                window.Visibility = Visibility.Visible;
-                window.Activate();
-            }
+            // 판을 보는 사이 커맨드 창이 닫혔거나 <b>닫히는 중</b>이면 펴지 않는다 — 그대로 펴면 WPF 가 던져 게임이 꺼졌다(버그 리포트 #159).
+            if (window is { IsLoaded: true } && GameWindow.TrySetVisibility(window, Visibility.Visible)) window.Activate();
             hold?.Invoke(false);
         }
     }

@@ -1172,6 +1172,12 @@ public sealed class SeaCombatDialog : GameWindow, SeaBattle.IStage
             crew[record] = slot.Crew;
         }
 
+        player.SetSupply(SupplyKind.Ammo, Math.Max(0, _battle.Ammo) / 10);
+        // 잃은 배에 실린 짐도 함께 간다 — 함대에서 빼기 앞에 셈한다(버그 리포트 #157). 다 잃었으면 어차피 게임 끝이다.
+        if (lost.Count > 0 && lost.Count < player.Ships.Count
+            && Engine.Sea.Shipping.LoseWith(player, lost, _random) is { Any: true } gone)
+            Say($"잃은 배에 실려 있던 짐도 함께 잃었습니다. ({gone.Text(_game?.Goods)})");
+
         foreach (var ship in lost)
         {
             player.Release(ship);
@@ -1181,7 +1187,6 @@ public sealed class SeaCombatDialog : GameWindow, SeaBattle.IStage
         var shares = player.Ships.Select(s => crew.GetValueOrDefault(s)).ToList();
         player.SetCrew(shares.Sum());
         player.SetCrewShares(shares);
-        player.SetSupply(SupplyKind.Ammo, Math.Max(0, _battle.Ammo) / 10);
     }
 
     /// <summary>

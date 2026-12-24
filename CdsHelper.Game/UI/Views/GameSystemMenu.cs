@@ -182,7 +182,7 @@ internal static class GameSystemMenu
         if (view.Owner is not WorldMapWindow map) { menu.Close(); cityMenu?.Close(); return; }
 
         var shown = cityMenu?.Window;
-        if (shown != null) shown.Visibility = Visibility.Hidden;
+        GameWindow.TrySetVisibility(shown, Visibility.Hidden);
 
         bool quit = ConfirmDialog.Ask(view, "게임을 종료하겠습니까?")
                     && (!game.Unsaved
@@ -192,7 +192,7 @@ internal static class GameSystemMenu
         {
             if (shown is { IsLoaded: true })
             {
-                shown.Visibility = Visibility.Visible;
+                GameWindow.TrySetVisibility(shown, Visibility.Visible);   // 닫히는 중이면 그대로 둔다(버그 리포트 #159)
                 shown.Activate();
             }
             return;

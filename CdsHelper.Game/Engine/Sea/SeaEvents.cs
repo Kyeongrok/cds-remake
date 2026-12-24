@@ -56,8 +56,9 @@ public enum SeaEventKind
 /// <param name="Kind">폭풍인지 눈보라인지.</param>
 /// <param name="Hurt">배마다 깎인 값. 추진력과 내구를 <b>같은 만큼</b> 깎는다. 함대 차례대로다.</param>
 /// <param name="Lost">놓친 배의 이름.</param>
+/// <param name="Cargo">놓친 배와 함께 잃은 짐(<see cref="Shipping"/>). 배를 안 놓쳤으면 null.</param>
 public sealed record SeaEventResult(SeaEventKind Kind, IReadOnlyList<int> Hurt,
-                                    IReadOnlyList<string> Lost)
+                                    IReadOnlyList<string> Lost, Shipping.Loss? Cargo = null)
 {
     /// <summary>어느 배든 상했는지.</summary>
     public bool AnyHurt => Hurt.Any(h => h > 0);
@@ -628,6 +629,7 @@ public static class SeaEvents
 
         // 뒤에서부터 깎아야 배를 잃어도 앞 칸의 짝이 안 어긋난다.
         var lost = new List<string>();
+        var sunk = new List<Support.Local.Models.Ship>();
         for (int i = hurt.Length - 1; i >= 0; i--)
         {
             var ship = player.Ships[i];
@@ -638,12 +640,16 @@ public static class SeaEvents
             if (ship.Hp == 0 && !flag && player.Ships.Count > 1)
             {
                 lost.Add(ship.Name);
-                player.LoseShip(i);
+                sunk.Add(ship);
             }
         }
         lost.Reverse();
 
-        return new SeaEventResult(kind, hurt, lost);
+        // 실린 짐도 배와 함께 간다 — 함대에서 빼기 앞에 셈한다(버그 리포트 #157).
+        var cargo = sunk.Count > 0 ? Shipping.LoseWith(player, sunk, rng) : null;
+        foreach (var ship in sunk) player.LoseShip(player.Ships.ToList().IndexOf(ship));
+
+        return new SeaEventResult(kind, hurt, lost, cargo);
     }
     // ── 하루가 갈 때 도는 바다 사건들(0x00426E80 의 바다 갈래) ────────────────
     //

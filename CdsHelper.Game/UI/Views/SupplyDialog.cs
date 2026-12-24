@@ -706,11 +706,15 @@ public sealed class SupplyDialog : GameWindow
     /// </summary>
     /// <remarks>
     /// 「10일분」·「일지정」·「전회분」은 한도를 안 보고 채우므로 여기서 막아야 한다. 막히면 창은 그대로 남는다.
+    /// <para>
+    /// 이미 넘쳐 있을 때(폭풍으로 배를 잃은 뒤) <b>덜어 내는 것</b>은 아직 넘쳐도 받는다 — 안 그러면 교역품만으로 한도를
+    /// 넘은 배는 보급품을 버릴 수도, 교역품을 팔 수도 없다(버그 리포트 #157).
+    /// </para>
     /// </remarks>
     private string WhyNotDecide()
     {
-        if (Barrels > _player.Capacity) return "용량 오버입니다.";
-        if (_player.Overweight(Weight)) return "중량 오버입니다.";
+        if (Barrels > _player.Capacity && Barrels >= _player.LoadedBarrels) return "용량 오버입니다.";
+        if (_player.Overweight(Weight) && Weight >= _player.LoadedWeight) return "중량 오버입니다.";
         if (Total > _player.Gold)
             return _player.Gold == 0
                 ? _mate ? "제독, 안됐지만 빈털터리입니다!" : "소지금이 없습니다"
@@ -760,6 +764,12 @@ public sealed class SupplyDialog : GameWindow
         var dialog = new SupplyDialog(player, rate, cityFlags, cargoText) { Owner = owner };
         dialog.Last();
         if (player.Overweight(dialog.Weight) || dialog.Barrels > player.Capacity) dialog.Fill();
+        // 실은 것만으로 이미 넘치면 「최대」도 못 맞춘다 — 전회분이 남지 않게 보충량 0 에서 덜어 내게 한다.
+        if (player.Overweight(dialog.Weight) || dialog.Barrels > player.Capacity)
+        {
+            Array.Clear(dialog._add);
+            dialog.Paint();
+        }
 
         // 원본은 더 실을 여유가 없으면 「이 이상 실을 여유가 없습니다.」 하고 창을 닫지만(0x0040F3F5), 여기서는
         // <b>그대로 연다</b> - 실은 것을 덜어 내려고 여는 수도 있다.

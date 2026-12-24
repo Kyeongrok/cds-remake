@@ -68,9 +68,9 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
     {
         var window = _menu.Window;
         bool shown = window is { Visibility: Visibility.Visible };
-        if (shown) window!.Visibility = Visibility.Hidden;
+        if (shown) GameWindow.TrySetVisibility(window, Visibility.Hidden);
         try { run(); }
-        finally { if (shown && window!.IsLoaded) window.Visibility = Visibility.Visible; }
+        finally { if (shown && window!.IsLoaded) GameWindow.TrySetVisibility(window, Visibility.Visible); }
     }
 
     /// <summary>후원자 자료. 한 번만 읽어 둔다.</summary>
