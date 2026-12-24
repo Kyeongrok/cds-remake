@@ -673,10 +673,16 @@ internal sealed class HarborMenu(Window view, Engine.Game game, GameMenuHost men
         var towns = rows.InRegion(rows.RegionOf(_cityId));
         towns.Remove(_cityId);
         towns.RemoveAll(c => !_game.CityStanding(c));
-        if (towns.Count == 0) return;
 
         // 세 마디 다 <b>항구 사람</b> 얼굴이다(0x0047776B · 0x00477905 · 0x004777DA — 시설 +0x80).
         var face = _game.SpeakerFace(BuildingCode, _culture);
+        if (towns.Count == 0)
+        {
+            // 원본(0x004776A2)은 말없이 나가지만 단추가 고장 난 것처럼 보인다 — 1507년 쿠마나처럼 둘레에 선 마을이 없을 때(버그 리포트 #156)
+            ConfirmDialog.Tell(owner, "이 근처에는 가르쳐 줄 만한 다른 마을이 없네.", face: face);
+            return;
+        }
+
         ConfirmDialog.Tell(owner,
             $"다른 마을에 대해 듣고 싶나? 그렇다면 한건 당 금화 {fee}닢이네.", face: face);
 
