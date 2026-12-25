@@ -143,6 +143,12 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
     public bool Sailed { get; private set; }
 
     /// <summary>
+    /// 도시 창이 이미 닫혔는지. 상자는 모달이 아니라(<see cref="GameWindow"/>) 대사가 떠 있는 동안에도 네비게이션으로 출항할 수
+    /// 있고, 그러면 대사를 띄운 쪽이 닫힌 창에서 이어 돈다 — 그 뒤 일은 이것을 보고 그만둔다(버그 리포트 #160 · #161).
+    /// </summary>
+    internal bool Gone { get; private set; }
+
+    /// <summary>
     /// 성문에서 <b>탐험을 떠난다</b> 를 골랐는지.
     /// </summary>
     /// <remarks>
@@ -511,6 +517,7 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
         // 미끄러지는 동안 닫는 자리도 있어 손으로 짚어 둔다).
         Closed += (_, _) =>
         {
+            Gone = true;
             GameSettings.ShowSkillOverlayChanged -= SyncSkillNote;
             GameSettings.ShowContractHintOverlayChanged -= SyncSkillNote;
             GameSettings.ShowFleetOverlayChanged -= RefreshShipLabel;
@@ -920,6 +927,7 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
         if (!PassFameGate(building, facility)) return;   // 문 앞에서 돌아섰다
         Greet(facility, building, arrived);
         TellNoHint(building, facility);
+        if (Gone) return;   // 인사가 떠 있는 채로 네비게이션을 골라 출항했다 — 사진도 명령 창도 띄우지 않는다
         ShowPhoto(facility.Kind, building.Code);
         if (arrived) facility = ArrivalHarbor(facility);
         _openKind = facility.Kind;
@@ -1092,6 +1100,7 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
                     ? _game.Random.Next(2) == 0
                         ? "제독, 역시 모항이 좋군요." : "모항에 돌아오면 안심되는군요."
                     : "제독, 이 마을에서 잠깐 쉽시다.");
+        if (Gone) return;   // 이 말이 떠 있는 채로 네비게이션을 골라 출항했다
 
         // 악명이 3000 을 넘으면 <b>모항</b>에 닿을 때 병사가 막아선다(0x0046885D).
         if (_player.Infamy > Standoff.VillainInfamy && _cityId == _player.HomePort)
@@ -2081,6 +2090,7 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
     /// </summary>
     private void ShowMenu(Func<GameMenu> build, int? track = null)
     {
+        if (Gone) return;   // 들어설 때의 인사가 떠 있는 채로 출항했다 — 바다 위에 시설 명령 창을 띄우지 않는다
         Menus.ShowFacility(build);
         _bgm?.Play(track ?? _cityTrack);
     }

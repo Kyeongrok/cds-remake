@@ -3316,7 +3316,7 @@ public sealed class WorldMapWindow : Window
         if (!_host.PlaceAtCity(found.Id)) return;
         _askedCity = found.Id;                    // 곧바로 다시 묻지 않게
         _host.EnterPort(found.Name);
-        if (ShowCityPicture(found.Id, found.Name, enterHome: true)) _host.Paused = true;
+        if (ShowCityPicture(found.Id, found.Name, enterHome: true)) _host.Paused = _host.InCity;   // 대사 중에 벌써 출항했으면 안 세운다(#161)
     }
 
     /// <summary>
@@ -4563,7 +4563,7 @@ public sealed class WorldMapWindow : Window
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 _asking = false;
-                if (ShowCityPicture(city, name, resumed: true)) { _host.Paused = true; return; }
+                if (ShowCityPicture(city, name, resumed: true)) { _host.Paused = _host.InCity; return; }   // 대사 중에 벌써 출항했으면 안 세운다(#161)
                 SetInCity(false);
                 _host.Paused = false;
             }), System.Windows.Threading.DispatcherPriority.Loaded);
@@ -8884,7 +8884,9 @@ public sealed class WorldMapWindow : Window
         if (!resumed && !enterHome) _game.Player.CountVisit(city);
         // 건물 조건 없이 도시·연도·명성만으로 여는 이야기 장면(장의 첫머리)은 여기서 잡는다 —
         // 건물 안에서 여는 것은 CityPicView.CheckStory 가 따로 본다.
+        bool entryDays = !enterHome && !resumed;   // 들어가는 열흘을 아직 안 보냈는지
         CheckStory(-1);
+        if (LeftEarly()) return true;
 
         // 도시에 들어서면 HP 를 본다(0x00492717) — 0 이면 쓰러져 끝나고, 모자라면 부관이 쉬라고 한다.
         if (_game.Player.Condition <= 0)
@@ -8901,6 +8903,7 @@ public sealed class WorldMapWindow : Window
         }
         if (Vitality.EntryWarning(_game.Player) is { } warn)
             TalkDialog.Say(dialog, MateFace(), "", warn);
+        if (LeftEarly()) return true;
 
         // 자동저장은 <b>실제로 들어섰을 때만</b> — 도시 상태를 반영한 뒤라야 CONTINUE 가 그 도시에서 시작한다.
         // 불러온 판을 여는 길(resumed)과 새 판 자택(enterHome)은 건너뛴다. 예전에는 CONTINUE 로 열 때마다 같은 판이
@@ -8909,7 +8912,7 @@ public sealed class WorldMapWindow : Window
 
         // 그 다음이 도시에 들어서면 발견되는 것 넷이다(0x004928BB) — 인도·향료제도·중국·지팡그 따위.
         if (dialog.DiscoverOnEntry()) return true;
-
+        if (LeftEarly()) return true;
 
         // 지구를 돌고 계약을 맺은 도시로 돌아왔으면 그 자리에서 세계일주 장면이 돈다
         // (0x00492040) — 항구 명령 창보다 먼저다.
@@ -8918,17 +8921,37 @@ public sealed class WorldMapWindow : Window
         if (WorldRouteScene.Due(_game, city))
             WorldRouteScene.Play(dialog, _game, _game.Faces?.TryGetBgra(Inspector.Face, female: false),
                                  MateFace());
+        if (LeftEarly()) return true;
         // 들어가는 데 열흘 — 다만 새 판은 이미 자택 안에서 시작하므로 날을 안 보낸다.
         // 원본도 새 판은 1월 1일에 자택 명령 창이 떠 있다. 여기서 열흘을 보내 1월 11일이 되었었다.
         // 세이브를 열어 이어 가는 도시도 이미 들어와 있던 것이라 날을 안 보낸다 — 예전에는 불러올
         // 때마다 열흘씩 흘렀다.
-        if (!enterHome && !resumed) PassPortDays();
+        if (entryDays) PassPortDays();
+        entryDays = false;
         // 새 판은 자택 안에서 시작한다 — 원본도 판을 열면 자택 명령 창이 이미 떠 있다.
         if (enterHome) dialog.EnterHome();
         // 닿았으면 바다는 항구 차림표부터, 뭍은 성문을 지나며 부관이 인사한다(0x004A2530).
         // 세이브를 열어 이어 가는 도시는 이미 들어와 있던 것이라 이 대목이 없다.
         else if (!resumed) dialog.Arrive(bySea);
-        dialog.Closed += (_, _) =>
+        if (!LeftEarly()) dialog.Closed += (_, _) => Left();
+        return true;
+
+        // 들어서며 도는 대사(부관 인사 · 이야기 · 체력 경고)가 떠 있는 채로 네비게이션을 골라 출항하면 도시 창이 여기까지 오기 전에
+        // 닫힌다. 예전에는 닫힌 뒤에야 나서는 일(Left)을 걸어 한 번도 안 돌았고, 남색 막과 멈춤이 남아 바다에서 아무것도 안
+        // 눌렸다(버그 리포트 #160 · #161). 그럴 때는 남은 입항 일을 건너뛰고 여기서 치른다.
+        // 로드 · 첫 화면이 도시 창을 걷은 것이면 이미 딴 게임이 떠 있을 수 있어 아무것도 안 건드린다.
+        bool LeftEarly()
+        {
+            if (!dialog.Gone) return false;
+            if (!dialog.Sailed && !dialog.Explored) return true;
+            if (entryDays) PassPortDays();
+            entryDays = false;
+            Left();
+            return true;
+        }
+
+        // 도시를 나섰다 — 곡 · 막 · 멈춤을 풀고, 걸어 둔 자동항해를 건다.
+        void Left()
         {
             // 도시 안에서 걸어 둔 자동항해 목적지 — 출항했을 때만 쓴다. 아래 대사 · 장면이 도는 사이
             // CheckPort 가 지우지 않게 여기서 빼 둔다.
@@ -9020,8 +9043,7 @@ public sealed class WorldMapWindow : Window
             if (ok) NavStarted(goal.Tag);
             if (ok) _sailTo = sailTo;
             Say(ok ? $"[{_game.CityName(sailTo)}]까지 {message}" : message);
-        };
-        return true;
+        }
     }
 
     /// <summary>마을에 들고 나는 데 드는 날수.</summary>
@@ -9162,6 +9184,59 @@ public sealed class WorldMapWindow : Window
         CommandMenu.Close();
         Dispatcher.BeginInvoke(() => log($"커맨드 창을 열었다 닫았다 — {MapState()}"),
                                System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+    }
+
+    /// <summary>
+    /// 화면 밖 시험(<c>CDS_DIALOG=navgreet:&lt;도시&gt;:&lt;목적지&gt;[:sea|calm]</c>, 버그 리포트 #160 · #161) — 걸어서(sea · calm 이면 배로) 그 도시에 들어
+    /// 부관 대사가 떠 있는 채로 네비게이션을 고른 것처럼 출항하고, 걸음마다 지도 상태를 적는다.
+    /// calm 은 부관이 없어 대사 없이 항구 차림표가 뜬 보통 때다(견줄 것).
+    /// </summary>
+    internal void NavDuringGreetForTest(int city, int goal, string by, Action<string> log)
+    {
+        string Windows() => string.Join(",", OwnedWindows.OfType<Window>().Select(w => w.GetType().Name));
+        // 바로 시작하자마자 뜨는 알림(「도시가 보입니다」 따위)이 있으면 닫고 다시 한다 — 떠 있으면 도시에 못 든다.
+        if (_asking || _host.Paused)
+        {
+            foreach (var box in OwnedWindows.OfType<ConfirmDialog>().ToList()) box.Close();
+            var again = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(0.5) };
+            again.Tick += (_, _) => { again.Stop(); NavDuringGreetForTest(city, goal, by, log); };
+            again.Start();
+            return;
+        }
+        // 출항 물음(선원 · 보급 모자람)이 안 뜨게 채워 둔다.
+        _game.Player.SetCrew(_game.Player.MinCrew);
+        _game.Player.SetSupply(SupplyKind.Water, 60);
+        _game.Player.SetSupply(SupplyKind.Food, 60);
+        bool sea = by is "sea" or "calm";
+        if (by == "sea") _game.Player.SetMate(0, "롯꼬·아렘켈");   // 항구 귀띔(「마을정보」)은 부관이 있어야 한다
+        if (SailGoals(goal) is not [var route, ..]) { log($"도시 {goal} 로 가는 길 후보가 없다"); return; }
+        if (!sea)
+        {
+            _game.Player.MoorAt(city);
+            if (!_host.Land(city)) { log($"도시 {city} 쪽 육지에 내리지 못했다"); return; }
+        }
+        // 대사 창의 고리 안에서 돈다 — 대사가 뜰 틈을 두고 출항한다.
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            log($"대사가 떠 있다 — {MapState()} · 창 {Windows()} · 도시 창 {string.Join(",", _cityView?.OwnedWindows.OfType<Window>().Select(w => w.GetType().Name) ?? [])}");
+            _sailTo = goal;
+            _sailSpot = null;
+            _sailGoal = route;
+            log($"출항 {_cityView?.SailNow()} — {MapState()}");
+        };
+        timer.Start();
+        var date = _game.Player.Date;
+        EnterCity(city);
+        log($"도시에 드는 일이 끝났다 — {MapState()}");
+        var after = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        after.Tick += (_, _) =>
+        {
+            after.Stop();
+            log($"3초 뒤 — {MapState()} · 창 {Windows()} · 날 {(_game.Player.Date - date).Days}");
+        };
+        after.Start();
     }
 
     /// <summary>

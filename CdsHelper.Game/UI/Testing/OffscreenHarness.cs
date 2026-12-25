@@ -32,6 +32,7 @@ namespace CdsHelper.Game.UI.Testing;
 ///   모드 창       CDS_DIALOG=mod[:찾는 말] — 모드 창을 띄우고 찾기 칸에 그 말을 넣는다.
 ///   누적 캐릭터    CDS_DIALOG=acc[:del:&lt;자리&gt;][,hide:&lt;자리&gt;] — 누적 캐릭터를 등장시킨 게임으로 두고 누적 캐릭터 창을 띄운다(지우기 · 등장 안 함).
 ///   인물 이동 성문 CDS_DIALOG=personmove-gate:&lt;도시&gt; — 도시에 들어가 인물 이동 창을 띄운 채 성문으로 나서고 닫는다(묻는 중 · 멈춤이 남는지).
+///   대사 중 출항   CDS_DIALOG=navgreet:&lt;도시&gt;:&lt;목적지&gt;[:sea|calm] — 걸어서(sea · calm 이면 배로, calm 은 대사 없이) 도시에 들어 부관 대사가 떠 있는 채로 네비게이션처럼 출항한다.
 ///   매매 창       CDS_DIALOG=trade:&lt;도시&gt; — 그 도시 교역소 매매 창을 짐 셋을 실은 채 띄운다.
 ///   스폰서 일람    CDS_DIALOG=patrons[:&lt;명&gt;][:story:&lt;명&gt;][:year:&lt;해&gt;][:city:&lt;도시&gt;] — 후원자를 만난 것으로 두고 일람을 띄워 휠 · 글쇠 · 굴림대로 굴려 본다.
 ///   도서관 서가    CDS_DIALOG=library:&lt;도시&gt;[:menu[:&lt;글쇠&gt;]] — 서가를 띄우고, menu 면 오른쪽 단추로 「서적 선택」을 낸다.
@@ -117,6 +118,10 @@ public static class OffscreenHarness
             if (Environment.GetEnvironmentVariable("CDS_DIALOG") is { } gate && gate.StartsWith("personmove-gate:")
                 && int.TryParse(gate["personmove-gate:".Length..], out int gateCity))
                 window.Dispatcher.BeginInvoke(() => window.PersonMoveGateForTest(gateCity, Log), DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=navgreet:<도시>:<목적지>[:sea|calm] — 부관 대사가 떠 있는 채로 출항한다(버그 리포트 #160 · #161).
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG")?.Split(':') is ["navgreet", var greetCity, var greetGoal, .. var greetBy]
+                && int.TryParse(greetCity, out int greetAt) && int.TryParse(greetGoal, out int greetTo))
+                window.Dispatcher.BeginInvoke(() => window.NavDuringGreetForTest(greetAt, greetTo, greetBy is [var by] ? by : "", Log), DispatcherPriority.ApplicationIdle);
             // CDS_DIALOG=sound — 효과음 하나를 내고 배경음악이 도는 동안 소리 진단(버그 리포트에 싣는 것)을 2초마다 다섯 번 적는다.
             if (Environment.GetEnvironmentVariable("CDS_DIALOG") == "sound")
             {
