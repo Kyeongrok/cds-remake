@@ -72,7 +72,20 @@ public sealed class PersonTemplate
 
     private readonly Template[] _rows;
 
-    private PersonTemplate(Template[] rows) => _rows = rows;
+    /// <summary>들에서 마주치는 맘루크 대장의 인물 번호와 맘루크 왕조 이집트의 나라 번호.</summary>
+    private const int MamlukLeader = 247, MamlukNation = 26;
+
+    /// <remarks>
+    /// 원본 표는 맘루크(247)의 나라가 <b>0(포르투갈)</b>이다 — 다른 무리 열다섯은 다 제 고장 나라인데 이 줄만 빈 칸으로 남았다.
+    /// 그대로 두면 포르투갈 제독이 맘루크를 이길 때 같은 나라를 친 것으로 악명이 100 오르고, 진형도 리스본 문화권으로 선다.
+    /// 적어 둔 JSON 은 원본 값 그대로 두고 여기서 맘루크 왕조로 고친다(버그 리포트 #165).
+    /// </remarks>
+    private PersonTemplate(Template[] rows)
+    {
+        _rows = rows;
+        if (rows.Length > MamlukLeader && rows[MamlukLeader].Nation == 0)
+            rows[MamlukLeader] = rows[MamlukLeader] with { Nation = MamlukNation };
+    }
 
     /// <summary>왜 못 열었는지. 잘 열렸으면 빈 문자열.</summary>
     public static string LastError { get; private set; } = "";
