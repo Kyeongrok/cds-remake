@@ -422,34 +422,32 @@ public sealed partial class DevDialog : GameWindow
 
         var stack = new StackPanel();
         stack.Children.Add(title);
-        // 「색」 탭 — 원본이 쓰는 색 토큰을 늘어놓는다(개발용).
-        var colors = ColorsPage(editor: false);
-        // 「편집기 색」 — 퀘스트 편집기 · 모션 메이커 따위 도구 창의 붓만 따로 — 게임 화면 색과 섞이면 헷갈렸다.
-        var toolColors = ColorsPage(editor: true);
+        // 무거운 탭은 <b>누를 때</b> 짓는다(Later) — 예전에는 창을 열 때 열세 탭을 다 지어 여는 데 오래 걸렸다(제보).
         var pages = new List<(string, FrameworkElement)> { ("일반", rows), ("테스트", tests) };
         // 「에디터」 탭 — 지금 게임 주인공의 능력치 · 기능 · 언어(버그 리포트 #35).
         // 「특수템추가」(잠수폭탄 · 속사포 · 작렬탄 · 특수 선수상을 소지품에 바로 넣는다, 버그 리포트 #37)는 그 안의 탭이다(요청).
-        pages.Add(("에디터", SubTabs(("주인공", PlayerEditorPage(playerRows)),
-                                    ("특수템추가", SpecialItemsPage(options.Items, options.GameLoaded())))));
+        pages.Add(("에디터", Later(() => SubTabs(("주인공", PlayerEditorPage(playerRows)),
+                                    ("특수템추가", SpecialItemsPage(options.Items, options.GameLoaded()))))));
         if (options.Discoveries is { } table)
         {
-            pages.Add(("발견물", FindsPage(table, options.EventDone)));
+            pages.Add(("발견물", Later(() => FindsPage(table, options.EventDone))));
             Closed += (_, _) => { if (_findsChanged) options.DiscoveriesChanged?.Invoke(); };
         }
         // 「힌트」 탭 — 주인공이 가진 힌트를 체크로 넣고 뺀다.
         if (options.Hints is { } hints)
-            pages.Add(("힌트", HintsPage(hints, options.HintDone, options.HintTargets)));
-        if (options.HistoryEvents?.Invoke() is { Count: > 0 } events)
-            pages.Add(("역사이벤트", HistoryPage(events)));
+            pages.Add(("힌트", Later(() => HintsPage(hints, options.HintDone, options.HintTargets))));
+        if (options.HistoryEvents is { } history)
+            pages.Add(("역사이벤트", Later(() => HistoryPage(history()))));
         if (options.Barmaids is { } maids)
-            pages.Add(("여급", BarmaidPage(maids, options.CityName ?? (c => $"도시 {c}"), options.Faces, options.ReloadFaces,
-                                                  options.Guests, options.CultureOf)));
-        pages.Add(("선박", ShipsPage()));
-        pages.Add(("도크", DockPage()));
+            pages.Add(("여급", Later(() => BarmaidPage(maids, options.CityName ?? (c => $"도시 {c}"), options.Faces, options.ReloadFaces,
+                                                  options.Guests, options.CultureOf))));
+        pages.Add(("선박", Later(ShipsPage)));
+        pages.Add(("도크", Later(DockPage)));
         pages.Add(("대항2", dh2));
         pages.Add(("애드온", addOns));
         // 「편집기 색」은 「색」 안의 탭이다(요청).
-        pages.Add(("색", SubTabs(("게임 화면", colors), ("편집기", toolColors))));
+        pages.Add(("아이콘", Later(IconPage)));
+        pages.Add(("색", Later(() => SubTabs(("게임 화면", ColorsPage(editor: false)), ("편집기", Later(() => ColorsPage(editor: true)))))));
         stack.Children.Add(Tabs(options.StartTab, [.. pages]));
         foreach (var (_, page) in pages) stack.Children.Add(page);
         stack.Children.Add(buttons);
@@ -713,6 +711,56 @@ public sealed partial class DevDialog : GameWindow
         return box;
     }
 
+    /// <summary>처음 고를 때 지을 탭 — <see cref="Tabs"/> 가 그 탭을 처음 펼칠 때 알맹이를 짓는다.</summary>
+    private static Border Later(Func<FrameworkElement> build) => new() { Tag = build };
+
+    /// <summary>화면 밖 시험(<c>CDS_DEVTABS</c>) — 탭을 하나씩 눌러 짓는 데 걸린 시간을 낸다.</summary>
+    internal IEnumerable<string> PressTabsForTest()
+    {
+        var heads = new List<Border>();
+        void Find(DependencyObject at)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++)
+            {
+                var child = VisualTreeHelper.GetChild(at, i);
+                if (child is Border { Tag: string } head) heads.Add(head); else Find(child);
+            }
+        }
+        Find(this);
+        foreach (var head in heads)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            head.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = MouseLeftButtonDownEvent });
+            UpdateLayout();
+            yield return $"{head.Tag} {watch.ElapsedMilliseconds}ms";
+        }
+    }
+
+    /// <summary>화면 밖 시험 — 보이는 탭의 「다음」 · 「이전」을 누르거나 첫 찾기 칸에 글을 넣고, 쪽 번호와 줄 수를 낸다.</summary>
+    internal string PageForTest(string what)
+    {
+        var all = new List<DependencyObject>();
+        void Walk(DependencyObject at)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++)
+            {
+                var child = VisualTreeHelper.GetChild(at, i);
+                if (child is UIElement { Visibility: not Visibility.Visible }) continue;
+                all.Add(child);
+                Walk(child);
+            }
+        }
+        Walk(this);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        if (what.StartsWith('=')) { if (all.OfType<TextBox>().FirstOrDefault() is { } find) find.Text = what[1..]; }
+        else if (what == "전체") all.OfType<CheckBox>().First(c => c.Content as string == what).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        else all.OfType<GameButton>().FirstOrDefault(b => b.Text == what)?.Run?.Invoke();
+        UpdateLayout();
+        all.Clear();
+        Walk(this);
+        return $"{what} → {all.OfType<TextBlock>().FirstOrDefault(t => System.Text.RegularExpressions.Regex.IsMatch(t.Text, @"^\d+ / \d+$"))?.Text} · 체크 {all.OfType<CheckBox>().Count(c => c.Content as string != "전체")}칸 · 힌트 {_player.Hints.Count} · {watch.ElapsedMilliseconds}ms";
+    }
+
     /// <summary>탭 머리 — 누른 쪽 판만 보이고 머리는 밝게 선다(<see cref="ModDialog"/> 와 같은 모양).</summary>
     private static FrameworkElement Tabs(string? start, params (string Text, FrameworkElement Page)[] pages)
     {
@@ -724,6 +772,7 @@ public sealed partial class DevDialog : GameWindow
             foreach (var (head, p) in heads)
             {
                 bool on = ReferenceEquals(p, page);
+                if (on && p is Border { Child: null, Tag: Func<FrameworkElement> build } late) late.Child = build();
                 p.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
                 head.Background = on ? new SolidColorBrush(Color.FromArgb(0x60, 0xFF, 0xFF, 0xFF)) : Brushes.Transparent;
                 ((TextBlock)head.Child).Opacity = on ? 1 : 0.6;
@@ -742,6 +791,7 @@ public sealed partial class DevDialog : GameWindow
                 Child = new TextBlock { Text = text, Foreground = GameUi.Text, FontWeight = FontWeights.Bold, FontSize = 15 },
             };
             head.MouseLeftButtonDown += (_, _) => Select(page);
+            head.Tag = text;
             heads.Add((head, page));
             bar.Children.Add(head);
         }
@@ -1051,6 +1101,25 @@ public sealed partial class DevDialog : GameWindow
         return page;
     }
 
+    /// <summary>「힌트」 · 「여급」 탭 한 쪽에 세우는 줄 수(요청) — 여급은 줄마다 그림과 고치는 칸이 있어 적게 세운다.</summary>
+    private const int HintsPerPage = 50, MaidsPerPage = 10;
+
+    /// <summary>「1 / 6」 — 지금 쪽과 쪽 수.</summary>
+    private static TextBlock PageNumber() => new()
+    {
+        Foreground = GameUi.Text, FontSize = 14, Width = 64, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    /// <summary>목록 아래 가운데 「이전 · 쪽 번호 · 다음」.</summary>
+    private static StackPanel PageTurner(TextBlock where, Action<int> turn)
+    {
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
+        bar.Children.Add(new GameButton("이전", () => turn(-1), BandStyle.Button, 64) { Margin = new Thickness(0) });
+        bar.Children.Add(where);
+        bar.Children.Add(new GameButton("다음", () => turn(1), BandStyle.Button, 64) { Margin = new Thickness(0) });
+        return bar;
+    }
+
     /// <summary>
     /// 「힌트」 탭 — 힌트 186개를 늘어놓고, 체크로 주인공이 가진 힌트(<see cref="Player.Hints"/>)를 넣고 뺀다.
     /// </summary>
@@ -1066,73 +1135,87 @@ public sealed partial class DevDialog : GameWindow
         find.Width = 180;
         find.TextAlignment = TextAlignment.Left;
         var list = new StackPanel();
-        var boxes = new List<(CheckBox Box, string Key)>();
-        bool bulk = false;
+        // 줄은 글만 다 적어 두고 체크 칸은 보는 쪽 것만 짓는다 — 282줄을 한꺼번에 지으면 탭이 늦게 떴다(요청).
+        var rows = table.Hints.Where(h => h.Name.Length > 0)
+                        .Select(h => (Hint: h, Category: table.CategoryOf(h.Category), Target: targets?.Invoke(h.Id) ?? "")).ToList();
+        var shown = rows;
+        int at = 0;
+        bool filling = false;
         var header = new CheckBox
         {
             Content = "전체", Foreground = GameUi.Text, FontSize = 14, FontWeight = FontWeights.Bold,
             VerticalContentAlignment = VerticalAlignment.Center,
         };
+        var where = PageNumber();
+        var scroll = new ScrollViewer
+        {
+            Height = 364, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Padding = new Thickness(8, 4, 8, 4), Content = list,
+        };
 
         void Count()
         {
-            count.Text = $"  {boxes.Count(b => b.Box.IsChecked == true)} / {boxes.Count}";
-            var shown = boxes.Where(b => b.Box.Visibility == Visibility.Visible).ToList();
-            int on = shown.Count(b => b.Box.IsChecked == true);
+            count.Text = $"  {rows.Count(r => _player.HasHint(r.Hint.Id))} / {rows.Count}";
+            int on = shown.Count(r => _player.HasHint(r.Hint.Id));
             header.IsChecked = shown.Count > 0 && on == shown.Count ? true : on == 0 ? false : null;
         }
 
-        foreach (var hint in table.Hints)
+        void Give(int id, bool have)
         {
-            if (hint.Name.Length == 0) continue;
-            int id = hint.Id;
-            string category = table.CategoryOf(hint.Category);
-            string target = targets?.Invoke(id) ?? "";
-            var box = new CheckBox
-            {
-                Content = $"{id,3}  {hint.Name}" + (category.Length > 0 ? $"  [{category}]" : "")
-                          + (target.Length > 0 ? $"  → {target}" : "")
-                          + (done?.Invoke(id) == true ? "  (보고됨)" : "")
-                          + (_player.Contract?.Hint == id ? "  (계약 중)" : ""),
-                IsChecked = _player.HasHint(id),
-                Foreground = GameUi.Text,
-                FontSize = 14,
-                Margin = new Thickness(0, 2, 0, 2),
-                VerticalContentAlignment = VerticalAlignment.Center,
-            };
-            box.Checked += (_, _) =>
-            {
-                Engine.HardcoreRules.Mark("dev:hint", _player);
-                _player.GainHint(id);
-                if (!bulk) Count();
-            };
-            box.Unchecked += (_, _) =>
-            {
-                Engine.HardcoreRules.Mark("dev:hint", _player);
-                _player.LoseHint(id);
-                if (!bulk) Count();
-            };
-            boxes.Add((box, $"{id} {hint.Name} {category} {target}"));
-            list.Children.Add(box);
+            Engine.HardcoreRules.Mark("dev:hint", _player);
+            if (have) _player.GainHint(id);
+            else _player.LoseHint(id);
         }
+
+        void Fill()
+        {
+            int pages = Math.Max(1, (shown.Count + HintsPerPage - 1) / HintsPerPage);
+            at = Math.Clamp(at, 0, pages - 1);
+            where.Text = $"{at + 1} / {pages}";
+            filling = true;
+            list.Children.Clear();
+            foreach (var (hint, category, target) in shown.Skip(at * HintsPerPage).Take(HintsPerPage))
+            {
+                int id = hint.Id;
+                var box = new CheckBox
+                {
+                    Content = $"{id,3}  {hint.Name}" + (category.Length > 0 ? $"  [{category}]" : "")
+                              + (target.Length > 0 ? $"  → {target}" : "")
+                              + (done?.Invoke(id) == true ? "  (보고됨)" : "")
+                              + (_player.Contract?.Hint == id ? "  (계약 중)" : ""),
+                    IsChecked = _player.HasHint(id),
+                    Foreground = GameUi.Text,
+                    FontSize = 14,
+                    Margin = new Thickness(0, 2, 0, 2),
+                    VerticalContentAlignment = VerticalAlignment.Center,
+                };
+                box.Checked += (_, _) => { if (!filling) { Give(id, true); Count(); } };
+                box.Unchecked += (_, _) => { if (!filling) { Give(id, false); Count(); } };
+                list.Children.Add(box);
+            }
+            filling = false;
+            scroll.ScrollToTop();
+            Count();
+        }
+
+        void Turn(int by) { at += by; Fill(); }
 
         find.TextChanged += (_, _) =>
         {
             string want = find.Text.Trim();
-            foreach (var (box, key) in boxes)
-                box.Visibility = want.Length == 0 || key.Contains(want, StringComparison.OrdinalIgnoreCase)
-                    ? Visibility.Visible : Visibility.Collapsed;
-            Count();
+            shown = want.Length == 0 ? rows
+                  : [.. rows.Where(r => $"{r.Hint.Id} {r.Hint.Name} {r.Category} {r.Target}".Contains(want, StringComparison.OrdinalIgnoreCase))];
+            at = 0;
+            Fill();
         };
 
+        // 「전체」는 보이는 쪽만이 아니라 찾은 것 모두다 — 쪽을 나누기 전과 같다.
         header.Click += (_, _) =>
         {
-            var shown = boxes.Where(b => b.Box.Visibility == Visibility.Visible).ToList();
-            bool on = !(shown.Count > 0 && shown.All(b => b.Box.IsChecked == true));
-            bulk = true;
-            foreach (var (box, _) in shown) box.IsChecked = on;
-            bulk = false;
-            Count();
+            bool on = !(shown.Count > 0 && shown.All(r => _player.HasHint(r.Hint.Id)));
+            foreach (var row in shown)
+                if (_player.HasHint(row.Hint.Id) != on) Give(row.Hint.Id, on);
+            Fill();
         };
 
         var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
@@ -1152,12 +1235,9 @@ public sealed partial class DevDialog : GameWindow
         };
         DockPanel.SetDock(head, Dock.Top);
         sheet.Children.Add(head);
-        sheet.Children.Add(new ScrollViewer
-        {
-            Height = 394, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Padding = new Thickness(8, 4, 8, 4), Content = list,
-        });
+        sheet.Children.Add(scroll);
         page.Children.Add(new Border { BorderBrush = GameUi.Edge, BorderThickness = new Thickness(1), Child = sheet });
+        page.Children.Add(PageTurner(where, Turn));
         page.Children.Add(new TextBlock
         {
             Text = "체크하면 그 힌트를 가진 것으로, 풀면 안 가진 것으로 적습니다. 「보고됨」은 가리키는 발견물을 누가 보고해 "
@@ -1165,7 +1245,7 @@ public sealed partial class DevDialog : GameWindow
             Foreground = GameUi.Text, Opacity = 0.75, FontSize = 12, Margin = new Thickness(0, 6, 0, 0),
             TextWrapping = TextWrapping.Wrap,
         });
-        Count();
+        Fill();
         return page;
     }
 
@@ -1333,30 +1413,30 @@ public sealed partial class DevDialog : GameWindow
             return row;
         }
 
-        // 걸러진 줄 번호 — 보이는 만큼만(PageRows 씩) 지어 붙이고, 스크롤이 끝에 닿으면 다음 몫을 붙인다.
-        const int PageRows = 20;
+        // 걸러진 줄 번호 — 보는 쪽 줄만 짓는다(요청). 한 번 지은 줄은 다시 쓴다.
         var matches = new List<int>();
-        int placed = 0;
+        int page0 = 0;
+        var where = PageNumber();
         var scroll = new ScrollViewer
         {
-            Height = 420,
+            Height = 390,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Padding = new Thickness(8, 4, 8, 4),
             Content = list,
         };
-        void PlaceMore()
+        void ShowPage(int to)
         {
-            for (int n = 0; n < PageRows && placed < matches.Count; n++, placed++)
+            int pages = Math.Max(1, (matches.Count + MaidsPerPage - 1) / MaidsPerPage);
+            page0 = Math.Clamp(to, 0, pages - 1);
+            where.Text = $"{page0 + 1} / {pages}";
+            list.Children.Clear();
+            foreach (int at in matches.Skip(page0 * MaidsPerPage).Take(MaidsPerPage))
             {
-                int at = matches[placed];
                 if (!built.TryGetValue(at, out var row)) built[at] = row = lines[at].Make();
                 list.Children.Add(row);
             }
+            scroll.ScrollToTop();
         }
-        scroll.ScrollChanged += (_, _) =>
-        {
-            if (placed < matches.Count && scroll.VerticalOffset >= scroll.ScrollableHeight - 60) PlaceMore();
-        };
 
         void Filter()
         {
@@ -1370,10 +1450,7 @@ public sealed partial class DevDialog : GameWindow
                 if (want.Length > 0 && !text.Contains(want, StringComparison.OrdinalIgnoreCase)) continue;
                 matches.Add(i);
             }
-            list.Children.Clear();
-            placed = 0;
-            PlaceMore();
-            scroll.ScrollToTop();
+            ShowPage(0);
             count.Text = $"  {matches.Count} / {lines.Count}  ({year}년에 등장하는 여급 {table.Barmaids.Count(b => b.Works(year))}명)";
         }
         find.TextChanged += (_, _) => Filter();
@@ -1398,6 +1475,7 @@ public sealed partial class DevDialog : GameWindow
             BorderThickness = new Thickness(1),
             Child = scroll,
         });
+        page.Children.Add(PageTurner(where, by => ShowPage(page0 + by)));
         page.Children.Add(new TextBlock
         {
             Text = "등장하는 해는 15~40살인 해입니다(마흔이 되는 해까지). 언어는 그녀가 하는 말입니다(제독이 그 말을 3 이상 해야 설득 · 선물 · 프로포즈가 서고, 아내가 되면 자식에게 가르칩니다). 취향은 「이야기한다」에서 말하는 이상형(성격)입니다. "
@@ -1539,6 +1617,9 @@ public sealed partial class DevDialog : GameWindow
         var count = new TextBlock { Foreground = GameUi.Text, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
         var list = new StackPanel();
         var lines = new List<(FrameworkElement Line, string Text)>();
+        // 가장 최근에 지나간 HIST_EV 칸 — 열 때 거기에 바탕을 깔고 가운데 오게 굴린다(요청).
+        StackPanel? latest = null;
+        int latestMonth = -1;
 
         foreach (var e in events)
         {
@@ -1565,6 +1646,8 @@ public sealed partial class DevDialog : GameWindow
                 TextWrapping = TextWrapping.Wrap,
             });
             lines.Add((line, $"{head} {e.When} {e.What}"));
+            if (e.Source == "HIST_EV" && (e.State is "돎" or "지남") && MonthIn(e.When) is var month && month >= latestMonth)
+                (latest, latestMonth) = (line, month);
             list.Children.Add(line);
         }
 
@@ -1591,18 +1674,30 @@ public sealed partial class DevDialog : GameWindow
         top.Children.Add(find);
         top.Children.Add(count);
         page.Children.Add(top);
+        var scroll = new ScrollViewer
+        {
+            Height = 420,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Padding = new Thickness(8, 4, 8, 4),
+            Content = list,
+        };
         page.Children.Add(new Border
         {
             BorderBrush = GameUi.Edge,
             BorderThickness = new Thickness(1),
-            Child = new ScrollViewer
-            {
-                Height = 420,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Padding = new Thickness(8, 4, 8, 4),
-                Content = list,
-            },
+            Child = scroll,
         });
+        if (latest != null)
+        {
+            latest.Background = LatestBack;
+            scroll.Loaded += (_, _) =>
+            {
+                if (find.Text.Length > 0) return;
+                scroll.UpdateLayout();
+                double top0 = latest.TranslatePoint(new Point(0, 0), list).Y;
+                scroll.ScrollToVerticalOffset(top0 - (scroll.ViewportHeight - latest.ActualHeight) / 2);
+            };
+        }
         page.Children.Add(new TextBlock
         {
             Text = "[돎] 한 번 도는 칸을 이미 돌았습니다 · [지남] 그 해 그 달에만 도는 칸이고 그 달이 지났습니다 · [이번 달 참] 다음 달이 바뀔 때 돕니다 · [대기] 조건이 아직 아닙니다 · "
@@ -1612,6 +1707,16 @@ public sealed partial class DevDialog : GameWindow
         });
         Filter();
         return page;
+    }
+
+    /// <summary>가장 최근 칸의 바탕 — 누른 탭과 같은 결의 옅은 빛.</summary>
+    private static readonly Brush LatestBack = new SolidColorBrush(Color.FromArgb(70, 255, 236, 214));
+
+    /// <summary>조건 글에 처음 나오는 때(해 x 12 + 달) — 「1510년 9월」. 해가 없으면 -1.</summary>
+    private static int MonthIn(string when)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(when, @"(\d{4})년(?:\s*(\d+)월)?");
+        return m.Success ? int.Parse(m.Groups[1].Value) * 12 + (m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : 1) : -1;
     }
 
     /// <summary>역사이벤트 한 칸을 큰 글씨로 띄운다 — 조건 한 덩이, 하는 일은 한 줄에 하나씩.</summary>
@@ -1726,7 +1831,7 @@ public sealed partial class DevDialog : GameWindow
     /// <remarks>
     /// 게임에는 없는 줄이다. 게임에서 아내를 맞으려면 술집 여급과 친밀도를 90 까지
     /// 올려야 해서(<see cref="Engine.Town.Barmaids"/>) 시험할 때는 여기서 붙여 준다.
-    /// 「맞는다」는 여급 127명 가운데 고르게 한다(요청) — 술집 혼인처럼 이름과 여급 번호를 함께 적는다.
+    /// 지금 아내 이름이 적힌 단추를 누르면 여급 127명 가운데 고르게 한다(요청) — 술집 혼인처럼 이름과 여급 번호를 함께 적는다.
     /// 여급 표를 못 읽었으면 예전처럼 「카타리나」를 붙인다.
     /// </remarks>
     private UIElement SpouseRow(BarmaidTable? maids, Portraits? faces, Func<int, string>? cityName)
@@ -1737,15 +1842,13 @@ public sealed partial class DevDialog : GameWindow
             Margin = new Thickness(0, 4, 0, 4),
         };
 
-        var shown = new TextBlock
+        // 단추에 지금 아내를 적는다 — 예전 「맞는다」는 고르는 자리로 안 보였다(요청).
+        Border pickButton = null!;
+        void Paint()
         {
-            Width = 120,
-            Foreground = GameUi.Text,
-            FontSize = 15,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        void Paint() => shown.Text = _player.Spouse.Length > 0 ? _player.Spouse : "— 없음";
-        Paint();
+            if (pickButton.Child is TextBlock text)
+                text.Text = $"{(_player.Spouse.Length > 0 ? Lang.T(_player.Spouse) : Lang.T("없음"))}  ({Lang.T("고르기…")})";
+        }
 
         line.Children.Add(new TextBlock
         {
@@ -1756,25 +1859,62 @@ public sealed partial class DevDialog : GameWindow
             FontSize = 15,
             VerticalAlignment = VerticalAlignment.Center,
         });
-        line.Children.Add(GameUi.PushButton("맞는다", () =>
+        pickButton = GameUi.PushButton("", () =>
         {
             if (maids is null) { _player.Marry("카타리나"); Engine.HardcoreRules.Mark("dev:spouse", _player); Paint(); return; }
             var list = maids.Barmaids;
             int pick = ListPickDialog.Pick(this, [.. list.Select(b => b.Name)],
                 caption: "아내로 맞을 여급", whenEmpty: "여급이 없습니다",
                 faces: faces == null ? null : [.. list.Select(b => faces.TryGetBgra(b.Face, female: true))],
-                subtitles: [.. list.Select(b => $"{cityName?.Invoke(b.City) ?? $"도시 {b.City}"} · {b.Year}~{b.LastYear}년 · 지금 {b.AgeIn(_player.Date.Year)}살")],
+                subtitles: [.. list.Select(b => $"{cityName?.Invoke(b.City) ?? $"도시 {b.City}"} · {b.Year}~{b.LastYear}년{(b.AgeIn(_player.Date.Year) is >= 0 and var age ? $" · {age}살" : "")}")],
                 marks: [.. list.Select(b => b.Id == _player.SpouseId)],
                 preselect: list.ToList().FindIndex(b => b.Id == _player.SpouseId));
             if (pick < 0) return;
             _player.Marry(list[pick].Name, list[pick].Id);
             Engine.HardcoreRules.Mark("dev:spouse", _player);
             Paint();
-        }, 96));
+        }, 300);
+        Paint();
+        SpouseButtonForTest = pickButton;
+        line.Children.Add(pickButton);
         line.Children.Add(GameUi.PushButton("없앤다", () => { _player.Marry(""); Engine.HardcoreRules.Mark("dev:spouse", _player); Paint(); }, 96));
-        line.Children.Add(shown);
         return line;
     }
+
+    /// <summary>화면 밖 시험(<c>CDS_DEVSPOUSE</c>)이 누를 아내 고르기 단추.</summary>
+    internal Border? SpouseButtonForTest { get; private set; }
+
+    /// <summary>「아이콘」 탭 — 직접 그린 아이콘(<see cref="IconBook"/>)을 쓰는 것 · 시안 모두 늘어놓는다(요청). 큰 그림 옆이 게임에서의 크기다.</summary>
+    private static FrameworkElement IconPage()
+    {
+        var wrap = new WrapPanel { Width = 690, Margin = new Thickness(12, 10, 12, 4) };
+        foreach (var icon in IconBook.All)
+        {
+            var big = IconBook.Draw(icon, 3);
+            var small = IconBook.Draw(icon);
+            small.VerticalAlignment = VerticalAlignment.Bottom;
+            small.Margin = new Thickness(14, 0, 0, 6);
+            wrap.Children.Add(new StackPanel
+            {
+                Width = 222,
+                Margin = new Thickness(0, 0, 8, 14),
+                Children =
+                {
+                    new Border
+                    {
+                        Background = IconBack, Padding = new Thickness(10, 8, 10, 8), HorizontalAlignment = HorizontalAlignment.Left,
+                        Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { big, small } },
+                    },
+                    new TextBlock { Text = icon.Name, Foreground = GameUi.Text, FontWeight = FontWeights.Bold, FontSize = 14, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap },
+                    new TextBlock { Text = icon.Note, Foreground = GameUi.Text, Opacity = 0.7, FontSize = 12, TextWrapping = TextWrapping.Wrap },
+                },
+            });
+        }
+        return new ScrollViewer { MaxHeight = 520, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = wrap };
+    }
+
+    /// <summary>아이콘 뒤에 까는 바다 빛깔.</summary>
+    private static readonly Brush IconBack = new SolidColorBrush(Color.FromRgb(0x3E, 0x58, 0x7A));
 
     /// <summary>개발 창에서 고를 수 있는 해. 게임은 1480년에 열린다.</summary>
     private const int FirstYear = 1480, LastYear = 1600;

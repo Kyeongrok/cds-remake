@@ -96,6 +96,10 @@ internal sealed class GameList : Border
     private readonly List<Border> _rows = [];
     private readonly StackPanel _stack = new();
     private readonly string _emptyText;
+    private readonly Func<int, FrameworkElement>? _lead;
+    private readonly Func<int, string>? _under;
+    private readonly double _underLeft;
+    private readonly Func<int, string>? _underHead;
 
     /// <summary>맞바꾸기에서 먼저 잡은 줄. 안 잡았으면 -1.</summary>
     private int _held = -1;
@@ -125,10 +129,20 @@ internal sealed class GameList : Border
     /// <param name="maxHeight">
     /// 0 이 아니면 그 높이에서 자르고 두루마리를 단다 — 소지품처럼 줄이 늘 수 있는 목록에 쓴다.
     /// </param>
+    /// <param name="lead">주면 줄 맨 왼쪽에 이 그림(초상화 따위)을 세운다. 줄을 다시 그릴 때마다 새로 부른다.</param>
+    /// <param name="under">주면 칸들 밑에 한 줄 더 적는다(능력치 따위). 빈 글이면 그 줄은 비운다.</param>
+    /// <param name="underLeft">밑줄 글이 시작하는 자리 — 위 줄의 칸에 맞춘다.</param>
+    /// <param name="underHead">주면 밑줄에서 첫 칸 바로 아래에 글을 하나 더 적는다(부하의 직업 따위).</param>
     public GameList(IReadOnlyList<GameListColumn> columns,
                     Func<int, IReadOnlyList<string>> cells,
-                    int count, string emptyText = "", double maxHeight = 0)
+                    int count, string emptyText = "", double maxHeight = 0,
+                    Func<int, FrameworkElement>? lead = null, Func<int, string>? under = null, double underLeft = 0,
+                    Func<int, string>? underHead = null)
     {
+        _lead = lead;
+        _under = under;
+        _underLeft = underLeft;
+        _underHead = underHead;
         _columns = columns;
         _cells = cells;
         _emptyText = emptyText;
@@ -376,7 +390,34 @@ internal sealed class GameList : Border
                     column.Dock == GameListDock.Right ? Dock.Right : Dock.Left);
             line.Children.Add(cell);
         }
-        return line;
+        if (_lead == null && _under == null) return line;
+
+        // 그림은 왼쪽에 줄 키만큼, 글은 그 오른쪽에 한두 줄로 — 그림 키의 가운데에 맞춘다.
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        words.Children.Add(line);
+        if (_under?.Invoke(index) is { Length: > 0 } more)
+        {
+            var label = Label(more, new Thickness(_underLeft, 4, 8, 0), on);
+            label.HorizontalAlignment = HorizontalAlignment.Left;
+            var second = new Grid { Children = { label } };
+            if (_underHead?.Invoke(index) is { Length: > 0 } head)
+            {
+                // 첫 칸과 폭 · 정렬을 똑같이 해 글이 위아래로 맞는다.
+                var first = _columns[0];
+                var small = Label(head, new Thickness(first.Margin.Left, 4, first.Margin.Right, 0), on);
+                small.HorizontalAlignment = first.Align;
+                second.Children.Add(new Border { Width = first.Width, HorizontalAlignment = HorizontalAlignment.Left, Child = small });
+            }
+            words.Children.Add(second);
+        }
+        var row = new DockPanel { LastChildFill = true };
+        if (_lead?.Invoke(index) is { } art)
+        {
+            DockPanel.SetDock(art, Dock.Left);
+            row.Children.Add(art);
+        }
+        row.Children.Add(words);
+        return row;
     }
 
     /// <summary>

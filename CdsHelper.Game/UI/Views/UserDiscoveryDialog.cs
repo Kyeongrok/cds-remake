@@ -25,7 +25,13 @@ public sealed class UserDiscoveryDialog : GameWindow
     /// <summary>자리를 고를 세계 지도. 지도를 못 읽었으면 null.</summary>
     private readonly Func<DiscoveryAreaPicker.Map?>? _map;
 
-    private readonly ListBox _list = new() { Width = 220, Margin = new Thickness(10, 10, 6, 10) };
+    private readonly ListBox _list = new() { Width = 220, Margin = new Thickness(10, 6, 6, 10) };
+
+    /// <summary>목록 차례 고르기(요청) — 고른 것은 설정에 남는다.</summary>
+    private readonly ComboBox _sort = new() { Margin = new Thickness(10, 10, 6, 0) };
+
+    /// <summary>차례만 바꾸는 중 — 고른 줄이 다시 잡혀도 칸을 다시 채우지 않는다(적던 글이 날아간다).</summary>
+    private bool _sorting;
     private readonly StackPanel _form = new() { Margin = new Thickness(6, 10, 10, 4) };
 
     /// <summary>「힌트」 탭 — 힌트가 있는지와 힌트 · 힌트를 실을 책 · 술집 소문.</summary>
@@ -247,8 +253,15 @@ public sealed class UserDiscoveryDialog : GameWindow
         }
 
         var body = new DockPanel();
-        DockPanel.SetDock(_list, Dock.Left);
-        body.Children.Add(_list);
+        foreach (string order in new[] { "이름 오름차순", "이름 내림차순", "ID 오름차순", "ID 내림차순", "힌트 이름 오름차순", "힌트 이름 내림차순" }) _sort.Items.Add(Lang.T(order));
+        _sort.SelectedIndex = Local.Settings.GameSettings.UserDiscoverySort;
+        _sort.SelectionChanged += (_, _) => { Local.Settings.GameSettings.UserDiscoverySort = _sort.SelectedIndex; Resort(); };
+        var side = new DockPanel();
+        DockPanel.SetDock(_sort, Dock.Top);
+        side.Children.Add(_sort);
+        side.Children.Add(_list);
+        DockPanel.SetDock(side, Dock.Left);
+        body.Children.Add(side);
         var tabs = _tabs;
         tabs.Items.Add(new TabItem { Header = "발견물", Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _form } });
         tabs.Items.Add(new TabItem { Header = "힌트", Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _hints } });
@@ -264,7 +277,7 @@ public sealed class UserDiscoveryDialog : GameWindow
         page.Children.Add(body);
         Content = page;
 
-        _list.SelectionChanged += (_, _) => { if (_list.SelectedItem is ListBoxItem { Tag: string uuid }) Show(uuid); };
+        _list.SelectionChanged += (_, _) => { if (!_sorting && _list.SelectedItem is ListBoxItem { Tag: string uuid }) Show(uuid); };
         _book.TextChanged += (_, _) => ShowBookNo();
         _itemList.SelectionChanged += (_, _) => { if (_itemList.SelectedItem is ListBoxItem { Tag: string uuid }) ShowItem(uuid); };
         Loaded += (_, _) =>
@@ -365,20 +378,72 @@ public sealed class UserDiscoveryDialog : GameWindow
     /// <summary>목록을 다시 채우고 그 UUID 를 고른다.</summary>
     private void Refresh(string? pick)
     {
-        _list.Items.Clear();
-        // 맨 위는 예제 — 무엇을 어떻게 적는지 보라고 둔다.
-        foreach (var (example, _, _) in UserDiscoveries.Examples)
-            _list.Items.Add(new ListBoxItem { Content = $"(예제) {example.Name}", Tag = example.Uuid, FontStyle = FontStyles.Italic });
-        foreach (var l in UserDiscoveries.All.OrderBy(l => l.Entry.Name, StringComparer.Ordinal))
-            _list.Items.Add(new ListBoxItem
-            {
-                Content = $"{l.Numbers.Id}  {l.Entry.Name}" + (UserDiscoveries.IsLocked(l.Entry) ? "  🔒" : "") + ShareMark(l.Entry.Uuid),
-                Tag = l.Entry.Uuid,
-            });
+        Fill();
         var items = _list.Items.OfType<ListBoxItem>().ToList();
         // 고를 것이 없으면 지어 둔 첫 것, 그것도 없으면 예제다.
         _list.SelectedItem = items.FirstOrDefault(i => (string)i.Tag == pick)
                              ?? items.Skip(UserDiscoveries.Examples.Count).FirstOrDefault() ?? items[0];
+    }
+
+    /// <summary>차례만 바꾼다 — 고른 줄은 그대로 두고 적던 칸도 안 건드린다.</summary>
+    private void Resort()
+    {
+        string? pick = (_list.SelectedItem as ListBoxItem)?.Tag as string;
+        _sorting = true;
+        try
+        {
+            Fill();
+            _list.SelectedItem = _list.Items.OfType<ListBoxItem>().FirstOrDefault(i => (string)i.Tag == pick);
+            if (_list.SelectedItem != null) _list.ScrollIntoView(_list.SelectedItem);
+        }
+        finally { _sorting = false; }
+    }
+
+    /// <summary>목록 줄을 고른 차례(<see cref="_sort"/>)로 짓는다. 예제는 늘 맨 위다.</summary>
+    private void Fill()
+    {
+        _list.Items.Clear();
+        // 맨 위는 예제 — 무엇을 어떻게 적는지 보라고 둔다.
+        foreach (var (example, _, _) in UserDiscoveries.Examples)
+            _list.Items.Add(new ListBoxItem { Content = $"(예제) {example.Name}", Tag = example.Uuid, FontStyle = FontStyles.Italic });
+        // 힌트 이름 차례면 줄도 힌트 이름으로 보인다(요청) — 힌트가 없는 것은 맨 아래다.
+        bool byHint = _sort.SelectedIndex >= 4;
+        // 두 이름이 다 보이게 목록을 넓히고, 오른쪽 칸이 안 잘리게 창도 그만큼 넓힌다.
+        double wide = byHint ? 340 : 220;
+        if (WindowState == WindowState.Normal) Width = Math.Min(Width + wide - _list.Width, SystemParameters.WorkArea.Width);
+        _list.Width = wide;
+        var rows = _sort.SelectedIndex switch
+        {
+            4 => UserDiscoveries.All.OrderBy(l => HintOf(l.Entry).Length == 0).ThenBy(l => HintOf(l.Entry), StringComparer.Ordinal).ThenBy(l => l.Numbers.Id),
+            5 => UserDiscoveries.All.OrderBy(l => HintOf(l.Entry).Length == 0).ThenByDescending(l => HintOf(l.Entry), StringComparer.Ordinal).ThenBy(l => l.Numbers.Id),
+            1 => UserDiscoveries.All.OrderByDescending(l => l.Entry.Name, StringComparer.Ordinal).ThenBy(l => l.Numbers.Id),
+            2 => UserDiscoveries.All.OrderBy(l => l.Numbers.Id),
+            3 => UserDiscoveries.All.OrderByDescending(l => l.Numbers.Id),
+            _ => UserDiscoveries.All.OrderBy(l => l.Entry.Name, StringComparer.Ordinal).ThenBy(l => l.Numbers.Id),
+        };
+        foreach (var l in rows)
+            _list.Items.Add(new ListBoxItem
+            {
+                Content = $"{l.Numbers.Id}  {(byHint ? HintLine(l.Entry) : l.Entry.Name)}" + (UserDiscoveries.IsLocked(l.Entry) ? "  🔒" : "") + ShareMark(l.Entry.Uuid),
+                Tag = l.Entry.Uuid,
+            });
+    }
+
+    /// <summary>그 발견물의 힌트 이름. 힌트가 없으면 빈 글.</summary>
+    private static string HintOf(UserDiscoveries.Entry e) => e.HasHint ? e.HintName.Trim() : "";
+
+    /// <summary>힌트 이름으로 볼 때의 줄 — 「힌트 이름 (발견물 이름)」.</summary>
+    private static string HintLine(UserDiscoveries.Entry e) =>
+        HintOf(e) is { Length: > 0 } hint ? $"{hint} ({e.Name})" : $"({Lang.T("힌트 없음")}) {e.Name}";
+
+    /// <summary>화면 밖 시험(<c>CDS_USERSORT=0~5</c>) — 이름 칸에 글을 적어 두고 차례를 바꿔, 줄 차례와 적던 글이 남는지 낸다.</summary>
+    internal string SortForTest(int order)
+    {
+        _name.Text += "*";
+        string typed = _name.Text, picked = (_list.SelectedItem as ListBoxItem)?.Content as string ?? "-";
+        _sort.SelectedIndex = order;
+        var rows = _list.Items.OfType<ListBoxItem>().Skip(UserDiscoveries.Examples.Count).Select(i => (string)i.Content).ToList();
+        return $"{_sort.SelectedItem} — {rows.Count}줄 {string.Join(" | ", rows.Take(4))} … {rows.LastOrDefault()} · 고른 줄 {picked.Split(' ')[0] == ((_list.SelectedItem as ListBoxItem)?.Content as string)?.Split(' ')[0]} · 적던 글 {typed == _name.Text}";
     }
 
     /// <summary>목록 표시 — ☁ 내가 올린 것(* 는 올린 뒤 고침), ⬇ 받은 남의 것.</summary>

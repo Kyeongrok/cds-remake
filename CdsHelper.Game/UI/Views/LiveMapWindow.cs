@@ -237,8 +237,12 @@ public sealed class LiveMapWindow : Window
     /// <summary>도시 고르기로 띄웠는지(<see cref="ShowCityPick"/>) — 도시를 늘 보이고, 누르면 <see cref="Source.CityClick"/>.</summary>
     private bool CityPicking => _src.CityClick != null;
 
-    /// <summary>따라가기 — 고르기 모드에서는 늘 끈다.</summary>
-    private bool Follow => !Picking && GameSettings.LiveMapFollow;
+    /// <summary>마커를 깜빡일 도시 자리(<see cref="ShowBlinking"/>). 없으면 null.</summary>
+    private (double X, double Y)? _blink;
+    private bool _blinkOn = true;
+
+    /// <summary>따라가기 — 고르기 모드 · 도시를 깜빡여 보일 때는 늘 끈다.</summary>
+    private bool Follow => !Picking && _blink == null && GameSettings.LiveMapFollow;
 
     private double Z => Zooms[_zoom];
     private double ViewW => Math.Max(1, _viewport.ActualWidth - 2);
@@ -438,7 +442,7 @@ public sealed class LiveMapWindow : Window
         // 해역 탭 — 누르면 그 바다가 화면에 꽉 차게 옮기고 키운다(요청).
         var regions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 4) };
         foreach (var (name, x1, y1, x2, y2) in Regions)
-            regions.Children.Add(Button(name, () => ShowRegion(x1, y1, x2, y2), 110));
+            regions.Children.Add(Button(name, () => ShowRegion(x1, y1, x2, y2), 96));
         DockPanel.SetDock(regions, Dock.Top);
         root.Children.Add(regions);
         var foot = new StackPanel();
@@ -480,6 +484,7 @@ public sealed class LiveMapWindow : Window
                 _zoom = Array.IndexOf(Zooms, 6.0);
                 CenterOn((s.X1 + s.X2 + 1) / 2.0, (s.Y1 + s.Y2 + 1) / 2.0);
             }
+            else if (_blink is { } b) CenterOn(b.X, b.Y);
             else if (_shipAt is { } at) CenterOn(at.X, at.Y);
             else
             {
@@ -551,6 +556,46 @@ public sealed class LiveMapWindow : Window
         if (GameWindow.Alive(owner) is { } alive) win.Owner = alive;
         win.Loaded += (_, _) => win._status.Text = Lang.T("시세를 볼 도시를 누르세요 — 휠로 키우고 줄이며, 끌어서 옮깁니다.");
         win.ShowDialog();
+    }
+
+    /// <summary>그 도시를 가운데 두고 띄워 마커를 깜빡인다 — 닫을 때까지 기다린다. 늘 떠 있는 창(<see cref="Toggle"/>)과는 따로 연다.</summary>
+    internal static void ShowBlinking(Window owner, Source src, double x, double y)
+    {
+        var win = new LiveMapWindow(src) { _blink = (x, y) };
+        if (GameWindow.Alive(owner) is { } alive) win.Owner = alive;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+        timer.Tick += (_, _) => { win._blinkOn = !win._blinkOn; win.PlaceBlink(); };
+        win.Loaded += (_, _) => timer.Start();
+        win.Closed += (_, _) => timer.Stop();
+        win.ShowDialog();
+    }
+
+    /// <summary>깜빡이는 도시 마커의 가장 작은 크기(화면 점) — 도서관 없는 도시 점(7)은 깜빡여도 눈에 안 띈다.</summary>
+    private const double BlinkSize = 14;
+
+    /// <summary>그 도시 마커(점 · 「도」)를 깜빡인다. 이름표는 다른 도시와 같은 모양으로 배율과 상관없이 늘 단다.</summary>
+    private void PlaceBlink()
+    {
+        if (_blink is not { } at) return;
+        foreach (var (dot, tag, x, y, size, badge) in _pins)
+        {
+            if (tag == null || dot.Parent != _cityLayer || Math.Abs(x - at.X) > 0.01 || Math.Abs(y - at.Y) > 0.01) continue;
+            double s = Math.Max(size, BlinkSize) / Z;
+            dot.Width = dot.Height = s;
+            Canvas.SetLeft(dot, x - s / 2);
+            Canvas.SetTop(dot, y - s / 2);
+            dot.Visibility = _blinkOn ? Visibility.Visible : Visibility.Hidden;
+            if (badge != null) badge.Visibility = dot.Visibility;
+            tag.Visibility = Visibility.Visible;
+            tag.FontSize = 12 / Z;
+            Canvas.SetLeft(tag, x + s / 2 + 2 / Z);
+            Canvas.SetTop(tag, y - 8 / Z);
+            // 이웃 도시 이름에 안 가리게 위로 올린다.
+            Panel.SetZIndex(dot, 10);
+            Panel.SetZIndex(tag, 10);
+            if (badge != null) Panel.SetZIndex(badge, 11);
+            return;
+        }
     }
 
     /// <summary>떠 있으면 닫는다 — 게임을 새로 불러올 때 따위.</summary>
@@ -750,7 +795,7 @@ public sealed class LiveMapWindow : Window
         bool spots = GameSettings.LiveMapParchment ? GameSettings.DiscoveryMapSpots : GameSettings.LiveMapSpots;
         _spotLayer.Visibility = spots ? Visibility.Visible : Visibility.Collapsed;
         _yetLayer.Visibility = GameSettings.DiscoveryMapYet ? Visibility.Visible : Visibility.Collapsed;
-        _cityLayer.Visibility = GameSettings.DiscoveryMapCities || CityPicking ? Visibility.Visible : Visibility.Collapsed;
+        _cityLayer.Visibility = GameSettings.DiscoveryMapCities || CityPicking || _blink != null ? Visibility.Visible : Visibility.Collapsed;
         RefreshButtons();
         Apply();
     }
@@ -959,6 +1004,15 @@ public sealed class LiveMapWindow : Window
                  s.Found ? null : YetText);
     }
 
+    /// <summary>화면 밖 시험 — 깜빡이는 도시의 오른쪽 단추 메뉴에서 「자동이동」을 고른 것처럼 한다. 돌아온 까닭을 낸다.</summary>
+    internal string SailToBlinkForTest()
+    {
+        if (_blink is not { } at || _src.SailToCity is not { } sail) return "자동이동 줄이 없다";
+        string said = sail(at.X, at.Y);
+        if (said.Length == 0) Close();
+        return said;
+    }
+
     /// <summary>
     /// 도시 점 · 이름표에 오른쪽 단추 메뉴 「자동이동」을 단다 — 고르면 네비게이션에서 그 도시를 고른 것처럼(가장 빠른 길) 자동이동이 걸린다.
     /// 못 걸었으면(도시 안에 함대가 없다 · 바닷길이 없다 따위) 그 까닭을 안내 창으로 띄운다 — 칸 정보 줄은 꺼 두고 시작해 안 보일 수 있다.
@@ -1081,7 +1135,7 @@ public sealed class LiveMapWindow : Window
 
     /// <summary>
     /// 해역 탭 — 이름과 그 바다를 덮는 칸 범위(지도 2500x1250). 범위는 도시 자리로 잡았다 —
-    /// 북유럽(런던 · 베르겐 · 스톡홀름), 지중해(리스본~이스탄불 · 알렉산드리아), 동남아시아(말라카 · 암보이나),
+    /// 북유럽(런던 · 베르겐 · 스톡홀름), 지중해(리스본~이스탄불 · 알렉산드리아), 중앙아시아(사마르칸트 · 시빌 · 카라코룸 · 라사), 동남아시아(말라카 · 암보이나),
     /// 동아시아(북경 · 한양 · 나가사키), 아메리카(베라크루스 · 아바나 · 리마 · 부에노스아이레스),
     /// 아프리카(세우타~루안다 · 소팔라), 인도양(모잠비크 · 아덴 · 호르무즈 · 캘리컷 · 말라카).
     /// </summary>
@@ -1089,6 +1143,7 @@ public sealed class LiveMapWindow : Window
     [
         ("북유럽", 1150, 150, 1520, 310),
         ("지중해", 1160, 300, 1500, 430),
+        ("중앙아시아", 1600, 210, 2000, 430),
         ("동남아시아", 1890, 500, 2250, 720),
         ("동아시아", 1950, 290, 2260, 530),
         ("아메리카", 500, 380, 1060, 900),
@@ -1173,6 +1228,8 @@ public sealed class LiveMapWindow : Window
             Canvas.SetLeft(tag, x + s / 2 + 2 / Z);
             Canvas.SetTop(tag, y - 8 / Z);
         }
+        if (labels) DropSpotTags();
+        PlaceBlink();
         // 「스」 · 「여」 — 도시 점 위 왼쪽 · 오른쪽에 붙인다(그림처럼 아래 점에 살짝 걸치게).
         foreach (var (dot, text, x, y, slot, count, citySize) in _people)
         {
@@ -1225,6 +1282,73 @@ public sealed class LiveMapWindow : Window
         _status.Text = $"{Lang.T("배율")} x{Z:0.##}{where}"
                        + (CityPicking ? "   ·   " + Lang.T("도시를 누르면 그 도시에서 비싸게 팔리는 교역품") : "");
     }
+
+    /// <summary>겹치는지 볼 이웃 도시까지의 거리(화면 점 — 이름표가 이보다 길지 않다).</summary>
+    private const double TagReach = 220;
+
+    /// <summary>이름표 줄 사이 빈틈(화면 점). 처음에는 4점쯤이었는데 너무 떠 보여 그 20% 로 줄였다(요청).</summary>
+    private const double TagGap = 0.8;
+
+    /// <summary>이름표 한 줄 — 글자 상자의 키(글꼴이 정한다)에 빈틈을 더한 것.</summary>
+    private double TagLine => 12 * FontFamily.LineSpacing + TagGap;
+
+    /// <summary>
+    /// 이름표를 내리는 줄 수의 끝. 더 밀려나면 딴 곳의 것으로 보여 그 배율에서는 감춘다 — 키우면 자리가 나 도로 나온다.
+    /// </summary>
+    private const int MaxDrops = 4;
+
+    /// <summary>
+    /// 발견물 이름표가 도시 이름표와 겹치면 <b>그 아랫줄</b>로 내린다(요청) — 델리의 쿠투브 미나르처럼 도시와 같은 자리의 발견물은
+    /// 이름이 포개져 도시 이름이 안 보였다. 같은 도시에 발견물이 여럿이면 한 줄씩 더 내린다. 도시와 안 겹치는 것은 그대로 점 옆이다.
+    /// </summary>
+    private void DropSpotTags()
+    {
+        if (_cityLayer.Visibility != Visibility.Visible || _spotLayer.Visibility != Visibility.Visible) return;
+        // 자리는 모두 화면 점으로 잰다(배율과 상관없이 이름표 크기가 같다).
+        static double Wide(TextBlock tag) => tag.Text.Sum(c => c < 0x80 ? 7.0 : 12.5);
+        var cities = new List<Rect>();
+        var spots = new List<(TextBlock Tag, Rect At)>();
+        foreach (var (dot, tag, x, y, size, _) in _pins)
+        {
+            if (tag == null) continue;
+            var at = new Rect(x * Z + size / 2 + 2, y * Z - 8, Wide(tag), TagLine - TagGap);
+            if (dot.Parent == _cityLayer) cities.Add(at);
+            else if (dot.Parent == _spotLayer || _yetLayer.Visibility == Visibility.Visible) spots.Add((tag, at));
+        }
+
+        var dropped = new List<Rect>();
+        foreach (var (tag, first) in spots)
+        {
+            var at = first;
+            // 내린 자리가 이웃 도시나 먼저 내린 이름을 또 덮으면 더 내린다 — 이탈리아처럼 빽빽한 곳.
+            for (int step = 0; step < MaxDrops * 2; step++)
+            {
+                var under = cities.Find(c => Math.Abs(c.Y - at.Y) < TagLine && Math.Abs(c.X - at.X) <= TagReach && c.IntersectsWith(at));
+                if (under.Width > 0)
+                {
+                    at.Y = under.Y + TagLine;
+                    // 같은 자리면 도시 이름과 왼쪽 끝을 맞춘다.
+                    if (Math.Abs(under.X - at.X) < 8) at.X = under.X;
+                    continue;
+                }
+                if (at == first) break;
+                var other = dropped.Find(d => d.IntersectsWith(at));
+                if (other.Width <= 0) break;
+                at.Y = other.Y + TagLine;
+            }
+            if (at == first) continue;
+            if (at.Y - first.Y > TagLine * MaxDrops + 1) { tag.Visibility = Visibility.Collapsed; continue; }
+            dropped.Add(at);
+            Canvas.SetLeft(tag, at.X / Z);
+            Canvas.SetTop(tag, at.Y / Z);
+        }
+    }
+
+    /// <summary>시험에서 볼 둘레(칸) — <c>CDS_MAPREACH</c>, 기본 70.</summary>
+    private static double TestReach => double.TryParse(Environment.GetEnvironmentVariable("CDS_MAPREACH"), out double r) ? r : 70;
+
+    /// <summary>화면 밖 시험(<c>CDS_MAPCITY</c>) — 그 칸 둘레를 키워 보인다.</summary>
+    internal void ShowCellForTest(double x, double y) => ShowRegion(x - TestReach, y - TestReach * 0.6, x + TestReach, y + TestReach * 0.6);
 
     /// <summary>마우스를 올린 칸 — 좌표 · 바다/육지 · 가까운 도시.</summary>
     private void ShowHover(double x, double y)

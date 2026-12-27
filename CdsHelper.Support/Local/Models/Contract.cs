@@ -119,6 +119,28 @@ public sealed class Contract
     public int DaysLeftOn(DateTime today) =>
         (int)Math.Max(0, (DueOn - today).TotalDays);
 
+    /// <summary>
+    /// 이 계약을 좇다 술집에서 들은 이야기 하나 — 모드 「계약 진행 보기」가 보여 준다.
+    /// </summary>
+    /// <param name="Tavern">들은 술집의 도시 번호.</param>
+    /// <param name="Source">무슨 소문인지 가리는 이름 — 같은 술집에서 같은 소문을 또 들으면 늘리지 않는다.</param>
+    /// <param name="Text">들린 그대로 — 말을 몰라 뭉개졌으면 뭉개진 말이다.</param>
+    /// <param name="When">들은 날.</param>
+    public sealed record Clue(int Tavern, string Source, string Text, DateTime When);
+
+    private readonly List<Clue> _clues = [];
+
+    /// <summary>술집에서 들은 이야기, 들은 차례대로.</summary>
+    public IReadOnlyList<Clue> Clues => _clues;
+
+    /// <summary>들은 이야기를 적는다. 같은 것을 또 들었으면 더 또렷이(× 가 적게) 들린 쪽을 남긴다.</summary>
+    public void Note(Clue clue)
+    {
+        int at = _clues.FindIndex(c => c.Tavern == clue.Tavern && c.Source == clue.Source);
+        if (at < 0) _clues.Add(clue);
+        else if (clue.Text.Count(c => c == '×') < _clues[at].Text.Count(c => c == '×')) _clues[at] = clue;
+    }
+
     private readonly List<int> _found = [];
 
     /// <summary>이 계약을 맺은 뒤에 발견한 것(발견물 번호). 찾은 차례대로다.</summary>

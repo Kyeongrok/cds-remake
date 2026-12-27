@@ -220,6 +220,9 @@ public sealed class WorldMapWindow : Window
     /// <summary>모드 「빠른 메뉴」의 ☰ 단추(지도 오른쪽 위).</summary>
     private SeaQuickButton? _quickButton;
 
+    /// <summary>「계약 (Q)」 단추 — 모드 「계약 진행 보기」를 켰을 때 지도 왼쪽 아래에 선다.</summary>
+    private QuestButton? _questButton;
+
     /// <summary>만난 사람 상자를 켜 두었는지.</summary>
     private bool _peopleWanted = GameSettings.ShowPeopleOverlay;
 
@@ -738,6 +741,7 @@ public sealed class WorldMapWindow : Window
             SyncSpeedNote();
             SyncDaysBadge();
             SyncQuickButton();
+            SyncQuestButton();
             SyncSeaMusic();
         });
 
@@ -779,6 +783,8 @@ public sealed class WorldMapWindow : Window
         Closed += (_, _) => _host.AutoSailEnded -= AutoSailEnded;
 
         GameUi.CarryOwnedWindows(this);
+        MapD3DRenderer.WarmShaders();   // 첫 로드에서 창이 몇 초 멈추지 않게 타이틀 동안 마련한다
+        if (Application.Current is { } app) GameUi.SpaceToolTips(app);
 
         // 창이 물러나거나 접히면 좌표 상자도 같이 감춘다 — 제 창이라 그냥 두면 남의 앱 위에 뜬다.
         Activated += (_, _) => SyncOverlay();
@@ -867,8 +873,10 @@ public sealed class WorldMapWindow : Window
     internal void NavByKey()
     {
         if (!_started || _navOpen || !ReferenceEquals(_screen.Content, _mapRoot)) return;
-        // 도시 안에서는 고르면 곧바로 출항한다(ShowAutoSailDialog). 뭍에서는 배가 없다.
-        if (_host.IsOnLand && !_host.SeaBlocked) { Say("바다에 있을 때만 자동항해를 쓸 수 있습니다"); return; }
+        // 도시 안에서는 고르면 곧바로 출항한다(ShowAutoSailDialog). 육지에서는 배가 없어 세계지도를 띄운다(요청) —
+        // 거기서 도시나 자리를 골라 걸어갈 수 있다(「뭍 자동이동」). 모드 「세계지도」를 꺼 두었어도 연다.
+        // 함대가 없는 도시(걸어서 들어온 마을)도 배로 못 떠나니 같다.
+        if (_host.IsOnLand && !_host.SeaBlocked || _cityView is { CanSailOut: false }) { ShowLiveMap(); return; }
 
         _navOpen = true;
         try { Hold(ShowAutoSailDialog); }
@@ -999,6 +1007,32 @@ public sealed class WorldMapWindow : Window
         });
     }
 
+    /// <summary>술집 주인이 댄 도시 — 세계지도를 그 도시 가운데로 띄우고 마커를 깜빡인다(요청). 닫을 때까지 기다린다.</summary>
+    internal void ShowCityOnMap(Window owner, int city)
+    {
+        if (!_started || !GameMapCoords.TryCityCell(city, out double x, out double y)) return;
+        // 대사 창 위에 모달로 뜬다 — 여기서 자동이동을 고르면 떠나는 일을 쥐고 있다가, 지도와 대사 창을 다 닫은 뒤에 한다(요청).
+        _holdLeave = true;
+        _heldLeave = null;
+        try { LiveMapWindow.ShowBlinking(owner, LiveSource(), x, y); }
+        finally { _holdLeave = false; }
+        if (_heldLeave is not { } leave) return;
+        _heldLeave = null;
+        owner.Close();
+        Dispatcher.BeginInvoke(leave, System.Windows.Threading.DispatcherPriority.ContextIdle);
+    }
+
+    /// <summary>도시를 떠나는 일을 뒤로 미루고 있는지와 그 일(<see cref="ShowCityOnMap"/>).</summary>
+    private bool _holdLeave;
+    private Action? _heldLeave;
+
+    /// <summary>자동이동을 걸고 도시를 떠나는 일 — 지도 창의 손이 끝난 뒤에 한다.</summary>
+    private void LeaveLater(Action leave)
+    {
+        if (_holdLeave) _heldLeave = leave;
+        else Dispatcher.BeginInvoke(leave);
+    }
+
     /// <summary>세계지도 도시 표식 자리(칸)의 도시 번호. 없으면 -1.</summary>
     private int CityAtCell(double cellX, double cellY) =>
         Enumerable.Range(0, GameMapCoords.CityCount).FirstOrDefault(id => _game.CityVisible(id)
@@ -1125,11 +1159,11 @@ public sealed class WorldMapWindow : Window
     {
         if (_cityView is { } town)
         {
-            if (town is not { CanSailOut: true }) return Lang.T("이 도시에는 함대가 없어 배로 떠날 수 없습니다");
+            if (town is not { CanSailOut: true }) return WalkFromTown(town, cellX, cellY, WorldMapHost.SpotText(cellX, cellY) + "까지 걸어갑니다");
             var spot = (cellX, cellY);
             _sailTo = -1;
             _sailSpot = spot;
-            Dispatcher.BeginInvoke(() =>
+            LeaveLater(() =>
             {
                 if (_cityView != town || _sailSpot != spot || town.SailNow()) return;
                 Say($"출항하면 {WorldMapHost.SpotText(cellX, cellY)}까지 자동항해합니다");
@@ -1155,6 +1189,29 @@ public sealed class WorldMapWindow : Window
         Say($"{WorldMapHost.SpotText(cellX, cellY)}까지 {message}");
         return "";
     }
+
+    /// <summary>
+    /// 함대가 없는 도시(걸어서 들어온 마을)에서 자동이동을 골랐다 — 성문으로 나서 걸어간다(모드 「뭍 자동이동」, 제보 — 함대가 없다고 막혔다).
+    /// 걸었으면 빈 글, 아니면 까닭. 걷기는 도시 창이 닫히면서 걸린다.
+    /// </summary>
+    private string WalkFromTown(CityPicView town, double x, double y, string say, int city = -1)
+    {
+        if (!GameSettings.LandAutoWalk) return Lang.T("육지에서 걸어가려면 모드 창 「실험」 탭의 「뭍 자동이동」을 켜 주세요");
+        if (!_host.CanWalkFrom(_game.Player.CityId, x, y)) return Lang.T("걸어서 갈 수 없는 곳이고, 이 도시에는 함대가 없어 배로도 떠날 수 없습니다");
+        _sailTo = -1;
+        _sailSpot = null;
+        var walk = (x, y, say, city);
+        _walkSpot = walk;
+        LeaveLater(() =>
+        {
+            // 관문에서 막혔으면 걸어 둔 것도 지운다 — 까닭은 관문이 말했다.
+            if (_walkSpot == walk && (_cityView != town || !town.WalkNow())) _walkSpot = null;
+        });
+        return "";
+    }
+
+    /// <summary>도시를 나서면 걸어갈 자리와 그때 띠에 적을 말(<see cref="WalkFromTown"/>). 없으면 null.</summary>
+    private (double X, double Y, string Say, int City)? _walkSpot;
 
     /// <summary>
     /// 그 칸까지 자동항해를 건다 — 지도 클릭(주 지도 Shift+오른쪽 클릭 · 발견물지도
@@ -1191,14 +1248,17 @@ public sealed class WorldMapWindow : Window
         var town = _cityView;
         bool inCity = town != null;
         if (inCity && city == _game.Player.CityId) return Lang.T("지금 있는 도시입니다");
-        if (inCity && town is not { CanSailOut: true }) return Lang.T("이 도시에는 함대가 없어 배로 떠날 수 없습니다");
+        if (town is { CanSailOut: false })
+            return GameMapCoords.TryCityCell(city, out double townX, out double townY)
+                ? WalkFromTown(town, townX, townY, $"[{name}]{GameUi.Josa(name, "으로", "로")} 걸어갑니다", city)
+                : Lang.T("그 도시를 찾지 못했습니다");
         if (!inCity && _host.SeaBlocked) return Lang.T("바다에 있을 때만 자동이동할 수 있습니다");
         if (!inCity && _host.IsOnLand)
         {
             // 육지면 모드 「뭍 자동이동」으로 그 도시까지 걸어간다 — 자리를 찍을 때(SailToSpotAt)와 같다(제보 — 도시를 고르면 바다에서만 된다고 막혔다).
             if (!GameSettings.LandAutoWalk) return Lang.T("육지에서 걸어가려면 모드 창 「실험」 탭의 「뭍 자동이동」을 켜 주세요");
             if (!GameMapCoords.TryCityCell(city, out double walkX, out double walkY)) return Lang.T("그 도시를 찾지 못했습니다");
-            var (walked, said) = _host.StartAutoWalk(walkX, walkY);
+            var (walked, said) = _host.StartAutoWalk(walkX, walkY, city);
             if (!walked) return Lang.T(said);
             CloseCommandForAutoMove();
             Say($"[{name}]{GameUi.Josa(name, "으로", "로")} 걸어갑니다");
@@ -1212,7 +1272,7 @@ public sealed class WorldMapWindow : Window
         if (inCity)
         {
             // 네비게이션과 같다 — 걸어 두고 곧바로 출항한다. 자동항해는 도시 창이 닫히면서 걸린다.
-            Dispatcher.BeginInvoke(() =>
+            LeaveLater(() =>
             {
                 if (_cityView != town || _sailTo != city || town!.SailNow()) return;
                 Say($"출항하면 [{name}]{GameUi.Josa(name, "으로", "로")} 자동항해합니다");
@@ -1787,6 +1847,7 @@ public sealed class WorldMapWindow : Window
         SyncSpeedNote();
         SyncDaysBadge();
         SyncQuickButton();
+        SyncQuestButton();
     }
 
     /// <summary>
@@ -1904,7 +1965,7 @@ public sealed class WorldMapWindow : Window
     /// </remarks>
     private bool EventWindowOpen() =>
         OwnedWindows.Cast<Window>().Any(w => w.IsVisible
-            && w is not (FleetLabelWindow or SeaDaysBadge or SkillOverlayWindow or SeaQuickButton));
+            && w is not (FleetLabelWindow or SeaDaysBadge or SkillOverlayWindow or SeaQuickButton or QuestButton));
 
     /// <summary>
     /// 미니맵을 띄울 때인지 따지고 배 자리로 옮긴다 — 켜 두었고, 지도가 앞이고, <b>도시 밖</b>(항해·뭍 이동)일 때만.
@@ -2065,6 +2126,9 @@ public sealed class WorldMapWindow : Window
     /// <summary>항해 일수 동그라미를 지도 왼쪽 위에서 들이는 거리.</summary>
     private const double DaysInset = 10;
 
+    /// <summary>「계약 (Q)」 단추와 아래 띠 사이 — 띠를 덮지 않는 데까지 바짝 내린다(요청).</summary>
+    private const double QuestInset = 1;
+
     /// <summary>
     /// 모드 「빠른 메뉴」 — 항해 중 지도 오른쪽 위에 ☰ 단추를 띄우거나 걷는다(요청). 띄우는 때는 항해 일수 동그라미와 같다.
     /// </summary>
@@ -2080,6 +2144,34 @@ public sealed class WorldMapWindow : Window
 
         var inside = _input.TranslatePoint(new Point(_input.ActualWidth - DaysInset - SeaQuickButton.Size, DaysInset), this);
         _quickButton.Set(true, GameUi.ToScreen(this, inside));
+    }
+
+    /// <summary>
+    /// 「계약 (Q)」 단추를 지도 왼쪽 아래에 띄우거나 걷는다(요청) — 바다 · 육지 · 도시 어디서나 뜨고, 전투 · 발견물 그림 같은
+    /// 사건 창이 지도를 덮는 동안에는 걷는다.
+    /// </summary>
+    private void SyncQuestButton()
+    {
+        bool show = GameSettings.ShowQuestHelper && _started && WindowState != WindowState.Minimized
+                    && ReferenceEquals(_screen.Content, _mapRoot)
+                    && (_cityView != null || _questWindow != null || !EventWindowOpen());
+        if (!show) { _questButton?.Set(false, default); return; }
+        if (ShuttingDown || _input.ActualWidth <= 0) return;
+        if (_questButton is { IsClosed: true }) _questButton = null;
+        _questButton ??= new QuestButton(this, QuestByButton);
+
+        var inside = _input.TranslatePoint(new Point(DaysInset, _input.ActualHeight - QuestInset - QuestButton.Tall), this);
+        _questButton.Set(true, GameUi.ToScreen(this, inside));
+    }
+
+    /// <summary>「계약 (Q)」 단추를 눌렀을 때 — 글쇠와 같다. 다른 상자가 떠 있으면 그것부터라 아무 일도 안 한다.</summary>
+    private void QuestByButton()
+    {
+        Window at = (Window?)_cityView ?? this;
+        if (_questWindow == null && GameWindow.Blocked(at)) return;
+        at.Activate();
+        if (_questWindow != null) QuestByKey(at);
+        else Hold(() => QuestByKey(at));
     }
 
     /// <summary>
@@ -2332,7 +2424,8 @@ public sealed class WorldMapWindow : Window
         // 게임 메인메뉴는 제목 띠와 첫 줄이 맞붙어 있다 — 사이를 띄우지 않는다.
         items.Children.Add(handle);
         _titleFocus = new GameUi.FocusGroup();
-        items.Children.Add(TitleMenuItem("NEW GAME", NewGame));
+        _titleKeys.Clear();
+        items.Children.Add(TitleMenuItem("NEW GAME", NewGame, Key.N));
 
         // 적어 둔 판이 있을 때만 고를 수 있다. 빈 새 설치에서는 원본처럼 흐리게 낸다.
         // 원본은 「마지막에 저장한 데이터를 로드합니다」(0x00571A88) 한 번 묻고 한 파일을 연다. 우리는 손으로 적은
@@ -2343,7 +2436,7 @@ public sealed class WorldMapWindow : Window
                 {
                     if (PickManualSave(this) is { } file) StartMap(fresh: false, path: file);
                 }
-                : null));
+                : null, Key.L));
         // CONTINUE — 원본에 없는 줄이다. 입항 자동저장(모드 창)이 적어 둔 칸들을 목록으로 보여 주고
         // 고른 칸을 연다. 적어 둔 것이 없으면 <b>줄이 흐리다</b>(눌러도 안 먹는다) — LOAD GAME 과 달리
         // 원본에 없는 줄이라 「없습니다」를 띄울 자리가 아니다.
@@ -2353,13 +2446,13 @@ public sealed class WorldMapWindow : Window
                 {
                     if (PickAutoSave() is { } file) StartMap(fresh: false, path: file);
                 }
-                : null));
-        items.Children.Add(TitleMenuItem("MINI GAME", MiniGames));
+                : null, Key.C));
+        items.Children.Add(TitleMenuItem("MINI GAME", MiniGames, Key.M));
         // 커스텀 팩 — 원본에 없는 줄이다. 개발도구로 만든 팩(%APPDATA%\CdsHelper\packs)이 있을 때만 낸다. 판을 시작하기 전,
         // 여기서만 바꾼다 — 게임 중에 바꾸면 이미 읽은 표와 섞인다.
         if (CustomPacks.Active != null || CustomPacks.Names().Count > 0)
             items.Children.Add(TitleMenuItem($"커스텀 팩: {CustomPacks.Active ?? "없음"}", PickPack));
-        items.Children.Add(TitleMenuItem("END GAME", Close));
+        items.Children.Add(TitleMenuItem("END GAME", Close, Key.E));
         // 사운드테스트 줄은 <b>헬퍼의 「도구」로 옮겼다</b>(0x00571BE8 — 원본 타이틀에는 있다).
         // 게임을 시작하는 자리에 시험 줄이 섞여 있는 것이 거슬린다는 뜻이었다.
 
@@ -2642,6 +2735,9 @@ public sealed class WorldMapWindow : Window
     /// <summary>타이틀 메뉴에서 초점이 오가는 줄 묶음. 화면을 다시 지을 때 새로 잡는다.</summary>
     private GameUi.FocusGroup _titleFocus = new();
 
+    /// <summary>메인메뉴 줄의 글쇠 → 그 줄 차례(<see cref="_titleFocus"/>). 죽은 줄은 안 든다. 원본에 없는 것이다(요청).</summary>
+    private readonly Dictionary<Key, int> _titleKeys = [];
+
     /// <summary>메인메뉴를 화면 높이의 몇 만큼 위로 올릴지.</summary>
     private const double TitleMenuRise = 0.05;
 
@@ -2873,8 +2969,9 @@ public sealed class WorldMapWindow : Window
     /// <paramref name="run"/> 이 null 이면 <b>죽은 줄</b>이다 — 띠는 그대로고 글씨만
     /// 회색(색인 21)으로 찍힌다. 원본도 그렇게 낸다.
     /// </remarks>
-    private Border TitleMenuItem(string text, Action? run)
+    private Border TitleMenuItem(string text, Action? run, Key hot = Key.None)
     {
+        if (run != null && hot != Key.None) _titleKeys[hot] = _titleFocus.Count;
         var item = run != null
             ? _titleFocus.Add(text, run, 0)
             : new GameButton(text, null);
@@ -2887,11 +2984,21 @@ public sealed class WorldMapWindow : Window
         return item;
     }
 
-    /// <summary>타이틀에서 위아래로 옮기고 엔터로 고른다. 지도가 뜨면 아무것도 안 한다.</summary>
+    /// <summary>타이틀에서 위아래로 옮기고 엔터로 고른다. N · L · C · M · E 는 그 줄을 곧장 고른다(요청). 지도가 뜨면 아무것도 안 한다.</summary>
     private void OnTitleKey(object sender, KeyEventArgs e)
     {
         if (!ReferenceEquals(_screen.Content, _titleRoot)) return;
-        if (_titleFocus.HandleKey(e.Key)) e.Handled = true;
+        // 한글 입력 상태면 글자 글쇠가 ImeProcessed 로 온다.
+        var key = e.Key == Key.ImeProcessed ? e.ImeProcessedKey : e.Key;
+        if (_titleKeys.ContainsKey(key) && (e.IsRepeat || Keyboard.Modifiers != ModifierKeys.None)) return;
+        if (TitleKey(key)) e.Handled = true;
+    }
+
+    private bool TitleKey(Key key)
+    {
+        if (!_titleKeys.TryGetValue(key, out int row)) return _titleFocus.HandleKey(key);
+        _titleFocus.Focus(row);
+        return _titleFocus.HandleKey(Key.Enter);
     }
 
     /// <summary>
@@ -3748,12 +3855,47 @@ public sealed class WorldMapWindow : Window
         finally { _cargoOpen = false; }
     }
 
+    /// <summary>
+    /// 단축키로 <b>계약 진행</b> 창을 연다(모드 「계약 진행 보기」, 요청) — 바다 · 육지 · 도시 어디서든 지금 창 위에 뜬다.
+    /// 떠 있을 때 또 누르면 닫는다.
+    /// </summary>
+    internal void QuestByKey(Window owner)
+    {
+        if (!_started) return;
+        if (_questWindow is { } open) { GameWindow.TryClose(open); return; }
+        if (!GameSettings.ShowQuestHelper)
+        {
+            NoticeDialog.Show(owner, "모드 「계약 진행 보기」를 켜면 쓸 수 있습니다.");
+            return;
+        }
+        _questWindow = new QuestHelperDialog(_game) { Owner = owner };
+        try { _questWindow.ShowDialog(); }
+        finally { _questWindow = null; }
+    }
+
+    private QuestHelperDialog? _questWindow;
+
     /// <summary>매입 정보가 떠 있는지 — 그 창 안에서 T 를 또 눌러 겹쳐 뜨지 않게.</summary>
     private bool _cargoOpen;
 
     /// <summary>스폰서 일람 — 아는 후원자와 권력 · 친밀도. 도시 창이 없는 바다 · 뭍에서도 같은 창을 낸다.</summary>
     private void ShowPatrons(Window owner) =>
         new PatronMenu(owner, _game, "", CommandMenu, CommandMenu, 0, 0, -1).ShowPatrons(owner);
+
+    /// <summary>지금 내 자리(지도 칸) — 도시 안이면 그 도시, 아니면 배나 일행이 선 칸. 모르면 null.</summary>
+    internal (double X, double Y)? HereCell =>
+        _cityView != null && GameMapCoords.TryCityCell(_game.Player.CityId, out double x, out double y) ? (x, y)
+        : _host.ShipCell is { } at ? (at.X, at.Y) : null;
+
+    /// <summary>화면 밖 시험(<c>CDS_DIALOG=hints:&lt;번호&gt;[,…]</c>) — 그 힌트들을 쥐고 취득 힌트 일람을 띄운다. 닫힐 때까지 돌아오지 않는다.</summary>
+    internal void HintsForTest(IReadOnlyList<int> ids)
+    {
+        foreach (int id in ids) _game.Player.GainHint(id);
+        foreach (int id in ids)
+            if (_game.Hints?.Find(id) is { } hint)
+                Testing.OffscreenHarness.Log($"힌트 {hint.Name} 등급 {hint.Grade} — 후원자 {string.Join(", ", Engine.Town.PatronFinder.For(_game, hint, HereCell).Select(s => $"{s.Name}({_game.CityName(s.City)})"))}");
+        HintBrowserDialog.Show(this, _game, ids);
+    }
 
     /// <summary>화면 밖 시험(<c>CDS_DIALOG=patroninfo:&lt;이름&gt;</c>) — 그 후원자의 정보 창. 닫힐 때까지 돌아오지 않는다.</summary>
     internal void PatronInfoForTest(string name) =>
@@ -3923,6 +4065,14 @@ public sealed class WorldMapWindow : Window
         {
             e.Handled = true;
             if (_started && !_cargoOpen) Hold(() => CargoByKey(this));
+            return;
+        }
+
+        if (e.Key == KeyOf(GameSettings.QuestKey, Key.Q))
+        {
+            e.Handled = true;
+            if (_questWindow != null) QuestByKey(this);
+            else if (_started) Hold(() => QuestByKey(this));
             return;
         }
 
@@ -4135,7 +4285,7 @@ public sealed class WorldMapWindow : Window
             if (d.Hardcore == true) name += "(H)";   // 하드코어 주인공 — 게임 오버가 되면 이 세이브가 지워진다
             if (GameSave.IsSuspendFile(s.File)) name += Lang.T("(중단)");   // 게임 중단으로 적은 것 — 열면 지워진다
             if (GameSave.SlotOf(s.File) is > 0 and var no) name = $"[{no}] {name}";   // 고른 칸(모드 「세이브 칸 고르기」)
-            string city = string.IsNullOrEmpty(d.CityName) ? "바다" : d.CityName;
+            string city = GameSave.PlaceOf(d);
             return Row(name, city, Day(d), $"{d.SavedAt:yyyy-MM-dd HH:mm}", $"{d.Discoveries?.Count ?? 0,3}개");
         }).ToList();
 
@@ -4153,17 +4303,17 @@ public sealed class WorldMapWindow : Window
                 if (GameSave.SlotOf(s.File) is > 0 and var no) who = $"[{no}] {who}";
                 return new[]
                 {
-                    who, string.IsNullOrEmpty(d.CityName) ? "바다" : d.CityName, Day(d),
+                    who, GameSave.PlaceOf(d), Day(d),
                     $"{d.SavedAt:yyyy-MM-dd HH:mm}", $"{d.Discoveries?.Count ?? 0}개",
                 };
             }).ToList();
-            int pick = SaveListDialog.Pick(owner, caption, ["캐릭터", "도시", "날짜", "저장한 시각", "발견물"], table);
+            int pick = SaveListDialog.Pick(owner, caption, ["캐릭터", "위치", "날짜", "저장한 시각", "발견물"], table);
             if (pick < 0 || pick >= slots.Count) GameSave.LastLoadOutcome = $"{caption}: 고르지 않고 닫음({slots.Count}칸)";
             return pick >= 0 && pick < slots.Count ? slots[pick].File : null;
         }
 
         int at = ListPickDialog.Pick(owner, rows, caption, whenEmpty,
-                                     header: Row("캐릭터", "도시", "날짜", "저장한 시각", "발견물"),
+                                     header: Row("캐릭터", "위치", "날짜", "저장한 시각", "발견물"),
                                      // 「바르톨로메우 · 벨라스케스」처럼 긴 이름에 도시·게임 날짜·시각·발견물까지 한 줄에 들게 넓힌다.
                                      listWidth: 740,
                                      // 맨 위(가장 새것)를 골라 둔다 — 결정만 누르면 곧바로 불러온다.
@@ -4437,6 +4587,7 @@ public sealed class WorldMapWindow : Window
             _game.Player.RestoreKnownCities(saved.KnownCities);
             // 들어가 본 도시 — 「도시좌표」가 고르는 것이다(도시 레코드 +0x04 의 0x80).
             _game.Player.RestoreVisitedCities(saved.VisitedCities);
+            _game.Player.RestoreHeardCities(saved.HeardCities);
             _game.Player.RestoreCityVisits(saved.CityVisits, saved.LastCity);
             _game.Player.RestoreExecuted(saved.Executed);
             _game.Player.RestoreHireUnlocked(saved.HireUnlocked);
@@ -4742,7 +4893,7 @@ public sealed class WorldMapWindow : Window
                        : $"{d.Given} {d.Family}".Trim() is { Length: > 0 } whole ? whole : "이름 없는 제독";
             return new[]
             {
-                s.Auto ? who + " (자동)" : who, string.IsNullOrEmpty(d.CityName) ? "바다" : d.CityName,
+                s.Auto ? who + " (자동)" : who, GameSave.PlaceOf(d),
                 $"{d.SavedAt:yyyy-MM-dd HH:mm}", $"{d.Items?.Count ?? 0}개",
             };
         }).ToList();
@@ -4781,6 +4932,18 @@ public sealed class WorldMapWindow : Window
     /// </summary>
     private Window DevOwner => _cityView is { IsVisible: true } town ? town : this;
 
+    /// <summary>
+    /// 개발 창 「힌트」 탭 — 힌트마다 가리키는 발견물 이름. 처음 물을 때 한 번만 묶는다: 표의 줄 목록은 부를 때마다 고친 것을 얹어
+    /// 새로 지어, 힌트마다 훑었더니 탭이 5초씩 걸렸다(제보).
+    /// </summary>
+    private Func<int, string> HintTargetNames()
+    {
+        var names = new Lazy<Dictionary<int, string>>(() => (_game.Discoveries?.Table?.Discoveries ?? [])
+            .Where(r => r.Name.Length > 0).GroupBy(r => (int)r.Hint)
+            .ToDictionary(g => g.Key, g => string.Join(" · ", g.Select(r => r.Name).Distinct())));
+        return id => _game.Hints?.Find(id) is { Discovery: >= 0 } h ? names.Value.GetValueOrDefault(h.Discovery, "") : "";
+    }
+
     private void ShowDevDialog(string? startTab) => DevDialog.Show(DevOwner, _game.Player, new DevDialog.Options
     {
         StartTab = startTab,
@@ -4815,9 +4978,7 @@ public sealed class WorldMapWindow : Window
         // 「힌트」 탭 — 주인공이 가진 힌트를 넣고 뺀다.
         Hints = _game.Hints,
         HintDone = id => _game.Discoveries?.IsHintDone(_game.Player, id) == true,
-        HintTargets = id => _game.Hints?.Find(id) is { Discovery: >= 0 } h && _game.Discoveries?.Table is { } dt
-            ? string.Join(" · ", dt.Discoveries.Where(r => r.Hint == h.Discovery && r.Name.Length > 0).Select(r => r.Name).Distinct())
-            : "",
+        HintTargets = HintTargetNames(),
         // 「역사이벤트」 탭 — 등록된 역사 대본 칸과 지금 날짜로 본 상태.
         HistoryEvents = () => _game.HistoryCatalog(),
         // 「여급」 탭 — 여급 127명의 서는 해 · 도시 · 언어 · 취향.
@@ -5060,7 +5221,7 @@ public sealed class WorldMapWindow : Window
 
     private GameMenu InfoMenuBox() => new("정보", null,
     [
-        // 바다에서는 함대좌표 칸에 지금 자리를 적는다. 도시 안이라면 원본처럼 "---" 다.
+        // 함대좌표 칸에 지금 자리를 적는다 — 도시 안에서도 같다(CoordLine).
         ("함대정보", () => Info(() => FleetInfoDialog.Show(this, _game.Player, CoordLine(), _game.Items,
                                                         c => GameInfo.CargoLabel(_game, c),
                                                         (w, c) => GoodsInfoDialog.Show(w, _game, c.Kind, c.Shelf), _game))),
@@ -5138,11 +5299,15 @@ public sealed class WorldMapWindow : Window
     /// <remarks>
     /// 좌표는 <b>육분의</b>(아이템 <c>0x22</c>)를 지녀야 적힌다 — <c>0x0046F0F3</c> 이 <c>0x0047CE20(0x22)</c> 로 보고,
     /// 없으면 「함대좌표  위도 ---도  경도 ---도」(<c>0x00571320</c>)다. 빈 글을 넘기면 판이 그 줄을 세운다.
+    /// 원본은 육분의만 보고 도시 안인지는 안 따진다(<c>0x0046F0E0</c>~<c>0x0046F1C9</c>) — 도시에서 늘 「---」던 것은 우리 잘못이었다(제보).
     /// </remarks>
-    private string CoordLine()
+    internal string CoordLine()
     {
-        if (_host.SeaBlocked || !_game.Player.Items.Contains(SextantItem)) return "";
+        if (!_game.Player.Items.Contains(SextantItem)) return "";
         var (lat, lon) = _host.FleetLatLon;   // 뭍에서도 대 둔 함대 자리(버그 리포트 #90)
+        // 도시 안인데 배 자리를 모르면 그 도시 자리로 적는다.
+        if (_host.SeaBlocked && _host.SeaSpot == null && HereCell is var (x, y))
+            (lat, lon) = (90.0 - y * 180.0 / WorldMapRenderer.CellH, x * 360.0 / WorldMapRenderer.UnfoldedW - 180.0);
         return $"{(lat >= 0 ? "북위" : "남위")} {Math.Abs(lat),3:F0}도" +
                $"  {(lon >= 0 ? "동경" : "서경")} {Math.Abs(lon),3:F0}도";
     }
@@ -5270,8 +5435,11 @@ public sealed class WorldMapWindow : Window
         var player = _game.Player;
         var ids = _game.Discoveries?.LiveHints(player) ?? [.. player.Hints.Order()];
 
+        // 계약 진행 창에서 열면(책 단추 · H) 그 창이 보이던 계약 힌트를 골라 둔다(요청).
+        int start = owner is QuestHelperDialog && player.Contract is { } deal ? ids.ToList().IndexOf(deal.Hint) : -1;
+
         // 모드 「향상된 힌트 보기」 — 목록과 설명을 한 창에 나란히.
-        if (HintBrowserDialog.IsOn(_game.Player)) { HintBrowserDialog.Show(owner, _game, ids); return; }
+        if (HintBrowserDialog.IsOn(_game.Player)) { HintBrowserDialog.Show(owner, _game, ids, Math.Max(0, start)); return; }
 
         while (true)
         {
@@ -5279,9 +5447,11 @@ public sealed class WorldMapWindow : Window
             int at = ListPickDialog.Pick(owner, [.. ids.Select(id => _game.HintName(id))],
                                          subtitles: [.. ids.Select(_game.HintDiscoveryNames)],
                                          rightTexts: [.. ids.Select(id => _game.Hints?.Find(id) is { } hint
-                                             ? _game.Hints.CategoryOf(hint.Category) : "")]);
+                                             ? _game.Hints.CategoryOf(hint.Category) : "")],
+                                         preselect: start);
             if (at < 0 || at >= ids.Count) return;
             if (_game.Hints?.Find(ids[at]) is not { } hint) return;
+            start = at;
 
             HintDetailDialog.Show(owner, hint, _game.Hints.CategoryOf(hint.Category),
                                   player.Fame, _game.MateSpeaks, player.Contract?.Hint == hint.Id);
@@ -8963,6 +9133,8 @@ public sealed class WorldMapWindow : Window
             _sailTo = -1;
             var sailSpot = dialog.Sailed ? _sailSpot : null;
             _sailSpot = null;
+            var walkSpot = dialog.Explored ? _walkSpot : null;
+            _walkSpot = null;
 
             SetInCity(false);
 
@@ -9029,6 +9201,14 @@ public sealed class WorldMapWindow : Window
             {
                 _host.Paused = false;
                 _asking = false;
+            }
+
+            // 걸어가기로 한 자리가 있으면 그리로 걷는다. 대본이 딴 데로 끌고 갔으면 걸지 않는다.
+            if (walkSpot is { } foot && !_host.SeaBlocked && _host.IsOnLand)
+            {
+                var (walked, said) = _host.StartAutoWalk(foot.X, foot.Y, foot.City);
+                Say(walked ? foot.Say : said);
+                return;
             }
 
             // 세계지도에서 짚어 둔 칸이 있으면 그리로 간다(도시가 아니라 바다 한 자리).
@@ -9191,6 +9371,42 @@ public sealed class WorldMapWindow : Window
     }
 
     /// <summary>
+    /// 화면 밖 시험(<c>CDS_DIALOG=townwalk:&lt;도시&gt;:&lt;목적지&gt;</c>) — 함대가 없는 도시에 든 채 세계지도에서 그 도시로 자동이동을 고른 것처럼 하고,
+    /// 2초마다 자리를 적는다.
+    /// </summary>
+    internal void TownWalkForTest(int city, int goal, Action<string> log)
+    {
+        // 그 도시 앞에 내려 걸어 들어간다 — 배는 딴 도시(시작한 제노바)에 둔 것으로 친다.
+        _host.PlaceAtCity(city);
+        _host.Land(city);
+        // 내리자마자 「도시가 보입니다」 · 입항 물음이 뜬다 — 시험 장치가 Enter 로 넘겨 도시에 든 뒤에 고른다.
+        var wait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        wait.Tick += (_, _) =>
+        {
+            if (_cityView == null) { if (!_asking) Dispatcher.BeginInvoke(() => EnterCity(city)); return; }
+            wait.Stop();
+            _game.Player.MoorAt(28);
+            PickTownWalkForTest(goal, log);
+        };
+        wait.Start();
+    }
+
+    private void PickTownWalkForTest(int goal, Action<string> log)
+    {
+        log($"도시에 들었다 — 함대 {_cityView?.CanSailOut} · {MapState()}");
+        GameMapCoords.TryCityCell(goal, out double gx, out double gy);
+        log($"{_game.CityName(goal)}({gx:0},{gy:0}) → 돌아온 말 [{SailToCityAt(gx, gy)}]");
+        int ticks = 0;
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        timer.Tick += (_, _) =>
+        {
+            log($"{++ticks * 2}초 — 자리 {_host.ShipCell} · 육지 {_host.IsOnLand} · 자동 {_host.AutoSailing} · {MapState()} · 띠 [{_lastNote}] · 창 {string.Join(",", OwnedWindows.OfType<Window>().Where(w => w.IsVisible).Select(w => w.GetType().Name))}");
+            if (ticks >= 7) timer.Stop();
+        };
+        timer.Start();
+    }
+
+    /// <summary>
     /// 화면 밖 시험(<c>CDS_DIALOG=navgreet:&lt;도시&gt;:&lt;목적지&gt;[:sea|calm]</c>, 버그 리포트 #160 · #161) — 걸어서(sea · calm 이면 배로) 그 도시에 들어
     /// 부관 대사가 떠 있는 채로 네비게이션을 고른 것처럼 출항하고, 걸음마다 지도 상태를 적는다.
     /// calm 은 부관이 없어 대사 없이 항구 차림표가 뜬 보통 때다(견줄 것).
@@ -9271,6 +9487,153 @@ public sealed class WorldMapWindow : Window
         if (_cityView is not { } town) return note + $" · 도시 {city} 에 못 들었다";
         town.ShowPatronsForTest();
         return note + $" · 도시 {city} 에서 열었다";
+    }
+
+    /// <summary>
+    /// 화면 밖 시험(<c>CDS_DIALOG=overlays:&lt;도시&gt;</c>) — 부하 셋을 앉히고 힌트 여덟을 쥐고 하나를 계약한 채 그 도시에 든다. 오버레이 쪽지 그림을 찍을 때.
+    /// </summary>
+    internal string OverlaysForTest(int city)
+    {
+        int slot = 0;
+        foreach (var row in (_game.World?.People ?? []).Where(r => !r.Female && r.Name.Length > 0).Skip(5).Take(3))
+            _game.Player.SetMate(slot++, row.Name, row.Id);
+        int[] hints = [13, 20, 21, 23, 24, 46, 47, 79];
+        foreach (int id in hints) _game.Player.GainHint(id);
+        _game.Player.Sign(new Contract(hints[^2], "루도비코 스포르차", _game.CityName(city), 1000, _game.Player.Date, 3));
+        _game.Player.Contract?.Note(new(16, "시험", "확실히 파리에서 비슷한 소문을 들은 적이 있네.", _game.Player.Date));
+        if (city >= 0) EnterCity(city);
+        // 들은 이야기가 세이브를 오가도 남는지 — 시험 세이브 폴더에 적었다 읽는다.
+        string file = System.IO.Path.Combine(Environment.GetEnvironmentVariable("CDS_SAVEDIR") ?? System.IO.Path.GetTempPath(), "clue-test.json");
+        string error = GameSave.Save(_game.Player, path: file);
+        if (error.Length > 0) return error;
+        return GameSave.Load(file) is { } saved && GameSave.ContractOf(saved) is { } deal ? string.Join(" / ", deal.Clues.Select(c => $"{c.Tavern}:{c.Text}")) : "못 읽었다";
+    }
+
+    /// <summary>화면 밖 시험(<c>CDS_DIALOG=bookmark:&lt;도시&gt;[:read|:off]</c>) — 말 · 기능을 다 익힌 채(도시가 -1 이면 시험 세이브 그대로) 도시에 든다.</summary>
+    internal void BookMarkForTest(int city, string more)
+    {
+        if (city < 0)
+        {
+            StartMap(false);
+            // 이어서 하면 도시 창은 한 박자 뒤에 뜬다.
+            var wait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            wait.Tick += (_, _) => { wait.Stop(); Testing.OffscreenHarness.Log(_cityView?.BookMarkForTest(false) ?? "도시 창이 없다"); };
+            wait.Start();
+            return;
+        }
+        else
+        {
+            foreach (string tongue in Skill.Languages) _game.Player.SetSkill(tongue, Skill.MaxLevel);
+            foreach (string skill in Skill.Names) _game.Player.SetSkill(skill, Skill.MaxLevel);
+            EnterCity(city);
+        }
+        Testing.OffscreenHarness.Log(_cityView?.BookMarkForTest(false) ?? "도시 창이 없다");
+        if (more == "read") { _cityView?.BookMarkForTest(true); Testing.OffscreenHarness.Log("다 읽은 뒤 " + _cityView?.BookMarkForTest(false)); }
+        if (more == "off") { GameSettings.ShowBookMark = false; Testing.OffscreenHarness.Log("끈 뒤 " + _cityView?.BookMarkForTest(false)); }
+    }
+
+    /// <summary>화면 밖 시험(<c>CDS_DIALOG=tavern:&lt;도시&gt;:&lt;힌트&gt;</c>) — 그 힌트로 계약하고 그 도시 술집 주인에게 정보를 듣는다.</summary>
+    internal void HearInfoForTest(int city, int hint)
+    {
+        _game.Player.GainHint(hint);
+        _game.Player.Sign(new Contract(hint, "시험", _game.CityName(city), 1000, _game.Player.Date, 3));
+        foreach (string tongue in Skill.Languages) _game.Player.SetSkill(tongue, Skill.MaxLevel);   // 말이 안 뭉개지게
+        EnterCity(city);
+        int gold = _game.Player.Gold;
+        _cityView?.HearInfoForTest();
+        Testing.OffscreenHarness.Log($"소지금 {gold} → {_game.Player.Gold}");
+        int ticks = 0;
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        timer.Tick += (_, _) =>
+        {
+            Testing.OffscreenHarness.Log($"{++ticks * 2}초 뒤 — 도시 안 {_cityView != null} · 자동 {_host.AutoSailing} · 멈춤 {_host.Paused} · 띠 [{_lastNote}] · 창 {string.Join(",", OwnedWindows.OfType<Window>().Where(w => w.IsVisible).Select(w => w.GetType().Name))}");
+            if (ticks >= 4) timer.Stop();
+        };
+        timer.Start();
+    }
+
+    /// <summary>화면 밖 시험 — 시험 폴더의 세이브를 잇는다(없으면 하던 대로).</summary>
+    internal void LoadSaveForTest()
+    {
+        if (System.IO.File.Exists(GameSave.Path)) StartMap(false);
+    }
+
+    /// <summary>화면 밖 시험(<c>CDS_DIALOG=loadlist</c>) — 시험 폴더의 세이브로 게임 로드 목록을 띄운다.</summary>
+    internal void LoadListForTest()
+    {
+        Dispatcher.BeginInvoke(() => { foreach (Window w in OwnedWindows) if (w is SaveListDialog or ListPickDialog) (w.Left, w.Top) = (Left + 100, Top + 100); },
+                               System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        PickSave(this, GameSave.ManualSaves(), "게임 로드", "적어 둔 기록이 없다.");
+    }
+
+    /// <summary>화면 밖 시험(<c>CDS_DIALOG=fleetsave</c>) — 시험 폴더의 세이브를 이어서 함대정보를 띄운다(도시 안이면 도시 쪽 길로).</summary>
+    internal void FleetFromSaveForTest()
+    {
+        StartMap(false);
+        Dispatcher.BeginInvoke(() =>
+        {
+            Testing.OffscreenHarness.Log($"함대좌표 [{CoordLine()}] · 도시 창 {_cityView != null} · 배 자리 {_host.SeaSpot}");
+            Dispatcher.BeginInvoke(() => { foreach (var w in Application.Current.Windows.OfType<FleetInfoDialog>()) (w.Left, w.Top) = (Left + 360, Top + 150); },
+                                   System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            if (_cityView is { } city) city.ShowFleetForTest();
+            else FleetInfoDialog.Show(this, _game.Player, CoordLine(), _game.Items);
+        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+    }
+
+    /// <summary>
+    /// 화면 밖 시험(<c>CDS_DIALOG=cityinfo</c>) — 시험 세이브의 도시에서 항구 「마을정보」를 열어 둘째 · 넷째 마을을 듣고,
+    /// 적었다 읽어 들은 도시가 남는지 본다. 목록은 뜬 채로 둔다.
+    /// </summary>
+    internal void CityInfoForTest()
+    {
+        StartMap(false);
+        int heard = 0;
+        var hand = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(0.4) };
+        hand.Tick += (_, _) =>
+        {
+            var windows = Application.Current.Windows.OfType<Window>().Where(w => w.IsVisible).ToList();
+            if (windows.OfType<ConfirmDialog>().FirstOrDefault() is { } told) { told.Close(); return; }
+            if (windows.OfType<MapPointDialog>().FirstOrDefault() is not { } list) return;
+            if (heard < 2) { list.PressForTest(heard++ * 2 + 1); return; }
+            hand.Stop();
+            (list.Left, list.Top) = (Left + 300, Top + 150);
+            string file = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(GameSave.Path)!, "heard-test.CDS");
+            string error = GameSave.Save(_game.Player, path: file);
+            Testing.OffscreenHarness.Log($"들은 도시 [{string.Join(",", _game.Player.HeardCities)}] · 적었다 읽기 {error}[{System.Text.RegularExpressions.Regex.Match(System.IO.File.ReadAllText(file), "\"HeardCities\":[^\\]]*\\]").Value}] · 소지금 {_game.Player.Gold}");
+        };
+        hand.Start();
+        Dispatcher.BeginInvoke(() => (_cityView as ITownScreen)?.ShowPortCityInfo(), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+    }
+
+    /// <summary>화면 밖 시험(<c>CDS_DIALOG=questsave</c>) — 시험 폴더의 세이브를 이어서 계약 진행 창을 띄운다.</summary>
+    internal void QuestFromSaveForTest()
+    {
+        StartMap(false);
+        if (_game.Player.Contract is { } deal)
+            Testing.OffscreenHarness.Log($"계약 힌트 {deal.Hint} · 이름 [{_game.HintName(deal.Hint)}] · 줄 [{Engine.GameInfo.HintLabel(_game, deal.Hint)}]");
+        Dispatcher.BeginInvoke(() => QuestByKey(this), System.Windows.Threading.DispatcherPriority.Input);
+        if (Environment.GetEnvironmentVariable("CDS_DIALOG") == "questhint")
+        {
+            int ticks = 0;
+            var press = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            press.Tick += (_, _) =>
+            {
+                if (++ticks == 1) { if (_questWindow?.PressHintsForTest() == false) Testing.OffscreenHarness.Log("누름이 창 끌기로 샌다"); return; }
+                press.Stop();
+            };
+            press.Start();
+            // 힌트 일람은 닫힐 때까지 안 돌아오므로 세는 시계를 따로 둔다 — 위 시계는 그동안 멈춘다.
+            var count = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            count.Tick += (_, _) =>
+            {
+                count.Stop();
+                foreach (var w in Application.Current.Windows.OfType<Window>().Where(w => w is HintBrowserDialog or ListPickDialog)) (w.Left, w.Top) = (Left + 560, Top + 330);
+                Testing.OffscreenHarness.Log($"힌트 일람 {Application.Current.Windows.OfType<HintBrowserDialog>().Count()} · {Application.Current.Windows.OfType<HintBrowserDialog>().FirstOrDefault()?.PickedForTest()} · 옛 목록 {Application.Current.Windows.OfType<ListPickDialog>().Count()}");
+            };
+            count.Start();
+        }
+        // 화면 밖이면 가운데 놓기가 빗나간다 — 게임 창 안에 놓는다.
+        Dispatcher.BeginInvoke(() => { if (_questWindow is { } w) (w.Left, w.Top) = (Left + 360, Top + 200); }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
     /// <summary>화면 밖 시험(<c>CDS_DIALOG=storm</c>, 버그 리포트 #45) — 바다에서 폭풍 장면만 돌린다(대사 창 없이).</summary>
@@ -9358,7 +9721,7 @@ public sealed class WorldMapWindow : Window
 
     /// <summary>화면 밖 시험(<c>CDS_TITLE</c>) — 타이틀에서 글쇠 하나를 누른 것처럼 한다(위아래 · 엔터). 타이틀이 아니면 false.</summary>
     internal bool TitleKeyForTest(Key key) =>
-        ReferenceEquals(_screen.Content, _titleRoot) && _titleFocus.HandleKey(key);
+        ReferenceEquals(_screen.Content, _titleRoot) && TitleKey(key);
 
     /// <summary>화면 밖 시험 — 지금 화면이 타이틀인지 지도인지와 제독 · 도시 · 날짜를 한 줄로.</summary>
     internal string ScreenStateForTest() =>

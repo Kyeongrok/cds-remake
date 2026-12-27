@@ -173,6 +173,7 @@ public static class BugReport
             ["nation"] = nation,
             ["flagship"] = flagship,
             ["windows"] = OpenWindows(),
+            ["windowOrder"] = UI.Views.GameWindow.OrderNote(),
             ["mods"] = PlayStats.Mods(),
         };
         if (CrashLogTail() is { } crash) { context["crashLogAt"] = crash.At; context["crashLog"] = crash.Tail; }

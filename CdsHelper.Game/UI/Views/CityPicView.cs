@@ -510,6 +510,7 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
         GameSettings.ShowFleetOverlayChanged += RefreshShipLabel;
         GameSettings.ShowHintOverlayChanged += RefreshShipLabel;
         GameSettings.ShowDiscoveryCountChanged += RefreshShipLabel;
+        GameSettings.ShowBookMarkChanged += SyncBookMark;
         // 개발 창에서 켜고 끄면 떠 있는 도시 창에도 곧바로 든다.
         GameSettings.ShowSkillOverlayChanged += SyncSkillNote;
         GameSettings.ShowContractHintOverlayChanged += SyncSkillNote;
@@ -523,6 +524,7 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
             GameSettings.ShowFleetOverlayChanged -= RefreshShipLabel;
             GameSettings.ShowHintOverlayChanged -= RefreshShipLabel;
             GameSettings.ShowDiscoveryCountChanged -= RefreshShipLabel;
+            GameSettings.ShowBookMarkChanged -= SyncBookMark;
             _foundNote?.Close(); _foundNote = null;
             _shipNote?.Close(); _shipNote = null;
             _hintNote?.Close(); _hintNote = null;
@@ -534,6 +536,7 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
         Activated += (_, _) =>
         {
             RefreshShipLabel();
+            SyncBookMark();     // 도서관에서 책을 읽고 나오거나 말 잘하는 부하를 들이면 바뀐다
             _skillNote?.Refresh(_game);
         };
 
@@ -548,6 +551,8 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
             AddSpot(building, _pic);
             if (building.Kind == "항구") harborPlaced = true;
         }
+
+        SyncBookMark();
 
         // 표에 항구가 없는데 함대가 여기 닻을 내렸으면 아무 데나 눌러도 항구 명령 창이 열린다(건물 판이
         // 먼저 먹는다) — 배를 두고 갇히지 않게 둔 우리 쪽 비상구다. 원본은 항구 줄이 없으면 시설을 아예
@@ -681,6 +686,53 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
         string title = building.Name.Length > 0 ? building.Name : building.Kind;
         // 「도시로 돌아간다」는 나가기 줄이라 「취소」와 같은 회녹색 띠로 낸다.
         if (ChoiceDialog.Ask(this, title, ["안으로 들어간다"], "도시로 돌아간다") == 0) Enter(building);
+    }
+
+    /// <summary>도서관 왼쪽 위의 「읽을 책」 표시 — 빨간 점이다(책등 그림은 쓰지 말자고 했다). 도서관이 없으면 null.</summary>
+    private System.Windows.Shapes.Ellipse? _bookMark;
+
+    /// <summary>점의 지름(도시 그림 점).</summary>
+    private const double BookMarkSize = 7;
+
+    /// <summary>누를 자리의 왼쪽 위에서 건물 지붕까지 들여놓는 만큼(도시 그림 점).</summary>
+    private const double BookMarkInsetX = 9, BookMarkInsetY = 5;
+
+    /// <summary>도서관의 건물 코드.</summary>
+    private const int LibraryCode = 8;
+
+    /// <summary>도서관에 지금 읽을 책(서가의 파란 책)이 있으면 표시를 내고, 없으면 걷는다(요청).</summary>
+    private void SyncBookMark()
+    {
+        if (_spots.FirstOrDefault(s => s.Building.Code == LibraryCode) is not { Building.Kind.Length: > 0 } library) return;
+        bool show = GameSettings.ShowBookMark && Books.Unread().Count > 0;
+        if (show && _bookMark == null)
+        {
+            double size = BookMarkSize * library.Scale;
+            _bookMark = new System.Windows.Shapes.Ellipse
+            {
+                Width = size, Height = size, IsHitTestVisible = false,
+                Fill = new SolidColorBrush(Color.FromRgb(0xD0, 0x20, 0x18)),
+                Stroke = new SolidColorBrush(Color.FromRgb(0x38, 0x08, 0x08)), StrokeThickness = library.Scale * 0.75,
+            };
+            // 건물 지붕의 왼쪽 위에 붙인다. 그림 끝에 선 건물이면 그림 안으로 들인다.
+            Canvas.SetLeft(_bookMark, Math.Max(0, (library.Area.X + BookMarkInsetX) * library.Scale));
+            Canvas.SetTop(_bookMark, Math.Max(0, (library.Area.Y + BookMarkInsetY) * library.Scale));
+            _layer.Children.Add(_bookMark);
+        }
+        if (_bookMark != null) _bookMark.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>화면 밖 시험(<c>CDS_DIALOG=bookmark:&lt;도시&gt;</c>) — 읽을 책과 표시, 한 권씩 읽었을 때 걷히는지 낸다.</summary>
+    internal string BookMarkForTest(bool readAll)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var unread = Books.Unread();
+        double ms = watch.Elapsed.TotalMilliseconds;
+        if (readAll && _game.Books is { } books)
+            foreach (var book in books.InLibrary(_cityId, _player.Date.Year).Where(b => unread.Contains(b.Title)))
+                foreach (int hint in book.Hints) _player.GainHint(hint);
+        SyncBookMark();
+        return $"{_cityName} 읽을 책 {unread.Count} [{string.Join(", ", unread)}] {ms:0.0}ms · 표시 {_bookMark?.Visibility.ToString() ?? "없음"}";
     }
 
     /// <summary>그림에 올린 건물들 — 글쇠로 고를 때 차례와 이름표 자리를 여기서 찾는다.</summary>
@@ -2137,11 +2189,13 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
     /// 인물 정보. <b>부하가 하나라도 있으면</b> 원본처럼 누구를 볼지 먼저 묻고,
     /// 아무도 없으면 곧바로 제독의 판을 낸다.
     /// </summary>
-    /// <remarks>도시 안이라 함대좌표는 원본처럼 <c>---</c> 다.</remarks>
     private void ShowPerson() => PersonInfoMenu.Show(this, _game, _cityMenu);
 
-    /// <summary>함대 정보 판.</summary>
-    private void ShowFleet() => KeepCityMenu(() => FleetInfoDialog.Show(this, _player, items: _game.Items,
+    /// <summary>화면 밖 시험(<c>CDS_DIALOG=fleetsave</c>).</summary>
+    internal void ShowFleetForTest() => ShowFleet();
+
+    /// <summary>함대 정보 판. 함대좌표는 육분의가 있으면 도시 안에서도 적는다 — 원본도 도시인지는 안 따진다.</summary>
+    private void ShowFleet() => KeepCityMenu(() => FleetInfoDialog.Show(this, _player, WorldMapWindow.Current?.CoordLine() ?? "", items: _game.Items,
                                                                     cargoName: c => GameInfo.CargoLabel(_game, c),
                                                                     cargoInfo: (w, c) => GoodsInfoDialog.Show(w, _game, c.Kind, c.Shelf), game: _game));
 
@@ -2636,7 +2690,11 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
     private TavernMenu Guests => _guests ??=
         new TavernMenu(this, _game, _cityId, _culture, _cultureNo, HideMenu, CloseMenu,
                        // 모드 「여급 보고 대행」 — 계약 도시로 지은 후원자 차림.
-                       () => PatronMenu.ForContract(this, _game, Menu, _cityMenu, _cityTrack, _cultureNo));
+                       () => PatronMenu.ForContract(this, _game, Menu, _cityMenu, _cityTrack, _cultureNo))
+        {
+            DrinkList = () => [.. Drinks.Zip(DrinkNames, (drink, row) => (drink, row, DrinkNameOf(drink)))],
+            ShowCityOnMap = (owner, city) => (Owner as WorldMapWindow)?.ShowCityOnMap(owner, city),
+        };
 
     /// <summary>
     /// 손님과 이야기하는 동안 시설 명령 창을 감춘다.
@@ -3005,6 +3063,20 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
         Close();
     }
 
+    /// <summary>
+    /// 걸어갈 자동이동을 골랐을 때 — 성문의 「탐험을 떠난다」처럼 나선다. 떠났으면 참. 관문(맡겨 둔 배 · 선원 없음)은 그대로 거치고,
+    /// 떠나겠느냐는 물음은 이미 목적지를 골랐으니 안 묻는다(<see cref="SailNow"/> 와 같다).
+    /// </summary>
+    internal bool WalkNow()
+    {
+        if (!CanExplore(GateCode)) return false;
+        Explored = true;
+        _player.ClearSulks();
+        _gateway = null;
+        Close();
+        return true;
+    }
+
     /// <summary>화면 밖 시험 — 묻지 않고 성문으로 나선다(<see cref="ITownScreen.Explore"/> 의 끝과 같다).</summary>
     internal void ExploreForTest()
     {
@@ -3015,6 +3087,13 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
 
     /// <summary>화면 밖 시험(<c>CDS_DIALOG=patrons:…:city</c>) — 도시 커맨드 「후원자 정보」처럼 스폰서 일람을 이 창 위에 낸다.</summary>
     internal void ShowPatronsForTest() => Patrons.ShowPatrons();
+
+    /// <summary>화면 밖 시험 — 술집에 들어 인사를 듣고 「정보를 듣는다」를 누른 것처럼.</summary>
+    internal void HearInfoForTest()
+    {
+        Guests.Greet();
+        Guests.HearInfo();
+    }
 
     void ITownScreen.ShowComment(int buildingCode) => ShowComment(buildingCode);
 

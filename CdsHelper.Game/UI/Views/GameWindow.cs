@@ -90,6 +90,9 @@ public class GameWindow : Window
         return BoxOver(owner) is { } beside && beside != window ? beside : null;
     }
 
+    /// <summary>그 창 위에 상자가 떠 있어 손을 안 받는지.</summary>
+    internal static bool Blocked(Window window) => BoxBlocking(window) != null;
+
     /// <summary>
     /// 상자 밑에 깔린 창에 온 글쇠는 <b>상자에게 넘긴다</b>.
     /// </summary>
@@ -154,7 +157,7 @@ public class GameWindow : Window
     /// </summary>
     private static void OnOtherWindowKey(object sender, KeyEventArgs e)
     {
-        if (sender is not (FleetLabelWindow or SkillOverlayWindow or SeaQuickButton or SeaDaysBadge)) return;
+        if (sender is not (FleetLabelWindow or SkillOverlayWindow or SeaQuickButton or QuestButton or SeaDaysBadge)) return;
         var window = (Window)sender;
         OnAnyKey(Alive(window.Owner) ?? window, e);
     }
@@ -266,6 +269,13 @@ public class GameWindow : Window
         {
             WorldMapWindow.Current?.CargoByKey(window);
             e.Handled = true;
+            return;
+        }
+
+        if (e.Key == KeyOf(Local.Settings.GameSettings.QuestKey, Key.Q))
+        {
+            WorldMapWindow.Current?.QuestByKey(window);
+            e.Handled = true;
         }
     }
 
@@ -341,6 +351,9 @@ public class GameWindow : Window
         var shield = Shield.Raise(owner);
         Closed += Stop;
         if (owner != null) owner.Closed += Stop;   // 주인이 먼저 닫히면 같이 나온다
+        // 딴 앱에 갔다 돌아오면 주인 창만 앞에 서고 상자는 그 뒤에 묻힐 수 있다 — 도로 올린다(버그 리포트 #167).
+        void Front(object? sender, EventArgs e) => RaiseOver(owner!);
+        if (owner != null) owner.Activated += Front;
 
         // 주인 창에 온 손·글쇠를 이 상자가 막고 받는다(OnKeyUnderBox · OnMouseUnderBox).
         GameWindow? under = null;
@@ -359,7 +372,7 @@ public class GameWindow : Window
         finally
         {
             Closed -= Stop;
-            if (owner != null) owner.Closed -= Stop;
+            if (owner != null) { owner.Closed -= Stop; owner.Activated -= Front; }
             if (owner != null)
             {
                 if (under != null) Boxes[owner] = under; else Boxes.Remove(owner);
@@ -370,9 +383,99 @@ public class GameWindow : Window
             // 알아서 주인을 잡아 주지 않는다 — 그냥 두면 Z 차례상 다음 창, 곧 딴 앱
             // 창으로 초점이 넘어간다.
             if (owner is { IsVisible: true }) owner.Activate();
+            if (_wasFront && Behind(this, owner) is { } back) Local.Helpers.FocusWatch.HoldInApp(back);
         }
         return _result;
     }
+
+    /// <summary>닫히는 중인지 — 닫히며 주인 창을 앞에 세울 때 이 상자를 도로 올리지 않게 한다.</summary>
+    private bool _leaving;
+
+    /// <summary>닫히기 직전에 우리 앱이 앞에 있었는지. 사람이 딴 앱으로 간 뒤면 거짓이라 빼앗아 오지 않는다.</summary>
+    private bool _wasFront;
+
+    /// <summary>
+    /// 창을 부수기 <b>전에</b> 주인 창을 앞에 세운다.
+    /// </summary>
+    /// <remarks>
+    /// 앞에 선 창을 그냥 부수면 다음에 설 창을 Windows 가 고르는데, 그것이 뒤에 있던 <b>남의 앱</b>일 때가 있다 —
+    /// 전리품 · 명성 알림을 빠르게 넘기면 크롬이나 메모장이 앞으로 나왔다(버그 리포트 #166). 그 뒤에는 우리 앱이 앞이 아니라
+    /// <see cref="ShowDialog"/> 끝의 <c>Activate</c> 도 막힌다. 아직 앞에 있을 때 미리 넘기면 그럴 틈이 없다.
+    /// 명령 창(<see cref="MenuWindow"/>) · 도시 그림 창은 진작 이렇게 했다.
+    /// </remarks>
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel) return;
+        _leaving = true;
+        _wasFront = Local.Helpers.FocusWatch.ForegroundIsOurs();
+        if (_wasFront && IsActive) Behind(this, Owner)?.Activate();
+    }
+
+    /// <summary>상자가 닫힌 뒤 앞에 설 창 — 주인이 감춰져 있으면 그 윗창으로 거슬러 간다.</summary>
+    private static Window? Behind(Window self, Window? owner)
+    {
+        for (var w = owner; w != null; w = w.Owner)
+            if (!ReferenceEquals(w, self) && w.IsVisible && Shown(w)) return w;
+        return WorldMapWindow.Current is Window map && !ReferenceEquals(map, self) && map.IsVisible && Shown(map) ? map : null;
+    }
+
+    /// <summary>주인 창이 앞에 섰다 — 그 위에 떠 있던 상자들을 차례로 도로 올리고 맨 위 상자에 글쇠를 준다.</summary>
+    /// <returns>올린 상자 수(시험용).</returns>
+    internal static int RaiseOver(Window owner)
+    {
+        int raised = 0;
+        GameWindow? top = null;
+        for (var w = owner; Boxes.TryGetValue(w, out var box); w = box)
+        {
+            if (box._leaving || !box.IsVisible) break;
+            SetWindowPos(new System.Windows.Interop.WindowInteropHelper(box).Handle, IntPtr.Zero, 0, 0, 0, 0,
+                         0x0001 | 0x0002 | 0x0010);   // NOSIZE · NOMOVE · NOACTIVATE, HWND_TOP
+            top = box;
+            raised++;
+        }
+        // 제목 줄(닫기 · 끌기)을 누르는 중이면 초점은 안 옮긴다 — 글쇠는 OnKeyUnderBox 가 넘겨준다.
+        if (top != null && Mouse.LeftButton == MouseButtonState.Released)
+            top.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                if (!top._leaving && top.IsVisible && owner.IsActive) top.Activate();
+            });
+        return raised;
+    }
+
+    /// <summary>
+    /// 떠 있는 창을 <b>앞에 선 것부터</b> 자리와 함께 적는다 — 물음창이 지도 뒤에 묻혔는지 버그 리포트에서 가리려고 싣는다(#167).
+    /// </summary>
+    internal static string OrderNote()
+    {
+        var ours = new Dictionary<IntPtr, Window>();
+        foreach (Window w in Application.Current?.Windows ?? new WindowCollection())
+            if (w.IsVisible && Shown(w)) ours[new System.Windows.Interop.WindowInteropHelper(w).Handle] = w;
+        var parts = new List<string>();
+        // 바탕화면의 맨 앞 창부터 훑는다. 훑는 사이 창이 바뀌어도 끝없이 돌지 않게 수를 묶는다.
+        IntPtr at = GetTopWindow(IntPtr.Zero);
+        for (int i = 0; at != IntPtr.Zero && i < 4000 && parts.Count < Math.Min(ours.Count, 16); i++, at = GetWindow(at, 2))
+            if (ours.TryGetValue(at, out var w))
+                parts.Add($"{w.GetType().Name}({w.Left:0},{w.Top:0} {w.ActualWidth:0}x{w.ActualHeight:0}{(w.IsActive ? " 활성" : "")}{(w.WindowState != WindowState.Normal ? $" {w.WindowState}" : "")})");
+        return string.Join(" > ", parts);
+    }
+
+    /// <summary>화면 밖 시험 — 이 상자를 주인 창 바로 뒤로 보낸다(딴 앱에 갔다 온 뒤처럼).</summary>
+    internal void BuryForTest()
+    {
+        if (Owner is { } owner)
+            SetWindowPos(new System.Windows.Interop.WindowInteropHelper(this).Handle, new System.Windows.Interop.WindowInteropHelper(owner).Handle,
+                         0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200);   // NOOWNERZORDER
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetTopWindow(IntPtr hwnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
     /// <summary>
     /// 이 상자가 내놓을 답. 넣으면 창이 닫힌다 — WPF 것과 뜻이 같다.

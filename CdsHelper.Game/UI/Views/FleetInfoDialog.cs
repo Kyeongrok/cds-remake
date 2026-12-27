@@ -156,7 +156,7 @@ internal sealed class FleetInfoDialog : InfoDialog
     }
 
     /// <summary>함대정보 판을 연다.</summary>
-    /// <param name="coord">함대좌표에 적을 글. 도시 안이면 비워 둔다 — 「위도 ---도  경도 ---도」가 선다.</param>
+    /// <param name="coord">함대좌표에 적을 글. 육분의가 없으면 비워 둔다 — 「위도 ---도  경도 ---도」가 선다.</param>
     /// <param name="items">아이템 표. 배 정보의 선수상 이름을 여기서 낸다.</param>
     /// <param name="cargoName">교역품 한 칸의 이름 — 「%s산」 과 품목 이름(<c>0x0042E310</c>).</param>
     /// <param name="cargoInfo">짐 판에서 교역품 단추를 눌렀을 때 — 그 교역품 창(그림·분류·개체중량)을 띄운다.</param>

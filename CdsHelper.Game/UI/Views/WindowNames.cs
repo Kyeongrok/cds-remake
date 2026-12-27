@@ -42,6 +42,7 @@ public static class WindowNames
         ["FleetLabelWindow.Speed"] = "배 속도 쪽지",
         ["SkillOverlayWindow"] = "기능 · 언어 쪽지",
         ["SeaDaysBadge"] = "항해 일수",
+        ["QuestButton"] = "계약 단추",
 
         // 알림 · 물음 · 고르기
         ["ConfirmDialog"] = "알림 · 물음",
@@ -68,6 +69,7 @@ public static class WindowNames
         ["ShipInfoDialog"] = "배 정보",
         ["SeaShipInfoDialog"] = "해상 배 정보",
         ["BelongingsDialog"] = "소지품 정보",
+        ["QuestHelperDialog"] = "계약 진행",
         ["ItemInfoDialog"] = "아이템 정보",
         ["GoodsInfoDialog"] = "교역품 정보",
         ["CityInfoDialog"] = "도시 정보",

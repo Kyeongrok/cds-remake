@@ -691,7 +691,12 @@ public sealed class ListPickDialog : GameWindow
                                      describe: describe) { Owner = owner };
         if (preselect >= 0 && preselect < items.Count
             && (usable == null || preselect >= usable.Count || usable[preselect]))
+        {
             dlg.Select(preselect);
+            // 목록이 길면 고른 줄이 아래에 묻힌다 — 자리를 잡은 뒤에 굴려 보인다.
+            dlg.Loaded += (_, _) => dlg.Dispatcher.BeginInvoke(() => dlg._rows[preselect].BringIntoView(),
+                                                               System.Windows.Threading.DispatcherPriority.Loaded);
+        }
         dlg.ShowDialog();
         return dlg._picked;
     }

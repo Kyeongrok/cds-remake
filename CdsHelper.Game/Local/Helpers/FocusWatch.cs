@@ -107,6 +107,11 @@ internal static class FocusWatch
         };
     }
 
+    /// <summary>
+    /// 대화 상자가 닫힌 뒤 한 번만 되짚는다 — 상자는 잇달아 뜨고 닫히니, 늦게까지 보면 그새 알트탭한 사람을 도로 끌어온다.
+    /// </summary>
+    public static void HoldInApp(Window back) => Check(back, back, CheckMs);
+
     /// <summary>창을 부순 뒤 초점을 되짚어 보는 때(ms).</summary>
     private const int CheckMs = 120, CheckAgainMs = 450;
 

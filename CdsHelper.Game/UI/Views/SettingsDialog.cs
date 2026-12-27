@@ -177,7 +177,7 @@ public sealed class SettingsDialog : GameWindow
             Children = { Head("자동이동 모드"), Mode("속도 중시", false), Mode("최소 조타", true) },
         });
 
-        // 항로 표시 — 모드 창 「정보」 탭의 「자동항해 경로 표시」와 같은 설정이다.
+        // 항로 표시 — 모드 창 「오버레이」 탭의 「자동항해 경로 표시」와 같은 설정이다.
         var route = new CheckBox
         {
             Content = "자동항해 · 육지 자동이동을 할 때 갈 길을 지도에 그린다",
@@ -194,7 +194,7 @@ public sealed class SettingsDialog : GameWindow
             Children = { Head("항로 표시"), route },
         });
 
-        // 항로 굵기 · 짙기 — 모드 창 「정보」 탭의 것과 같은 설정이다. 끌면서 곧바로 바뀐다.
+        // 항로 굵기 · 짙기 — 모드 창 「오버레이」 탭의 것과 같은 설정이다. 끌면서 곧바로 바뀐다.
         UIElement Slide(string label, int min, int max, int step, Func<int> get, Action<int> set)
         {
             var value = new TextBlock

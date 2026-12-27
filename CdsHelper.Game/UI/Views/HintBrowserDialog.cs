@@ -2,6 +2,7 @@
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using CdsHelper.Game.Engine.Town;
 using CdsHelper.Game.Local.Helpers;
 using CdsHelper.Game.Local.Settings;
 
@@ -76,7 +77,23 @@ public sealed class HintBrowserDialog : GameWindow
         Margin = new Thickness(0, 12, 0, 0),
     };
 
-    private HintBrowserDialog(Engine.Game game, IReadOnlyList<int> ids)
+    /// <summary>출전 아래 — 이 힌트를 받아 줄 후원자의 얼굴 줄과 그 머리글(요청).</summary>
+    private readonly TextBlock _patronHead = new()
+    {
+        Foreground = GameUi.Text,
+        FontSize = 12.5,
+        Opacity = 0.75,
+        TextWrapping = TextWrapping.Wrap,
+        Margin = new Thickness(0, 14, 0, 6),
+    };
+
+    private readonly StackPanel _patrons = new() { Orientation = Orientation.Horizontal };
+
+    /// <summary>얼굴 타원의 크기와 사이, 한 줄에 서는 수 — 초상화(80x96)와 같은 비라 얼굴이 안 잘린다.</summary>
+    private const double FaceWidth = 40, FaceHeight = 48, FaceGap = 4;
+    private const int MaxFaces = 7;
+
+    private HintBrowserDialog(Engine.Game game, IReadOnlyList<int> ids, int start)
     {
         _game = game;
         _ids = ids;
@@ -102,6 +119,8 @@ public sealed class HintBrowserDialog : GameWindow
         detail.Children.Add(_facts);
         detail.Children.Add(_body);
         detail.Children.Add(_source);
+        detail.Children.Add(_patronHead);
+        detail.Children.Add(_patrons);
 
         var side = new Border
         {
@@ -144,7 +163,10 @@ public sealed class HintBrowserDialog : GameWindow
 
         KeyDown += OnKey;
         MouseRightButtonUp += (_, _) => Close();
-        Select(0);
+        Select(start);
+        // 자리를 잡기 전에는 굴림이 안 듣는다 — 뜬 뒤에 고른 줄이 보이게 한 번 더 굴린다.
+        Loaded += (_, _) => Dispatcher.BeginInvoke(() => { if (_at >= 0 && _at < _rows.Count) _rows[_at].BringIntoView(); },
+                                                   System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     /// <summary>목록 한 줄 — 왼쪽 이름, 오른쪽 갈래.</summary>
@@ -209,6 +231,8 @@ public sealed class HintBrowserDialog : GameWindow
             _facts.Text = "";
             _body.Text = "";
             _source.Text = "";
+            _patrons.Children.Clear();
+            _patronHead.Visibility = Visibility.Collapsed;
             return;
         }
 
@@ -234,6 +258,116 @@ public sealed class HintBrowserDialog : GameWindow
             // 책 이름 · 저자는 따로 번역해 잇는다 — 이은 글은 번역표에 없다.
             books.Select(b => b.Author.Length > 0 ? $"『{Lang.T(b.Title)}』 {Lang.T(b.Author)}" : $"『{Lang.T(b.Title)}』").Distinct());
         _source.Visibility = books.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowPatrons(hint);
+    }
+
+    /// <summary>
+    /// 그 힌트를 받아 줄 후원자의 얼굴을 지금 자리에서 가까운 순으로 한 줄 세운다(<see cref="PatronFinder"/>).
+    /// 커서를 올리면 이름 · 도시와 취향이 뜬다. 벌써 계약한 힌트는 줄이 없다.
+    /// </summary>
+    private void ShowPatrons(HintTable.Hint hint)
+    {
+        _patrons.Children.Clear();
+        bool contracted = _game.Player.Contract?.Hint == hint.Id;
+        _patronHead.Visibility = contracted ? Visibility.Collapsed : Visibility.Visible;
+        if (contracted) return;
+
+        var found = PatronFinder.For(_game, hint, WorldMapWindow.Current?.HereCell);
+        _patronHead.Text = PatronFinder.TooBig(_game, hint) ? "명성이 모자라 아직 후원받을 수 없는 이야기입니다"
+                         : found.Count == 0 ? "지금 후원해 줄 만한 스폰서가 없습니다"
+                         : "후원해 줄 만한 스폰서";
+        foreach (var s in found.Take(MaxFaces)) _patrons.Children.Add(Face(s, hint.Category));
+    }
+
+    /// <summary>후원자 얼굴 타원 하나. 그림을 못 읽으면 빈 타원이다.</summary>
+    private FrameworkElement Face(SponsorTable.Sponsor s, int category)
+    {
+        Brush fill = GameUi.Back;
+        if (_game.Faces?.TryGetBgra(s.Face, s.IsFemale) is { } px)
+        {
+            var art = Portraits.Bitmap(px);
+            // 초상화를 통째로 채운다 — 네모로 잘라 동그라미에 넣으니 이마와 턱이 잘렸다.
+            fill = new ImageBrush(art) { Stretch = Stretch.UniformToFill };
+            RenderOptions.SetBitmapScalingMode(fill, BitmapScalingMode.HighQuality);
+        }
+        var face = new System.Windows.Shapes.Ellipse
+        {
+            Width = FaceWidth,
+            Height = FaceHeight,
+            Margin = new Thickness(0, 0, FaceGap, 0),
+            Fill = fill,
+            Stroke = GameUi.Text,
+            StrokeThickness = 1.2,
+            ToolTip = Tip(s, category),
+        };
+        // 올리자마자 뜨고, 올려 둔 동안 안 사라진다(요청).
+        ToolTipService.SetInitialShowDelay(face, 0);
+        ToolTipService.SetShowDuration(face, int.MaxValue);
+        return face;
+    }
+
+    /// <summary>얼굴에 커서를 올리면 뜨는 말풍선 — 윗줄에 이름 · 도시, 아랫줄에 취향(지금 힌트의 갈래는 굵게). 윈도 흰 말풍선 대신 게임 판 빛깔이다(요청).</summary>
+    private ToolTip Tip(SponsorTable.Sponsor s, int category)
+    {
+        var likes = Enumerable.Range(0, Persuasion.Categories).Where(c => Persuasion.Likes(s.Tastes, c))
+                              .Select(c => (Id: c, Name: Lang.T(_game.Hints?.CategoryOf(c) ?? ""))).Where(l => l.Name.Length > 0);
+        var lines = new StackPanel();
+        lines.Children.Add(new TextBlock
+        {
+            Text = $"{Lang.T(s.Name)} · {Lang.T(_game.CityName(s.City))}",
+            Foreground = GameUi.Text,
+            FontSize = 14,
+            FontWeight = FontWeights.Bold,
+        });
+        var tastes = new TextBlock
+        {
+            Foreground = GameUi.Text,
+            FontSize = 13,
+            Opacity = 0.8,
+            Margin = new Thickness(0, 3, 0, 0),
+        };
+        tastes.Inlines.Add($"{Lang.T("취향")}: ");
+        foreach (var (id, name) in likes)
+        {
+            if (tastes.Inlines.Count > 1) tastes.Inlines.Add(" · ");
+            tastes.Inlines.Add(new System.Windows.Documents.Run(name) { FontWeight = id == category ? FontWeights.Bold : FontWeights.Normal });
+        }
+        lines.Children.Add(tastes);
+        return new ToolTip
+        {
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(0),
+            HasDropShadow = false,
+            // 커서에 글이 가리지 않게 오른쪽 아래로 띄운다(요청).
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Mouse,
+            HorizontalOffset = 16,
+            VerticalOffset = 16,
+            Content = new Border
+            {
+                Background = GameUi.Back,
+                BorderBrush = GameUi.Text,
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(10, 6, 10, 7),
+                Child = lines,
+            },
+        };
+    }
+
+    /// <summary>화면 밖 시험 — 고른 줄 번호와 이름, 그 줄이 목록 칸 안에 보이는지.</summary>
+    internal string PickedForTest()
+    {
+        double top = _rows[_at].TranslatePoint(new Point(0, 0), _scroll).Y;
+        return $"고른 줄 {_at + 1}/{_ids.Count} [{_head.Text}] · 보임 {top >= 0 && top + _rows[_at].ActualHeight <= _scroll.ActualHeight}";
+    }
+
+    /// <summary>화면 밖 시험 — 첫 얼굴의 말풍선 알맹이를 이 창 아래쪽에 붙여 보인다(말풍선은 제 창이라 사진에 안 잡힌다).</summary>
+    internal void PinTipForTest()
+    {
+        if (_patrons.Children.OfType<FrameworkElement>().FirstOrDefault()?.ToolTip is not ToolTip { Content: UIElement body } tip) return;
+        tip.Content = null;
+        _patrons.Children.Clear();   // 얼굴 뒤에 붙이면 창 끝에서 잘린다
+        _patrons.Children.Add(body);
     }
 
     private void OnKey(object sender, KeyEventArgs e)
@@ -251,14 +385,15 @@ public sealed class HintBrowserDialog : GameWindow
     /// <summary>
     /// 살아 있는 힌트를 띄운다. 없으면 원본처럼 「설득 가능한 힌트가 없습니다」.
     /// </summary>
-    public static void Show(Window owner, Engine.Game game, IReadOnlyList<int> ids)
+    /// <param name="start">처음에 골라 둘 줄.</param>
+    public static void Show(Window owner, Engine.Game game, IReadOnlyList<int> ids, int start = 0)
     {
         if (ids.Count == 0)
         {
             NoticeDialog.Show(owner, "설득 가능한 힌트가 없습니다");
             return;
         }
-        new HintBrowserDialog(game, ids) { Owner = owner }.ShowDialog();
+        new HintBrowserDialog(game, ids, start) { Owner = owner }.ShowDialog();
     }
 
     /// <summary>모드 「향상된 힌트 보기」가 켜졌는지.</summary>

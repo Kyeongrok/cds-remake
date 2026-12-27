@@ -77,6 +77,14 @@ internal sealed class LibraryMenu(Window view, Engine.Game game, int cityId, str
                            id => _game.Discoveries?.Named(_game.Player, id, _game.Player.Date) ?? _game.Player.HasFound(id));
     }
 
+    /// <summary>지금 읽으면 새 힌트를 얻는 책(서가의 파란 책)들 — 도시 그림의 표시가 본다.</summary>
+    public IReadOnlyList<string> Unread() =>
+        _game.Books is { } books
+            ? [.. new Engine.Town.LibraryReader(_game.Player, books, _buildings, Reported,
+                    id => _game.Discoveries?.Named(_game.Player, id, _game.Player.Date) ?? _game.Player.HasFound(id))
+                  .Unread(_cityId).Select(b => b.Title)]
+            : [];
+
     /// <summary>
     /// 그 힌트가 가리키는 발견물을 <b>누구든 보고까지</b> 했는지 — 펼친 책의 종이 색과 책등 색이
     /// 이것으로 갈린다(힌트 상태 <c>(+4 &amp; 3) == 3</c>, <c>0x00464C50</c> · <c>0x004716A0</c>).

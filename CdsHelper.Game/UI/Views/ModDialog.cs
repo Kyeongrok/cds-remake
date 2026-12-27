@@ -75,7 +75,7 @@ public sealed class ModDialog : GameWindow
     }
 
     /// <summary>줄 목록과 설명 칸의 너비.</summary>
-    private const double ListWidth = 290, TipWidth = 480;
+    private const double ListWidth = 290, TipWidth = 520;
 
     /// <summary>탭 판의 둘레 — 판마다 같다.</summary>
     private static readonly Thickness PageMargin = new(12, 10, 8, 4);
@@ -84,7 +84,7 @@ public sealed class ModDialog : GameWindow
 
     /// <summary>아무 줄에도 커서가 없을 때 설명 칸에 적는 글.</summary>
     private const string Greeting =
-        "원본에 없는 기능을 켜고 끄는 창입니다.\n\n「편의성」은 손을 덜어 주는 것, 「정보」는 화면에 무언가를 더 보여 주는 것, 「캐릭터」는 주인공을 만들고 부하를 거느리는 것, 「저장」은 세이브에 얽힌 것, 「일반」은 게임 규칙·소리·진행을 바꾸는 것, 「실험」은 아직 다듬는 중인 것입니다.\n\n왼쪽 줄에 커서를 올리면 여기에 설명이 뜹니다.";
+        "원본에 없는 기능을 켜고 끄는 창입니다.\n\n「편의성」은 손을 덜어 주는 것, 「정보」는 창이 얼마나 알려 줄지 고르는 것, 「오버레이」는 화면 위에 쪽지나 그림을 얹는 것, 「캐릭터」는 주인공을 만들고 부하를 거느리는 것, 「일반」은 게임 규칙·소리·진행·저장을 바꾸는 것, 「실험」은 아직 다듬는 중인 것입니다.\n\n왼쪽 줄에 커서를 올리면 여기에 설명이 뜹니다.";
 
     /// <summary>오른쪽 설명 칸의 이름 줄.</summary>
     private readonly TextBlock _tipName = new()
@@ -155,8 +155,10 @@ public sealed class ModDialog : GameWindow
         // 「권장」 — 오리지널 · 초보 · 중수 · 고수 가운데 하나를 고르면 다른 탭의 줄들이 그 묶음대로 켜지고 꺼진다. 맨 앞 탭이다.
         var preset = new StackPanel { Width = ListWidth, Margin = new Thickness(12, 10, 8, 4) };
         var general = new StackPanel { Width = ListWidth, Margin = new Thickness(12, 10, 8, 4) };
-        // 「정보」 — 화면에 쪽지·덧그림·창으로 무언가를 더 보여 주는 것만 모은다.
+        // 「정보」 — 창이 얼마나 알려 주는지(정보 등급).
         var info = new StackPanel { Width = ListWidth, Margin = new Thickness(12, 10, 8, 4) };
+        // 「오버레이」 — 지도 · 도시 화면 위에 쪽지나 덧그림으로 얹는 것(요청으로 「정보」에서 갈랐다).
+        var overlay = new StackPanel { Width = ListWidth, Margin = new Thickness(12, 10, 8, 4) };
         // 「지도」 — 위에 「세계지도」 묶음(도시락 세계지도 창과 그 위에 더하는 것), 아래에 「미니맵」 묶음(미니맵과 그 위에 찍는 표식).
         var mini = new StackPanel { Width = ListWidth, Margin = new Thickness(12, 10, 8, 4) };
         // 「고해상도」 — 지도를 키웠을 때 얹는 덧그림(바다 입체 · 질감 · 필터 · 항적 · 구름).
@@ -169,58 +171,58 @@ public sealed class ModDialog : GameWindow
         var character = new StackPanel { Width = ListWidth, Margin = new Thickness(12, 10, 8, 4) };
         // 「발견물」 — 원본 274개에 더해 넣은 발견물.
         var discovery = new StackPanel { Width = ListWidth, Margin = new Thickness(12, 10, 8, 4) };
-        // 「저장」 — 세이브를 언제 · 어디에 적는지.
-        var save = new StackPanel { Width = ListWidth, Margin = new Thickness(12, 10, 8, 4) };
         // 「실험」 — 아직 다듬는 중인 덧그림. 모양이 바뀔 수 있다.
         var lab = new StackPanel { Width = ListWidth, Margin = new Thickness(12, 10, 8, 4) };
 
 
         // 미니맵 — D 로 여는 발견물 지도를 항해·뭍 이동 중에 오른쪽 아래에 작게 띄운다.
         // 배 속도 — 바다에서 걸음마다 잰 함대 속도를 쪽지로 띄운다.
-        info.Children.Add(Toggle("배 속도", GameSettings.ShowShipSpeed, on => GameSettings.ShowShipSpeed = on,
+        overlay.Children.Add(Toggle("배 속도", GameSettings.ShowShipSpeed, on => GameSettings.ShowShipSpeed = on,
             "원본에 없는 것입니다 — 바다에 있을 때 함대 속도(바람·돛·선원으로 걸음마다 잰 값)를 지도 위 쪽지로 띄웁니다. 뭍·도시에서는 안 뜹니다. 끌어 옮길 수 있습니다.",
             images: ["ship-speed.png"]));
 
         // 접근 함대 정보 — 다가간 함대의 초상화 · 국적 · 직업 · 함대 규모.
-        info.Children.Add(Toggle("접근 함대 정보", GameSettings.FleetCard, on => GameSettings.FleetCard = on,
+        overlay.Children.Add(Toggle("접근 함대 정보", GameSettings.FleetCard, on => GameSettings.FleetCard = on,
             "원본에 없는 것입니다 — 바다에서 다른 함대에 다가가 「우호적으로 접근한다 · 습격한다 · 떠난다」를 고를 때,"
             + " 그 위에 상대의 초상화와 국적 · 직업 · 함대 규모(척수) · 무력을 띄웁니다.",
             images: ["fleet-card.png"]));
 
         // 항해 일수 — 출항한 지 며칠인지 지도 왼쪽 위 동그라미에.
-        info.Children.Add(Toggle("항해 일수", GameSettings.ShowSeaDays, on => GameSettings.ShowSeaDays = on,
+        overlay.Children.Add(Toggle("항해 일수", GameSettings.ShowSeaDays, on => GameSettings.ShowSeaDays = on,
             "원본에 없는 것입니다 — 항해 중 지도 왼쪽 위에 동그라미를 띄우고 그 안에 출항한 지 며칠이 됐는지 적습니다."
-            + " 항구에 들면 0 으로 돌아갑니다. 뭍·도시에서는 안 뜹니다."));
+            + " 항구에 들면 0 으로 돌아갑니다. 뭍·도시에서는 안 뜹니다.", images: ["sea-days.png"]));
 
         // 빠른 메뉴 — 항해 화면 오른쪽 위 단추로 함대정보 · 실린 짐을 곧바로 연다(요청).
-        info.Children.Add(Toggle("빠른 메뉴", GameSettings.SeaQuickMenu, on => GameSettings.SeaQuickMenu = on,
+        overlay.Children.Add(Toggle("빠른 메뉴", GameSettings.SeaQuickMenu, on => GameSettings.SeaQuickMenu = on,
             "원본에 없는 것입니다 — 항해 중 지도 오른쪽 위에 ☰ 단추를 띄웁니다. 누르면 「함대정보」 · 「실린 짐」을 골라"
             + " 커맨드 창을 거치지 않고 곧바로 봅니다. 보는 동안 항해는 멈춥니다. 뭍·도시에서는 안 뜹니다."
-            + " 단축키는 Ctrl+1 입니다(단축키 창에서 바꿉니다)."));
+            + " 단축키는 Ctrl+1 입니다(단축키 창에서 바꿉니다).", images: ["quick-menu.png"]));
 
         // 발견물 수 — 찾은 발견물이 전체 몇 개 가운데 몇 개인지 지도 왼쪽 아래에 띄운다.
-        info.Children.Add(Toggle("발견물 수", options.DiscoveryCountOn(), options.SetDiscoveryCount,
-            "원본에 없는 것입니다 — 도시에 들어가면 지금까지 찾은 발견물이 전체 몇 개 가운데 몇 개인지 도시 창 곁에 띄웁니다. 끌어 옮길 수 있습니다."));
+        overlay.Children.Add(Toggle("발견물 수", options.DiscoveryCountOn(), options.SetDiscoveryCount,
+            "원본에 없는 것입니다 — 도시에 들어가면 지금까지 찾은 발견물이 전체 몇 개 가운데 몇 개인지 도시 창 곁에 띄웁니다. 끌어 옮길 수 있습니다.", images: ["found-count.png"]));
 
         // 바람·해류 화살표 — 원본은 물결로만 흐름을 보인다. 개발 창에 있던 것을 여기로 옮겼다.
-        info.Children.Add(Toggle("바람·해류 화살표", options.ArrowsOn(), options.SetArrows,
-            "원본에 없는 덧그림입니다 — 바람과 해류의 방위를 지도 위에 화살표로 얹습니다."));
+        overlay.Children.Add(Toggle("바람·해류 화살표", options.ArrowsOn(), options.SetArrows,
+            "원본에 없는 덧그림입니다 — 바람과 해류의 방위를 지도 위에 화살표로 얹습니다."
+            + " 위의 노란 화살표는 바람이 불어 가는 쪽, 아래의 하늘색 화살표는 해류가 흘러가는 쪽입니다. 셀수록 짙습니다.",
+            images: ["flow-arrows.png"]));
 
-        info.Children.Add(Toggle("자동항해 경로 표시", GameSettings.ShowAutoRoute, on => GameSettings.ShowAutoRoute = on,
-            "자동항해 · 육지 자동이동을 할 때 갈 길을 지도 위에 선으로 그립니다. 끄면 선 없이 배만 움직입니다. 기본은 켜져 있습니다."));
+        overlay.Children.Add(Toggle("자동항해 경로 표시", GameSettings.ShowAutoRoute, on => GameSettings.ShowAutoRoute = on,
+            "자동항해 · 육지 자동이동을 할 때 갈 길을 지도 위에 선으로 그립니다. 끄면 선 없이 배만 움직입니다. 기본은 켜져 있습니다.", images: ["auto-route.png"]));
 
         // 항로 선 굵기 · 짙기 — 네비게이션 창의 막대와 같은 설정이다.
         {
             var widths = Enumerable.Range(0, (GameSettings.MaxAutoRouteWidth - GameSettings.MinAutoRouteWidth) / GameSettings.AutoRouteWidthStep + 1)
                                    .Select(i => GameSettings.MinAutoRouteWidth + i * GameSettings.AutoRouteWidthStep).ToList();
-            info.Children.Add(Select("항로 굵기",
+            overlay.Children.Add(Select("항로 굵기",
                 [.. widths.Select(w => w == GameSettings.DefaultAutoRouteWidth ? $"{w}% (기본)" : $"{w}%")],
                 Math.Max(0, widths.IndexOf(GameSettings.AutoRouteWidth)),
                 i => GameSettings.AutoRouteWidth = widths[i],
                 "자동항해 항로 선의 굵기입니다. 100% 가 기본 굵기입니다. 네비게이션 창에서도 바꿀 수 있습니다."));
             var opacities = Enumerable.Range(0, (GameSettings.MaxAutoRouteOpacity - GameSettings.MinAutoRouteOpacity) / GameSettings.AutoRouteOpacityStep + 1)
                                       .Select(i => GameSettings.MinAutoRouteOpacity + i * GameSettings.AutoRouteOpacityStep).ToList();
-            info.Children.Add(Select("항로 짙기",
+            overlay.Children.Add(Select("항로 짙기",
                 [.. opacities.Select(o => o == GameSettings.DefaultAutoRouteOpacity ? $"{o}% (기본)" : $"{o}%")],
                 Math.Max(0, opacities.IndexOf(GameSettings.AutoRouteOpacity)),
                 i => GameSettings.AutoRouteOpacity = opacities[i],
@@ -316,23 +318,36 @@ public sealed class ModDialog : GameWindow
             on => GameSettings.MenuFollowsMouse = on,
             "메뉴 · 예/아니오에서 마우스 커서를 올린 항목으로 선택이 옮겨 갑니다. 끄면 방향키로만 옮기고, 마우스는 누를 때만 씁니다."));
 
+        // 계약 진행 보기 — 단축키로 여는 창(요청). 늘 떠 있는 쪽지였다가 불편해 바꿨다.
+        discovery.Children.Add(Toggle("계약 진행 보기", GameSettings.ShowQuestHelper,
+            on => GameSettings.ShowQuestHelper = on,
+            "Q 를 누르면 어느 후원자와 어떤 계약을 맺었는지, 기한이 며칠 남았는지, 술집에서 「정보를 듣는다」로"
+            + " 무슨 이야기를 들었는지 창으로 보여 줍니다. 도시 · 바다 · 육지에서 모두 열 수 있고, 다시 누르면 닫힙니다. 켜 두면 지도 왼쪽 아래에 「계약 (Q)」 단추가 떠, 눌러서도 엽니다."
+            + " 글쇠는 단축키 창에서 바꿉니다.",
+            images: ["quest-button.png", "quest-helper.png"]));
+
+        // 읽을 책 — 도서관에 지금 읽으면 힌트를 얻는 책(파란 책)이 있으면 도시 그림에 알린다(요청).
+        overlay.Children.Add(Toggle("읽을 책 표시", GameSettings.ShowBookMark,
+            on => GameSettings.ShowBookMark = on,
+            "도서관에 지금 읽으면 새 힌트를 얻는 책(파란 책)이 있으면, 도시 그림의 도서관 왼쪽 위에 빨간 점을 띄웁니다. 다 읽으면 사라집니다.", images: ["book-mark.png"]));
+
         // 계약 힌트 — 기능·언어 쪽지 위에 현재 계약의 힌트 이름을 띄운다.
-        info.Children.Add(Toggle("현재 계약 힌트", GameSettings.ShowContractHintOverlay,
+        overlay.Children.Add(Toggle("현재 계약 힌트", GameSettings.ShowContractHintOverlay,
             on => GameSettings.ShowContractHintOverlay = on,
-            "도시에 들어가면 현재 계약을 맺은 힌트 이름을 기능·언어 쪽지 위에 띄웁니다."));
+            "도시에 들어가면 현재 계약을 맺은 힌트 이름을 기능·언어 쪽지 위에 띄웁니다.", images: ["contract-hint.png"]));
 
-        info.Children.Add(Toggle("현재 함대 선박 이름", GameSettings.ShowFleetOverlay,
+        overlay.Children.Add(Toggle("현재 함대 선박 이름", GameSettings.ShowFleetOverlay,
             on => GameSettings.ShowFleetOverlay = on,
-            "도시에 들어가면 현재 함대의 선박 이름과 선체를 도시 창 옆에 띄웁니다."));
+            "도시에 들어가면 현재 함대의 선박 이름과 선체를 도시 창 옆에 띄웁니다.", images: ["fleet-names.png"]));
 
-        info.Children.Add(Toggle("현재 힌트 목록", GameSettings.ShowHintOverlay,
+        overlay.Children.Add(Toggle("현재 힌트 목록", GameSettings.ShowHintOverlay,
             on => GameSettings.ShowHintOverlay = on,
-            "현재 남아 있는 힌트를 최대 10개까지 함대 선박 이름 아래에 띄웁니다."));
+            "현재 남아 있는 힌트를 최대 10개까지 함대 선박 이름 아래에 띄웁니다.", images: ["hint-list.png"]));
 
         // 기능·언어 — 켜 두면 도시에 들어갈 때 도시 그림 왼쪽에 쪽지로 뜬다.
-        info.Children.Add(Toggle("기능·언어", GameSettings.ShowSkillOverlay,
+        overlay.Children.Add(Toggle("기능·언어", GameSettings.ShowSkillOverlay,
             on => GameSettings.ShowSkillOverlay = on,
-            "도시에 들어가면 제독과 부하 넷의 기능·언어를 도시 그림 왼쪽에 띄웁니다. 끌어 옮기면 그 자리를 기억합니다."));
+            "도시에 들어가면 제독과 부하 넷의 기능·언어를 도시 그림 왼쪽에 띄웁니다. 끌어 옮기면 그 자리를 기억합니다.", images: ["skills.png"]));
 
         // 자동 도망 — 조우의 고르기 창을 건너뛰고 「도망」을 고른다.
         rows.Children.Add(Toggle("자동 도망", GameSettings.AutoFlee,
@@ -376,7 +391,7 @@ public sealed class ModDialog : GameWindow
         ui.Children.Add(Toggle("향상된 힌트 보기", GameSettings.HintBrowser,
             on => GameSettings.HintBrowser = on,
             "원본과 다릅니다 — 취득 힌트 일람을 왼쪽에 목록, 오른쪽에 설명으로 나란히 띄웁니다."
-            + " 줄을 누르면(↑↓ 글쇠도) 곧바로 그 힌트의 이야기가 오른쪽에 나옵니다(정보 등급 「일반」이면 등급 · 자금 · 기한도)."
+            + " 줄을 누르면(↑↓ 글쇠도) 곧바로 그 힌트의 이야기가 오른쪽에 나옵니다(정보 등급 「일반」이면 등급 · 자금 · 기한도). 이야기 아래에는 지금 그 힌트를 후원해 줄 만한 사람의 얼굴이 가까운 순으로 나옵니다."
             + " 끄면 원본처럼 고르고 결정을 눌러야 파란 판이 뜹니다.",
             images: ["hint-browser.png"]));
 
@@ -451,7 +466,7 @@ public sealed class ModDialog : GameWindow
             + " 메뉴의 「MINI GAME」에서 따로 하는 판은 그대로 할 수 있습니다."));
 
         // 발견물 지도 순간이동 — 오른쪽 단추로 짚은 바다로 함대를 옮긴다.
-        rows.Children.Add(Toggle("발견물 지도 순간이동", GameSettings.DiscoveryMapWarp, on => GameSettings.DiscoveryMapWarp = on,
+        lab.Children.Add(Toggle("발견물 지도 순간이동", GameSettings.DiscoveryMapWarp, on => GameSettings.DiscoveryMapWarp = on,
             "원본에 없는 것입니다 — 발견물 지도에서 오른쪽 단추로 짚은 자리로 함대를 바로 옮깁니다(닻을 내린 채)."
             + " 육지를 짚으면 가까운 바다로 옮기고, 가까이에 바다가 없으면 옮기지 않습니다."
             + " 배를 타고 있을 때만 되고 도시 안이나 육지에 올라 있을 때는 안 됩니다. Shift+오른쪽 단추 자동항해는 이 줄과 상관없습니다."));
@@ -535,10 +550,10 @@ public sealed class ModDialog : GameWindow
             + " 첫 화면의 「CONTINUE」가 이 파일을 엽니다. 하드코어 주인공은 자동저장하지 않습니다.");
         // 하드코어 주인공으로 하는 동안은 자동저장을 안 하므로 줄을 흐리게 둔다(켜 둔 값은 그대로).
         if (Engine.HardcoreRules.Current?.Invoke() is { Hardcore: true }) autoSave.IsEnabled = false;
-        save.Children.Add(autoSave);
+        general.Children.Add(autoSave);
 
         // 세이브 칸 고르기 — 저장할 때 열 칸 가운데 적을 칸을 고른다(요청).
-        save.Children.Add(Toggle("세이브 칸 고르기", GameSettings.SaveSlotPick,
+        general.Children.Add(Toggle("세이브 칸 고르기", GameSettings.SaveSlotPick,
             on => GameSettings.SaveSlotPick = on,
             "원본에 없는 것입니다 — 저장할 때 1~10번 칸 가운데 적을 칸을 고릅니다. 찬 칸을 고르면 겹쳐 쓸지 한 번 더 묻습니다."
             + " 고른 칸은 오래돼도 지워지지 않아, 중요한 이벤트 앞을 남겨 두고 나중에 「로드」로 다시 볼 수 있습니다."
@@ -617,7 +632,7 @@ public sealed class ModDialog : GameWindow
             + " 「본국 왕궁에서 찾는다」는 말을 듣습니다. 본국 수도 왕궁에 들면 국왕이 작위를 내립니다(향사 · 훈작사 · 기사 · 남작 · 자작 · 백작 · 후작 · 공작 · 대공)."
             + " 작위마다 패시브 혜택이 붙고 쌓입니다 — "
             + string.Join(", ", Engine.Town.Passives.All.Where(p => p.Rank > 0).Select(p => $"{Engine.Town.Nobility.Names[p.Rank]}: {p.Name}"))
-            + $", {Engine.Town.Nobility.Names[Engine.Town.Nobility.MaxRank]}: {Engine.Town.Nobility.GrandPerk}(말을 몰라도 어느 도시에서나 언어 1 로 대화합니다)."
+            + $", {Engine.Town.Nobility.Names[Engine.Town.Nobility.MaxRank]}: {Engine.Town.Nobility.GrandPerk}. 언어가 1 오르는 것이 아닙니다."
             + " 패시브는 도구 앱 「요소 → 패시브」에서 만들고 고칩니다."
             + " 자택 「보관」 창의 「넓히기」로 향사 · 기사부터 공작까지 작위 하나마다 한 번, 보관함을 20칸 넓힙니다(k 번째 넓히기는 금화 k x 10만닢 — 공작이면 239칸, 훈작사는 넓히기가 없습니다)."
             + " 넓히기마다 먼저 조합 「의뢰」로 목재 100통을 실어 와야 합니다(작위를 받으면 조합에 의뢰가 나옵니다)."
@@ -904,23 +919,23 @@ public sealed class ModDialog : GameWindow
         pages.Children.Add(rows);
         rows.Visibility = Visibility.Hidden;
         pages.Children.Add(info);
+        pages.Children.Add(overlay);
         pages.Children.Add(mini);
         pages.Children.Add(hires);
         pages.Children.Add(ui);
         pages.Children.Add(extra);
         pages.Children.Add(character);
         pages.Children.Add(discovery);
-        pages.Children.Add(save);
         pages.Children.Add(general);
         pages.Children.Add(lab);
         info.Visibility = Visibility.Hidden;
+        overlay.Visibility = Visibility.Hidden;
         mini.Visibility = Visibility.Hidden;
         hires.Visibility = Visibility.Hidden;
         ui.Visibility = Visibility.Hidden;
         extra.Visibility = Visibility.Hidden;
         character.Visibility = Visibility.Hidden;
         discovery.Visibility = Visibility.Hidden;
-        save.Visibility = Visibility.Hidden;
         lab.Visibility = Visibility.Hidden;
         general.Visibility = Visibility.Hidden;
 
@@ -939,9 +954,9 @@ public sealed class ModDialog : GameWindow
 
         var tabs = Tabs(
         [
-            ("권장", preset), ("편의성", rows), ("정보", info), ("지도", mini), ("고해상도", hires), ("UI", ui),
+            ("권장", preset), ("편의성", rows), ("정보", info), ("오버레이", overlay), ("지도", mini), ("고해상도", hires), ("UI", ui),
             ("추가 기능", extra),
-            ("캐릭터", character), ("발견물", discovery), ("저장", save), ("일반", general), ("실험", lab),
+            ("캐릭터", character), ("발견물", discovery), ("일반", general), ("실험", lab),
         ]);
         BuildSearchIndex();
 
@@ -1578,6 +1593,15 @@ public sealed class ModDialog : GameWindow
 
     /// <summary>그 줄의 설명을 오른쪽 칸에 건다. 커서가 떠나도 마지막 것을 남긴다.</summary>
     /// <param name="images">글 밑에 차례로 붙일 그림 파일 이름들(<c>asset/ui/tip/</c>). 없어도 된다.</param>
+    private readonly Dictionary<string, Action> _tipShows = [];
+
+    /// <summary>화면 밖 시험(<c>CDS_DIALOG=mod:tab:&lt;탭&gt;[:&lt;항목&gt;]</c>) — 그 탭을 누르고 그 줄에 커서를 올린 것처럼 한다.</summary>
+    internal void ShowTabForTest(string tab, string? row)
+    {
+        if (_tabs.FirstOrDefault(t => t.Name == tab).Page is { } page) SelectTab(page);
+        if (row != null && _tipShows.TryGetValue(row, out var show)) show();
+    }
+
     private void Watch(FrameworkElement row, string label, string tip, IReadOnlyList<string>? images = null)
     {
         void Show()
@@ -1589,6 +1613,7 @@ public sealed class ModDialog : GameWindow
 
         _searchText[row] = (label, tip);
         row.MouseEnter += (_, _) => Show();
+        _tipShows[label] = Show;
         row.GotKeyboardFocus += (_, _) => Show();
         row.PreviewMouseLeftButtonDown += (_, _) => Show();
     }

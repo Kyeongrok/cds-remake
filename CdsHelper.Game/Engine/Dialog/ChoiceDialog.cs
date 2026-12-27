@@ -59,7 +59,8 @@ internal sealed class ChoiceDialog : GameWindow
         MouseRightButtonUp += (_, _) => Close();
     }
 
-    private ChoiceDialog(string title, IReadOnlyList<string> rows, string? cancel, int dim, int scrollRows = 0)
+    private ChoiceDialog(string title, IReadOnlyList<string> rows, string? cancel, int dim, int scrollRows = 0,
+                         IReadOnlyList<ImageSource?>? pictures = null)
     {
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
@@ -77,7 +78,7 @@ internal sealed class ChoiceDialog : GameWindow
             // 끝 줄을 회녹색 나가기 띠로 낸다. 스폰서의 승낙/교섭이 그런 창이다.
             items.Add(new GameMenuRow(rows[i], () => { _picked = pick; Close(); },
                                       cancel == null ? BandStyle.Button : null,
-                                      Dim: i == dim));
+                                      Dim: i == dim, Picture: pictures?[i]));
         }
         if (cancel != null) items.Add(new GameMenuRow(cancel, Close));
 
@@ -105,10 +106,12 @@ internal sealed class ChoiceDialog : GameWindow
     /// 자리다. 둘은 한 덩이로 주인 창 가운데에 앉는다.
     /// </param>
     /// <param name="scrollRows">줄(나가기 줄 포함)이 이보다 많으면 이만큼만 보이고 굴린다(<see cref="GameMenu"/>). 0 이면 안 굴린다.</param>
+    /// <param name="pictures">줄마다 왼쪽에 세울 그림(<paramref name="rows"/> 와 같은 수). null 이면 글만 선다.</param>
     public static int Ask(Window owner, string title, IReadOnlyList<string> rows,
-                          string? cancel = "취소", int dim = -1, Window? under = null, int scrollRows = 0)
+                          string? cancel = "취소", int dim = -1, Window? under = null, int scrollRows = 0,
+                          IReadOnlyList<ImageSource?>? pictures = null)
     {
-        var dialog = new ChoiceDialog(title, rows, cancel, dim, scrollRows) { Owner = owner };
+        var dialog = new ChoiceDialog(title, rows, cancel, dim, scrollRows, pictures) { Owner = owner };
         if (under != null) GameUi.PlaceUnder(dialog, under, GameUi.RootOf(owner));
         dialog.ShowDialog();
         return dialog._picked;

@@ -248,9 +248,28 @@
         "Zodiac": 0,
         "Wealth": 500000,
         "Retire": 0
+      },
+      {
+        "Index": 94,
+        "Name": "정덕제",
+        "Face": 9018,
+        "IsFemale": false,
+        "JobCode": 14,
+        "Eye": 80,
+        "Closeness": 65,
+        "Tastes": 196,
+        "Nation": 69,
+        "Blood": 1,
+        "Languages": 160,
+        "City": 188,
+        "Building": 2,
+        "Appear": 25,
+        "Zodiac": 7,
+        "Wealth": 900000,
+        "Retire": 1521
       }
     ]
   },
   "Source": "더한 후원자",
-  "Version": 16
+  "Version": 17
 }

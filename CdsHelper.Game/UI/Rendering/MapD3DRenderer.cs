@@ -1265,6 +1265,15 @@ public sealed unsafe class MapD3DRenderer : IDisposable
     /// <summary>그래픽 카드 대신 소프트웨어 장치(WARP)로 열었는지.</summary>
     public bool Software { get; private set; }
 
+    /// <summary>지도 셰이더를 딴 스레드에서 미리 마련한다 — 타이틀이 뜰 때 부른다.</summary>
+    public static void WarmShaders() => _ = MapShaders.Warm(ShaderSource);
+
+    private void CreateShaders(MapShaders.Code code)
+    {
+        _vs = _device.CreateVertexShader(code.Vertex);
+        _ps = _device.CreatePixelShader(code.Pixel);
+    }
+
     /// <summary>
     /// 장치와 텍스처를 올린다. <paramref name="worldData"/> 는 WORLD.CDS 원본,
     /// <paramref name="ocean"/> 은 풀어 둔 OCEAN.CDS 타일.
@@ -1287,10 +1296,10 @@ public sealed unsafe class MapD3DRenderer : IDisposable
         _ctx = ctx;
         GpuInfo.Watch(dev, Software);
 
-        var vsBlob = Compiler.Compile(ShaderSource, "VS", "map.hlsl", "vs_4_0");
-        var psBlob = Compiler.Compile(ShaderSource, "PS", "map.hlsl", "ps_4_0");
-        _vs = _device.CreateVertexShader(vsBlob.Span);
-        _ps = _device.CreatePixelShader(psBlob.Span);
+        // 컴파일은 몇 초가 걸려 타이틀이 떠 있는 동안 딴 스레드가 마련해 둔다(WarmShaders).
+        var code = MapShaders.Get(ShaderSource);
+        try { CreateShaders(code); }
+        catch (SharpGen.Runtime.SharpGenException) { CreateShaders(MapShaders.Rebuild(ShaderSource)); }   // 적어 둔 것이 안 맞으면 새로 짓는다
 
         _cb = _device.CreateBuffer((uint)Marshal.SizeOf<FrameCb>(), BindFlags.ConstantBuffer,
                                    ResourceUsage.Dynamic, CpuAccessFlags.Write);

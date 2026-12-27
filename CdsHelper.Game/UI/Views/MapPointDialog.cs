@@ -33,7 +33,7 @@ internal sealed class MapPointDialog : GameWindow
     private bool _closing;
 
     private MapPointDialog(IReadOnlyList<string> names, string title, double rowWidth,
-                           IReadOnlyList<bool>? enabled = null)
+                           IReadOnlyList<bool>? enabled = null, IReadOnlyList<bool>? marked = null)
     {
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
@@ -50,7 +50,7 @@ internal sealed class MapPointDialog : GameWindow
             var button = new GameButton(names[i], on ? () => { _picked = pick; Close(); } : null,
                                         BandStyle.Button, rowWidth);
             button.Margin = new Thickness(0, 1, 0, 1);
-            rows.Children.Add(button);
+            rows.Children.Add(marked != null && i < marked.Count && marked[i] ? Marked(button) : button);
         }
 
         var scroller = GameUi.Scroller(rows, RowsShown * RowHeight);
@@ -88,11 +88,32 @@ internal sealed class MapPointDialog : GameWindow
         Deactivated += (_, _) => { if (!_closing) Close(); };
     }
 
+    /// <summary>줄 오른쪽 끝에 ✓ 표시를 얹는다 — 벌써 들은 줄. 누르는 것은 밑의 단추가 그대로 받는다.</summary>
+    private static Grid Marked(GameButton button)
+    {
+        var row = new Grid();
+        row.Children.Add(button);
+        row.Children.Add(new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M0,5 L4,9 L11,0"),
+            Stroke = new SolidColorBrush(Color.FromRgb(80, 56, 36)),   // 단추 테의 갈색
+            StrokeThickness = 2.4,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0),
+            IsHitTestVisible = false,
+        });
+        return row;
+    }
+
+    /// <summary>화면 밖 시험 — 그 줄을 누른 것처럼.</summary>
+    internal void PressForTest(int row) { _picked = row; Close(); }
+
     /// <summary>줄 하나의 너비. 도시 이름이 붙은 긴 줄까지 들어가게 잡는다.</summary>
     public const double RowWidth = 340;
 
-    /// <summary>도시 이름만 들어가면 되는 좁은 줄(항구 "마을정보").</summary>
-    public const double NarrowWidth = 168;
+    /// <summary>도시 이름과 ✓ 만 들어가면 되는 좁은 줄(항구 "마을정보").</summary>
+    public const double NarrowWidth = 180;
 
     /// <summary>
     /// 이름만 늘어놓는 차림표(타이틀의 「미니 게임」)의 줄 너비.
@@ -109,13 +130,15 @@ internal sealed class MapPointDialog : GameWindow
     /// <param name="title">제목 줄. 미니 게임 고르기처럼 다른 데서도 쓴다. 비우면 제목 띠가 없다.</param>
     /// <param name="rowWidth">줄 하나의 너비. 짧은 이름만 늘어놓을 때는 좁힌다.</param>
     /// <param name="enabled">줄마다 누를 수 있는지. 없으면 다 된다 — 안 되는 줄은 흐리게 선다.</param>
+    /// <param name="marked">줄마다 ✓ 를 달지(「마을정보」의 벌써 들은 마을). 없으면 안 단다.</param>
     public static int Ask(Window owner, IReadOnlyList<string> names,
                           string title = "어디로 들어 가시겠습니까?",
-                          double rowWidth = RowWidth, IReadOnlyList<bool>? enabled = null)
+                          double rowWidth = RowWidth, IReadOnlyList<bool>? enabled = null,
+                          IReadOnlyList<bool>? marked = null)
     {
         if (names.Count == 0) return -1;
 
-        var dialog = new MapPointDialog(names, title, rowWidth, enabled) { Owner = owner };
+        var dialog = new MapPointDialog(names, title, rowWidth, enabled, marked) { Owner = owner };
         dialog.ShowDialog();
         return dialog._picked;
     }

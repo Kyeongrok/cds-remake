@@ -37,7 +37,7 @@ public static class Nobility
     public const int GrandTongue = 1;
 
     /// <summary>대공 혜택의 이름 — 패시브 표 밖의 혜택이라 작위 창에 따로 적는다.</summary>
-    public const string GrandPerk = "모든 도시에서 언어 1";
+    public const string GrandPerk = "안 배운 언어도 1로 통역";
 
     /// <summary>작위마다 넘어야 할 누적 공적. 대본 「작위」의 조건과 같은 값이다.</summary>
     /// <remarks>대공은 향사를 더할 때 옛 대공 문턱(5000)의 두 배로 올렸다가 7000 으로 낮췄다(요청).</remarks>

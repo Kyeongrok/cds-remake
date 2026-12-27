@@ -38,6 +38,7 @@ public sealed class ShortcutDialog : GameWindow
         general.Children.Add(Row("플레이어 정보", GameSettings.PlayerKey, key => GameSettings.PlayerKey = key));
         general.Children.Add(Row("후원자 정보", GameSettings.PatronKey, key => GameSettings.PatronKey = key));
         general.Children.Add(Row("매입 정보", GameSettings.CargoKey, key => GameSettings.CargoKey = key));
+        general.Children.Add(Row("계약 진행", GameSettings.QuestKey, key => GameSettings.QuestKey = key));
         // 빠른 메뉴는 조합 글쇠(Ctrl · Shift · Alt + 글쇠)를 받는다 — 기본 Ctrl+1(요청).
         general.Children.Add(Row("빠른 메뉴", GameSettings.QuickKey, key => GameSettings.QuickKey = key, combo: true));
         general.Children.Add(Note("각 칸을 누른 뒤 지정할 글쇠를 누르십시오."));
@@ -197,7 +198,7 @@ public sealed class ShortcutDialog : GameWindow
     /// 칸에 보일 글쇠 이름 — 숫자 줄 글쇠는 WPF 이름(「D1」) 대신 숫자(「1」)로 보인다. 「Ctrl+D1」로 보여 릴리즈 노트의
     /// 「Ctrl+1」과 달라 헷갈렸다(버그 리포트 #75). 적는 값은 그대로 WPF 이름이다.
     /// </summary>
-    private static string Pretty(string key) =>
+    internal static string Pretty(string key) =>
         System.Text.RegularExpressions.Regex.Replace(key ?? "", @"(?<=^|\+)D(\d)$", "$1");
 
     public static void Show(Window owner)

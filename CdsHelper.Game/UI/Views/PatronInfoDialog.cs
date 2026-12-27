@@ -123,7 +123,8 @@ public sealed class PatronInfoDialog : GameWindow
         }
 
         Put(board, LineX, LineTop + LineGap * 0, $"이름  {name}");
-        Put(board, LineX, LineTop + LineGap * 1, $"국적  {patron.Nationality}");
+        // 「명」 한 글자는 일본어 표에서 「名」이라 나라 이름으로 풀어 적는다.
+        Put(board, LineX, LineTop + LineGap * 1, $"국적  {(patron.Nationality == "명" ? "명나라" : patron.Nationality)}");
         Put(board, LineX, LineTop + LineGap * 2, $"도시  {patron.City}");
         Put(board, LineX, LineTop + LineGap * 3, $"직업  {Pad(job, 10)} 권력  {patron.Power}");
         Put(board, LineX, LineTop + LineGap * 4, $"친밀도 {closeness,4}");

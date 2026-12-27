@@ -17,8 +17,9 @@ namespace CdsHelper.Game.Engine.Menu;
 /// 아직 안 옮긴 자리를 목록에서 빼지 않고 그대로 두되 못 고르게 할 때 쓴다.
 /// </param>
 /// <param name="Grey">참이면 글씨만 회색이고 <b>눌리기는 한다</b> — 조건이 안 된 줄을 흐리게 보이되 누르면 까닭을 듣게 할 때 쓴다.</param>
+/// <param name="Picture">줄 왼쪽에 세울 그림 — 선물 고르기의 아이템 그림이 이것이다(요청). null 이면 글만 선다.</param>
 internal sealed record GameMenuRow(string Text, Action? Run = null, BandStyle? Style = null,
-                                   bool Dim = false, bool Grey = false);
+                                   bool Dim = false, bool Grey = false, System.Windows.Media.ImageSource? Picture = null);
 
 /// <summary>
 /// 차림표 줄 뒤로 글쇠 초점이 이어지는 것들 — 시설 화면의 <b>사진 속 사람들</b>이 이것이다.
@@ -115,7 +116,7 @@ internal sealed class GameMenu : Border
                 GameUi.FocusOnHover(button, () => Focus(at));
             }
 
-            stack.Children.Add(button);
+            stack.Children.Add(row.Picture is { } picture ? Pictured(button, picture, run) : button);
         }
 
         if (scroll)
@@ -140,6 +141,27 @@ internal sealed class GameMenu : Border
         // 키는 창에 붙는다 — 이 상자가 어느 창에 얹히든 저절로 따라가게 스스로 건다.
         Loaded += (_, _) => Listen();
         Unloaded += (_, _) => Deafen();
+    }
+
+    /// <summary>그림 한 변(글자 크기 100% 일 때).</summary>
+    private const double PictureSide = 48;
+
+    /// <summary>그림을 왼쪽에 세우고 단추를 그 오른쪽 가운데에 놓는다. 그림을 눌러도 그 줄이 골라진다.</summary>
+    private static DockPanel Pictured(GameButton button, System.Windows.Media.ImageSource picture, Action? run)
+    {
+        double side = PictureSide * GameUi.TextZoom;
+        var image = new Image { Source = picture, Width = side, Height = side, Margin = new Thickness(0, 2, 6, 2) };
+        System.Windows.Media.RenderOptions.SetBitmapScalingMode(image, System.Windows.Media.BitmapScalingMode.HighQuality);
+        if (run != null)
+        {
+            image.Cursor = Cursors.Hand;
+            // 누름도 삼킨다 — 창 끌기가 먼저 걸리면 뗌이 안 온다(GameButton 과 같다).
+            image.MouseLeftButtonDown += (_, e) => e.Handled = true;
+            image.MouseLeftButtonUp += (_, e) => { e.Handled = true; run(); };
+        }
+        button.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(image, Dock.Left);
+        return new DockPanel { Children = { image, button } };
     }
 
     // ── 키로 고르기 ────────────────────────────────────────────────────────────

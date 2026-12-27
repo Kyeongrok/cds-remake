@@ -1,4 +1,5 @@
 ﻿using CdsHelper.Game.Local.Helpers;
+using CdsHelper.Game.Local.Helpers;
 using CdsHelper.Support.Local.Models;
 
 namespace CdsHelper.Game.Engine;
@@ -139,6 +140,28 @@ public static class GameInfo
     /// </param>
     public readonly record struct ContractSheet(Contract? Contract, string HintName,
                                                 List<string> Found, List<string> Evidence);
+
+    /// <summary>「계약 진행」 창에 채울 것 — 계약 줄들과 술집에서 들은 이야기(들은 술집, 들린 말), 계약한 것을 찾았는지.</summary>
+    public sealed record QuestSheet(List<(string Name, string Value)> Rows, List<(string Tavern, string Text)> Clues, bool Done);
+
+    /// <summary>
+    /// 모드 「계약 진행 보기」 — 누구와 무슨 계약을 했고, 얼마 남았고, 술집에서 무엇을 들었는지(요청). 계약이 없으면 null.
+    /// </summary>
+    public static QuestSheet? QuestOf(Game game)
+    {
+        var sheet = ContractSheetOf(game);
+        if (sheet.Contract is not { } deal) return null;
+
+        string sponsor = game.Sponsors?.FindByName(deal.Sponsor)?.Name is { Length: > 0 } known ? known : deal.Sponsor;
+        var rows = new List<(string, string)>
+        {
+            ("힌트", HintLabel(game, deal.Hint)),
+            ("후원자", $"{Lang.T(sponsor)} ({Lang.T(deal.City)})"),
+            ("기한", $"{deal.DueOn.Year}년 {deal.DueOn.Month}월 {deal.DueOn.Day}일 ({deal.DaysLeftOn(game.Player.Date)}일 남음)"),
+        };
+        if (sheet.Found.Count > 0) rows.Add(("찾은 것", string.Join(", ", sheet.Found.Select(f => Lang.T(f)))));
+        return new(rows, [.. deal.Clues.Select(c => (game.CityName(c.Tavern), c.Text))], sheet.Found.Count > 0);
+    }
 
     /// <summary>계약 정보 판을 채운다.</summary>
     public static ContractSheet ContractSheetOf(Game game)

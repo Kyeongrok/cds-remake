@@ -116,6 +116,9 @@ public sealed class GameSettingsData
     /// <summary>항해 중 지도 왼쪽 위에 출항한 지 며칠인지 동그라미로 띄울지. 원본에 없어 꺼 두고 시작한다.</summary>
     public bool ShowSeaDays { get; set; }
 
+    /// <summary>커스텀 발견물 창 목록의 차례 — 0 이름 오름차순 · 1 이름 내림차순 · 2 ID 오름차순 · 3 ID 내림차순 · 4 힌트 이름 오름차순 · 5 힌트 이름 내림차순(요청).</summary>
+    public int UserDiscoverySort { get; set; }
+
     /// <summary>항해 화면 오른쪽 위에 빠른 메뉴 단추(함대정보 · 실린 짐)를 띄울지. 원본에 없는 것이라 꺼 두고 시작한다.</summary>
     public bool SeaQuickMenu { get; set; }
 
@@ -239,6 +242,9 @@ public sealed class GameSettingsData
     /// <summary>지도 왼쪽 아래에 「발견물 N / 전체」 상자를 띄울지. 게임에는 없는 것이라 꺼 두고 시작한다.</summary>
     public bool ShowDiscoveryCount { get; set; }
 
+    /// <summary>도서관에 읽을 책이 있으면 도시 그림의 도서관 왼쪽 위에 책을 띄울지. 켜 두고 시작한다(요청).</summary>
+    public bool ShowBookMark { get; set; } = true;
+
     /// <summary>저장·발견물 지도·모드 단축키(글쇠 이름). 비면 기본값을 쓴다.</summary>
     public string SaveKey { get; set; } = "V";
     public string MapKey { get; set; } = "D";
@@ -264,6 +270,7 @@ public sealed class GameSettingsData
     public string PlayerKey { get; set; } = "C";
     public string PatronKey { get; set; } = "P";
     public string CargoKey { get; set; } = "T";
+    public string QuestKey { get; set; } = "Q";
 
     /// <summary>항해 글쇠(<see cref="GameSettings.SailActions"/> 의 Id → 글쇠 이름). 안 적힌 것은 기본값이고, 빈 글이면 안 쓴다.</summary>
     public Dictionary<string, string>? SailKeys { get; set; }
@@ -300,6 +307,9 @@ public sealed class GameSettingsData
 
     /// <summary>도시에 들어가면 아직 남은 힌트 열 개를 함대 쪽지 아래에 띄울지.</summary>
     public bool ShowHintOverlay { get; set; }
+
+    /// <summary>단축키로 계약과 술집에서 들은 이야기 창을 열 수 있게 할지(계약 진행 보기). 켜 두고 시작한다(요청).</summary>
+    public bool ShowQuestHelper { get; set; } = true;
 
     /// <summary>커맨드 「정보」에 「발견물 지도」 줄을 낼지. 게임에는 없는 것이라 꺼 두고 시작한다.</summary>
     public bool ShowDiscoveryMapMenu { get; set; }
@@ -1146,6 +1156,13 @@ public static class GameSettings
         set => Set(d => d.PatronKey = value);
     }
 
+    /// <summary><b>계약 진행</b>(모드 「계약 진행 보기」) 단축키. 기본은 <c>Q</c> 다(요청).</summary>
+    public static string QuestKey
+    {
+        get => Get(d => d.QuestKey);
+        set => Set(d => d.QuestKey = value);
+    }
+
     /// <summary><b>인물정보</b> 단축키. 기본은 <c>X</c> 다.</summary>
     public static string PersonKey
     {
@@ -1291,12 +1308,33 @@ public static class GameSettings
         set => Set(d => d.ShowSeaDays = value);
     }
 
+    /// <summary>커스텀 발견물 창 목록의 차례(<see cref="GameSettingsData.UserDiscoverySort"/>).</summary>
+    public static int UserDiscoverySort
+    {
+        get => Math.Clamp(Get(d => d.UserDiscoverySort), 0, 5);
+        set => Set(d => d.UserDiscoverySort = value);
+    }
+
     /// <summary>배 중심 — 지도가 배를 늘 한가운데에 두고 실시간으로 흐른다. 모드 창에서 켜고 끈다.</summary>
     public static bool ShipCentered
     {
         get => Get(d => d.ShipCentered);
         set => Set(d => d.ShipCentered = value);
     }
+
+    /// <summary>도서관의 「읽을 책」 표시 — 모드 창에서 켜고 끈다.</summary>
+    public static bool ShowBookMark
+    {
+        get => Get(d => d.ShowBookMark);
+        set
+        {
+            Set(d => d.ShowBookMark = value);
+            ShowBookMarkChanged?.Invoke();
+        }
+    }
+
+    /// <summary><see cref="ShowBookMark"/> 가 바뀌었다 — 떠 있는 도시 창이 표시를 곧바로 내거나 걷는다.</summary>
+    public static event Action? ShowBookMarkChanged;
 
     /// <summary>발견물 수 상자 — 모드 창에서 켜고 끈다.</summary>
     public static bool ShowDiscoveryCount
@@ -1455,6 +1493,13 @@ public static class GameSettings
 
     public static event Action? ShowFleetOverlayChanged;
     public static event Action? ShowHintOverlayChanged;
+
+    /// <summary>계약 진행 보기 — 단축키(<see cref="QuestKey"/>)로 맺은 계약과 술집에서 들은 이야기 창을 연다. 모드 창에서 켜고 끈다.</summary>
+    public static bool ShowQuestHelper
+    {
+        get => Get(d => d.ShowQuestHelper);
+        set => Set(d => d.ShowQuestHelper = value);
+    }
 
     public static bool ShowFleetOverlay
     {
@@ -1850,7 +1895,7 @@ public static class GameSettings
     /// <summary>항로 선 짙기(%)의 범위 · 걸음 · 기본.</summary>
     public const int MinAutoRouteOpacity = 10, MaxAutoRouteOpacity = 100, AutoRouteOpacityStep = 10, DefaultAutoRouteOpacity = 100;
 
-    /// <summary>자동항해 항로 선 굵기(%) — 네비게이션 창 · 모드 「정보」 탭에서 고른다.</summary>
+    /// <summary>자동항해 항로 선 굵기(%) — 네비게이션 창 · 모드 「오버레이」 탭에서 고른다.</summary>
     public static int AutoRouteWidth
     {
         get => Math.Clamp(Get(d => d.AutoRouteWidth), MinAutoRouteWidth, MaxAutoRouteWidth);

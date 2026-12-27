@@ -114,13 +114,13 @@ internal static class GameSystemMenu
             string name = !string.IsNullOrEmpty(d.Name) ? d.Name
                         : $"{d.Given} {d.Family}".Trim() is { Length: > 0 } full ? full : Lang.T("이름 없는 제독");
             if (d.Hardcore == true) name += "(H)";
-            string city = string.IsNullOrEmpty(d.CityName) ? Lang.T("바다") : d.CityName;
+            string city = string.IsNullOrEmpty(d.CityName) ? Lang.T(GameSave.PlaceOf(d)) : d.CityName;
             string day = d.Date == default ? "-" : Lang.T($"{d.Date.Year}년 {d.Date.Month,2}월 {d.Date.Day,2}일");
             return Row(no, name, city, day, $"{d.SavedAt:yyyy-MM-dd HH:mm}");
         }).ToList();
 
         int at = ListPickDialog.Pick(owner, rows, Lang.T("저장할 칸"), "",
-                                     header: Row(Lang.T("칸"), Lang.T("캐릭터"), Lang.T("도시"), Lang.T("날짜"), Lang.T("저장한 시각")),
+                                     header: Row(Lang.T("칸"), Lang.T("캐릭터"), Lang.T("위치"), Lang.T("날짜"), Lang.T("저장한 시각")),
                                      listWidth: 680, preselect: 0);
         return at >= 0 && at < rows.Count ? at + 1 : 0;
     }

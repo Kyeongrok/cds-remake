@@ -23,8 +23,9 @@ public static class TalkDialog
     /// <b>게임 알림창을 그대로 쓴다</b>(<see cref="ConfirmDialog"/>) — 원본은 <b>글 길이에 맞춰 창을 늘인다</b>
     /// (칸수 = max(30, 가장 긴 줄), 너비 = 칸수 x 8 + 32, 얼굴이 서면 + 96).
     /// </remarks>
-    public static void Say(Window owner, uint[]? face, string speaker, string text) =>
-        ConfirmDialog.Tell(owner, text, speaker.Length > 0 ? speaker : null, face);
+    /// <returns>마지막에 들린 말(<see cref="ConfirmDialog.Tell"/>).</returns>
+    public static string Say(Window owner, uint[]? face, string speaker, string text, ConfirmDialog.Extra? extra = null) =>
+        ConfirmDialog.Tell(owner, text, speaker.Length > 0 ? speaker : null, face, extra: extra);
 
     /// <summary>
     /// 얼굴을 띄우고 물어본다. 고른 자리를 내고, 그냥 닫으면 -1 이다.

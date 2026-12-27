@@ -657,6 +657,21 @@ internal static class GameUi
         return top;
     }
 
+    /// <summary>말풍선을 커서에서 오른쪽 아래로 띄우는 거리.</summary>
+    private const double TipGap = 16;
+
+    /// <summary>
+    /// 이 앱의 말풍선이 모두 커서에서 조금 떨어져 뜨게 한다(요청) — 기본 자리는 큰 커서에 첫 글자가 가렸다.
+    /// </summary>
+    /// <remarks>제 자리를 따로 정한 말풍선(힌트 창 후원자 얼굴)은 그 값이 이긴다. 게임 창을 지을 때 한 번 부른다.</remarks>
+    public static void SpaceToolTips(Application app)
+    {
+        var style = new Style(typeof(ToolTip));
+        style.Setters.Add(new Setter(ToolTip.HorizontalOffsetProperty, TipGap));
+        style.Setters.Add(new Setter(ToolTip.VerticalOffsetProperty, TipGap));
+        app.Resources[typeof(ToolTip)] = style;
+    }
+
     public static void EnableDrag(Window window, UIElement handle)
     {
         handle.MouseLeftButtonDown += (_, _) =>
@@ -1686,6 +1701,9 @@ internal static class GameUi
         /// <summary>묶음의 칸 — 초점을 켜고 끄는 손과 누를 때의 손. 게임 단추가 아닌 것(대항해시대2 단추)도 든다.</summary>
         private readonly List<(Action<bool> Focused, Action? Run)> _items = [];
         private int _index = -1;
+
+        /// <summary>묶음에 든 칸 수.</summary>
+        public int Count => _items.Count;
 
         /// <summary>단추 하나를 만들어 묶음에 넣는다.</summary>
         public GameButton Add(string text, Action run, double width = 110)

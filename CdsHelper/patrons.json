@@ -2348,5 +2348,30 @@
     "wealth": 500000,
     "power": "B",
     "note": "원본에 없는 후원자 — 조선 11대 임금 중종(1488~1544, 재위 1506~1544). 성종의 아들로, 1506년 반정으로 연산군의 뒤를 이었다. 조광조를 등용해 유교 정치를 펴려 했고, 1530년 『신증동국여지승람』을 펴냈다. 게임에서는 1506년부터 경복궁에 앉고 물러나지 않는다. 얼굴은 조선 임금 차림(익선관 · 붉은 곤룡포)을 그려 넣은 그림(asset/face/male-9017.png)."
+  },
+  {
+    "id": 94,
+    "name": "정덕제",
+    "nationality": "명",
+    "city": "북경",
+    "supportRate": "65%",
+    "discernment": 80,
+    "occupation": "국왕",
+    "appearYear": 1505,
+    "retireYear": 1521,
+    "preferences": {
+      "geography": false,
+      "treasure": true,
+      "tradeGoods": false,
+      "creature": true,
+      "history": false,
+      "religion": false,
+      "superstition": false,
+      "ethnicity": true
+    },
+    "fame": 8000,
+    "wealth": 900000,
+    "power": "A",
+    "note": "원본에 없는 후원자 — 명나라 10대 황제 정덕제 주후조(1491~1521, 재위 1505~1521). 표범 같은 맹수를 기르는 「표방」을 짓고 그곳에서 지냈고, 외국의 말과 풍속에 관심이 많아 아랍어 이름까지 지었다. 게임에서는 1505년부터 북경 자금성에 앉고 1521년에 물러난다. 얼굴은 명나라 황제 차림을 그려 넣은 그림(asset/face/male-9018.png)."
   }
 ]

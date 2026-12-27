@@ -689,13 +689,15 @@ internal sealed class HarborMenu(Window view, Engine.Game game, GameMenuHost men
         var names = towns.Select(_game.CityName).ToList();
         while (_player.Gold >= fee)
         {
-            int pick = MapPointDialog.Ask(owner, names, "마을정보", MapPointDialog.NarrowWidth);
+            int pick = MapPointDialog.Ask(owner, names, "마을정보", MapPointDialog.NarrowWidth,
+                                          marked: [.. towns.Select(_player.HeardCities.Contains)]);
             if (pick < 0) return;
 
             _player.Pay(fee);
             // 값을 치르고 들은 마을은 아는 도시가 된다(요청) — 세계지도 · 발견물 지도에 뜨고, 도시정보로 내륙 도시를 알 때와 같다.
             // 원본은 항해 중 시야(0x0048D98F)로만 알았다.
             _player.Know(towns[pick]);
+            _player.HearOfCity(towns[pick]);   // 다음부터 목록에 표시가 선다(요청)
             ConfirmDialog.Tell(owner, WhereIs(towns[pick]), face: face);
         }
 

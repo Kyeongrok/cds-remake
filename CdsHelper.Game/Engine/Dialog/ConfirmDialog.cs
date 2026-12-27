@@ -63,7 +63,7 @@ public sealed class ConfirmDialog : GameWindow
     }
 
     private ConfirmDialog(string text, string? title, bool yesNo, uint[]? face,
-                          double indent, bool bare = false)
+                          double indent, bool bare = false, Extra? extra = null)
     {
         // 일본어로 켰으면 글 통째로 번역표에서 찾아 바꾼다(줄을 가르기 전에) — 대사 · 알림이 다 이 창을 지난다.
         text = Lang.T(text);
@@ -99,7 +99,9 @@ public sealed class ConfirmDialog : GameWindow
             // 대항해시대2 단추 — 크림 띠 안에 판을 늘어놓는다(그림 없이 WPF 로 그린다).
             var plaques = yesNo
                 ? new[] { Dh2Plaque("YES", () => { DialogResult = true; }), Dh2Plaque("NO", () => { DialogResult = false; }) }
-                : new[] { Dh2Plaque("확인", () => { DialogResult = true; }) };
+                : extra != null
+                    ? new[] { Dh2Plaque("확인", () => { DialogResult = true; }), Dh2Plaque(extra.Label, () => extra.Run(this)) }
+                    : new[] { Dh2Plaque("확인", () => { DialogResult = true; }) };
             buttons.Height = double.NaN;
             buttons.Children.Add(Dh2Style.PlaqueBar(plaques));
         }
@@ -119,6 +121,13 @@ public sealed class ConfirmDialog : GameWindow
             var ok = _focus.Add("확인", () => { DialogResult = true; }, ButtonWidth);
             ok.Height = ButtonHeight;
             buttons.Children.Add(ok);
+            if (extra != null)
+            {
+                var more = _focus.Add(extra.Label, () => extra.Run(this), ExtraWidth);
+                more.Height = ButtonHeight;
+                more.Margin = new Thickness(ButtonGap, 0, 0, 0);
+                buttons.Children.Add(more);
+            }
         }
 
         // 글이 길면 창도 그만큼 넓어진다 — 원본처럼 8점 칸으로 세되 서른 칸 밑으로는 안 줄인다.
@@ -418,6 +427,19 @@ public sealed class ConfirmDialog : GameWindow
     }
 
     /// <summary>
+    /// 「확인」 옆에 하나 더 다는 단추 — 눌러도 창은 안 닫힌다. 말이 뭉개져 <paramref name="Needs"/>(도시 이름 따위)가
+    /// 온전히 안 들리면 안 단다.
+    /// </summary>
+    public sealed record Extra(string Label, string Needs, Action<Window> Run)
+    {
+        internal bool HeardIn(string text) =>
+            text.Contains(Needs, StringComparison.Ordinal) || Lang.T(text).Contains(Lang.T(Needs), StringComparison.Ordinal);
+    }
+
+    /// <summary>덧붙인 단추의 폭 — 「세계지도를 본다」가 들어간다.</summary>
+    private const double ExtraWidth = 144;
+
+    /// <summary>
     /// 한 마디 알리고 확인만 받는다 — 게임 물음창의 <b>종류 0</b> 이다.
     /// </summary>
     /// <param name="under">
@@ -425,9 +447,10 @@ public sealed class ConfirmDialog : GameWindow
     /// 자리(<see cref="HintDetailDialog"/>)가 그렇다 — 안 주면 여느 때처럼 주인 창
     /// 가운데다. 이때 둘은 <b>한 덩이로 게임 창 가운데</b>에 앉는다.
     /// </param>
-    public static void Tell(Window owner, string text, string? title = null,
+    /// <returns>마지막에 들린 말 — 뭉개졌으면 뭉개진 말, 통역이 옮겼으면 옮긴 말이다.</returns>
+    public static string Tell(Window owner, string text, string? title = null,
                             uint[]? face = null, double indent = 0, Window? under = null,
-                            Action<Window>? place = null)
+                            Action<Window>? place = null, Extra? extra = null)
     {
         // 시설 주인의 말은 말 수준만큼 뭉개 들린다 — 원본은 얼굴 대사 창이 뭉갠다(0x00478280 → 0x004780E0).
         string? relay = null;
@@ -436,7 +459,9 @@ public sealed class ConfirmDialog : GameWindow
         {
             (text, relayFace, relay) = got;
         }
-        var box = new ConfirmDialog(text, title, yesNo: false, face, indent) { Owner = owner };
+        // 옮겨 줄 사람이 있으면 단추는 옮긴 말 쪽에 단다.
+        var box = new ConfirmDialog(text, title, yesNo: false, face, indent,
+                                    extra: relay == null && extra?.HeardIn(text) == true ? extra : null) { Owner = owner };
         if (under != null) GameUi.PlaceUnder(box, under, GameUi.RootOf(owner));
         if (place != null)
         {
@@ -447,6 +472,6 @@ public sealed class ConfirmDialog : GameWindow
         }
         box.ShowDialog();
         // 부관 · 통역이 더 잘 알아들으면 원문을 옮겨 준다(0x004692E0).
-        if (relay != null) Tell(owner, relay, title, relayFace);
+        return relay != null ? Tell(owner, relay, title, relayFace, extra: extra) : text;
     }
 }

@@ -83,7 +83,9 @@ public sealed class MateRosterDialog : GameWindow
         Background = GameUi.Back;
 
         // 두 줄을 눌러 자리를 맞바꾼다. 자료를 바꾸는 것은 여기 몫이라 바뀐 뒤에 다시 그린다.
-        _list = new GameList(Columns, Cells, Player.MaxMates) { Pick = GameListPick.Swap };
+        _list = new GameList(Columns, Cells, Player.MaxMates, lead: _game != null ? Face : null,
+                             under: _game != null ? Stats : null, underLeft: 94,
+                             underHead: _game != null ? JobOf : null) { Pick = GameListPick.Swap };
         _list.Swapped += (a, b) => { _player.SwapMates(a, b); _list.Refresh(); };
         if (_game != null) _list.RowRightClicked += AskInfo;
 
@@ -127,6 +129,38 @@ public sealed class MateRosterDialog : GameWindow
 
         KeyDown += (_, e) => { if (e.Key is Key.Escape) Cancel(); };
     }
+
+    /// <summary>줄 앞에 세우는 초상화 — 얼굴 조각(80x96)의 반이다(요청, 원본에는 이름뿐이다). 빈 자리는 칸만 비워 둔다.</summary>
+    private FrameworkElement Face(int slot)
+    {
+        var box = new Border
+        {
+            Width = 42,
+            Height = 50,
+            Margin = new Thickness(4, 1, 0, 1),
+            BorderBrush = GameUi.ItemEdge,
+            BorderThickness = new Thickness(1),
+        };
+        if (_player.MateAt(slot).Length > 0 && _game?.MateInfoAt(slot) is { } mate && _game.MateFace(mate) is { } face)
+        {
+            var image = new Image { Source = Portraits.Bitmap(face), Width = 40, Height = 48 };
+            System.Windows.Media.RenderOptions.SetBitmapScalingMode(image, System.Windows.Media.BitmapScalingMode.HighQuality);
+            box.Child = image;
+        }
+        return box;
+    }
+
+    /// <summary>이름 밑에 적는 능력치 한 줄 — 인물정보 판과 같은 네 가지, 같은 값이다(요청). 빈 자리는 안 적는다.</summary>
+    private string Stats(int slot)
+    {
+        if (_player.MateAt(slot).Length == 0 || _game?.MateInfoAt(slot) is not { } who) return "";
+        return string.Join("  ", new[] { ("체력", who.Body), ("지력", who.Mind), ("무력", who.Might), ("매력", who.Charm) }
+            .Select(s => $"{Lang.T(s.Item1)}{Ability.Display(s.Item2)}"));
+    }
+
+    /// <summary>자리 이름 밑에 적는 직업 — 인물정보 판과 같은 이름이다(요청). 빈 자리는 안 적는다.</summary>
+    private string JobOf(int slot) =>
+        _player.MateAt(slot).Length > 0 && _game?.MateInfoAt(slot) is { } who ? Lang.T(Engine.GameInfo.SheetOf(_game, who).Job) : "";
 
     /// <summary>줄 하나의 칸 글자 — 자리 · 콜론 · 사람. 빈 자리는 이름을 비운다.</summary>
     private IReadOnlyList<string> Cells(int slot) =>

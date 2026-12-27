@@ -1059,7 +1059,7 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
         if (_game.Items is not { } table || !GiftSlots(out var slots, out var names)) return false;
 
         NoticeDialog.Show(_view, "무엇을 보내시겠습니까?");
-        int at = ChoiceDialog.Ask(_view, "선물 선택", names);
+        int at = PickGift(_view, _game, slots, names);
         if (at < 0 || at >= slots.Count) return false;
 
         int price = table.Find(slots[at])?.BuyList ?? 0;
@@ -1071,6 +1071,11 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
         TalkDialog.Say(_view, face, "", Heard(her, Barmaids.GiftWord(_player.LikingOf(her.Id))));
         return true;
     }
+
+    /// <summary>선물 고르기 창 — 줄 왼쪽에 아이템 그림을 세운다(요청). 그림이 없는 아이템은 글만 선다.</summary>
+    internal static int PickGift(Window owner, Engine.Game game, IReadOnlyList<int> slots, IReadOnlyList<string> names) =>
+        ChoiceDialog.Ask(owner, "선물 선택", names, scrollRows: 10,
+                         pictures: [.. slots.Select(id => game.Items?.Find(id) is { } item ? game.ItemPictures?.TryGetImage(item.Pic) : null)]);
 
     /// <summary>
     /// 「이야기한다」(<c>0x00466950</c>) — 반은 그녀가 <b>제 취향</b>을 말하고(<c>0x004A3130</c>), 반은 잡담이다.
@@ -2393,12 +2398,43 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
     /// 원본은 주인의 성미 여덟째 칸이 1 이상이면 술을 안 사도 말해 주는데(<c>0x0042F8F8</c>), 주인
     /// 성미를 셀 값(화자 객체 <c>+0x18</c>)을 아직 못 밝혀 옮기지 않았다.
     /// </remarks>
-    public void HearInfo() => Alone(() =>
+    public void HearInfo()
+    {
+        _leaveAfter = false;
+        Alone(() =>
+        {
+            Tell();
+            // 술을 사야 입을 여는 주인이면 그 자리에서 술을 고르게 하고, 마셨으면 곧바로 듣는다(요청 — 원본은 여기서 끝나
+            // 술 줄을 따로 고르고 「정보를 듣는다」를 다시 눌러야 한다). 취해서 술집을 나서게 되면 못 듣는다.
+            if (!_drank && HasRumor && OfferDrink() && !_leaveAfter) Tell();
+        });
+        if (_leaveAfter) _leave?.Invoke();
+    }
+
+    /// <summary>이 술집이 파는 술과 줄에 적을 이름 — 도시 창이 건다.</summary>
+    public Func<IReadOnlyList<(DrinkTable.Drink Drink, string Row, string Shown)>>? DrinkList { get; init; }
+
+    /// <summary>세계지도를 띄워 그 도시를 깜빡인다 — 도시 창이 건다.</summary>
+    public Action<Window, int>? ShowCityOnMap { get; init; }
+
+    /// <summary>「술을 마시겠습니까?」 — 예면 술 목록에서 골라 마신다. 정말 마셨으면 true.</summary>
+    private bool OfferDrink()
+    {
+        if (DrinkList?.Invoke() is not { Count: > 0 } drinks) return false;
+        if (!ConfirmDialog.Ask(_view, "술을 마시겠습니까?")) return false;
+        int at = ChoiceDialog.Pick(_view, "", [.. drinks.Select(d => (d.Row, true)), ("취소", true)]);
+        if (at < 0 || at >= drinks.Count) return false;
+        DrinkOnce(drinks[at].Drink, drinks[at].Shown);
+        return _drank;
+    }
+
+    /// <summary>주인이 소문을 들려준다 — 술을 안 샀으면 마시라고만 한다.</summary>
+    private void Tell()
     {
         var face = _game.SpeakerFace(BuildingCode, _cultureNo);
         // 정보도 주인의 말이다 — 대사 창이 말 수준만큼 뭉개고, 부관 · 통역이 더 잘하면 원문을 옮겨 준다(KeeperTongue,
         // 0x004692E0). 예전에는 여기서 따로 뭉갰고 통역도 부관 수준으로 다시 뭉갰는데, 원본 통역문은 원문 그대로다.
-        void Say(string words) => TalkDialog.Say(_view, face, "", words);
+        string Say(string words, ConfirmDialog.Extra? extra = null) => TalkDialog.Say(_view, face, "", words, extra);
 
         if (_rumor < 0 || _game.Rumors?.Rumors is not { } rumors || _rumor >= rumors.Count) return;
         var rumor = rumors[_rumor];
@@ -2419,19 +2455,26 @@ internal sealed class TavernMenu(Window view, Engine.Game game, int cityId, stri
             return;
         }
 
-        if (target == _cityId) { Say(rumor.Text); return; }
+        // 들은 이야기를 계약에 적어 둔다 — 모드 「계약 진행 보기」가 보여 준다.
+        void Note(string heard) => _player.Contract?.Note(new(_cityId,
+            $"{(rumor.Id.Length > 0 ? rumor.Id : rumor.Line.ToString())}|{target}", heard, _player.Date));
+
+        if (target == _cityId) { Note(Say(rumor.Text)); return; }
 
         int mine = _game.CityRows?.CultureOf(_cityId) ?? -1;
         int there = _game.CityRows?.CultureOf(target) ?? -2;
         if (mine == there)
         {
-            Say($"확실히 {_game.CityName(target)}에서 비슷한 소문을 들은 적이 있네.");
+            // 댄 도시를 세계지도에서 보는 단추(요청) — 아직 지도에 안 선 도시면 안 단다.
+            string city = _game.CityName(target);
+            Note(Say($"확실히 {city}에서 비슷한 소문을 들은 적이 있네.",
+                ShowCityOnMap is { } show && _game.CityVisible(target) ? new("세계지도를 본다", city, w => show(w, target)) : null));
             return;
         }
 
         string way = Bearing(there);
-        Say($"{way}{GameUi.Josa(way, "으로", "로")} 간 선원한테서 그런 이야기를 들은 적이 있네.");
-    });
+        Note(Say($"{way}{GameUi.Josa(way, "으로", "로")} 간 선원한테서 그런 이야기를 들은 적이 있네."));
+    }
 
     /// <summary>들려줄 소문 줄(<c>[+0xB8]</c>). 없으면 −1 이고 「정보를 듣는다」 줄이 안 선다.</summary>
     private int _rumor = -1;

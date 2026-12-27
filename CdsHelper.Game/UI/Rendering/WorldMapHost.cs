@@ -1874,7 +1874,8 @@ public sealed class WorldMapHost : HwndHost
     /// 그 칸까지 <b>뭍길</b>을 찾아 걸어간다(모드 「뭍 자동이동」) — 자동항해와 같은 마디 따라가기다.
     /// 뭍에 있을 때만, 길을 찾았을 때만 시작한다. 도착하면 멈춰 선다.
     /// </summary>
-    public (bool Ok, string Message) StartAutoWalk(double destX, double destY)
+    /// <param name="city">도시로 걸어가면 그 번호 — 두 칸 앞에서 안 멎고 입장 물음이 뜨는 데까지 다가선다. 아니면 −1.</param>
+    public (bool Ok, string Message) StartAutoWalk(double destX, double destY, int city = -1)
     {
         if (!_ready || _world == null || _terrain == null) return (false, "지도를 아직 읽지 못했습니다");
         if (SeaBlocked) return (false, "도시 안에서는 자동이동을 쓸 수 없습니다");
@@ -1886,8 +1887,8 @@ public sealed class WorldMapHost : HwndHost
 
         _autoRoute = route;
         _autoDest = (destX, destY);
-        _autoCity = -1;
-        _autoExact = false;
+        _autoCity = city;
+        _autoExact = city >= 0;
         _autoIndex = 0;
         _approachFrom = -1;
         _autoRecover = false;
@@ -1900,6 +1901,19 @@ public sealed class WorldMapHost : HwndHost
         _dirty = true;
         return (true, "그 자리로 걸어갑니다");
     }
+
+    /// <summary>
+    /// 그 도시에서 그 칸까지 걸어서 닿는지 — 성문을 나서기 전에 미리 본다. 바다 건너면 길 찾기가 가장 가까운 해안을 내므로,
+    /// 길 끝이 목적지에서 <see cref="WalkReach"/> 칸보다 멀면 못 닿는 것으로 친다.
+    /// </summary>
+    public bool CanWalkFrom(int city, double destX, double destY)
+    {
+        if (!_ready || _world == null || _terrain == null || !GameMapCoords.TryCityCell(city, out double x, out double y)) return false;
+        var route = Engine.Sea.SeaPathfinder.FindRoute(_world, _terrain, (x, y), (destX, destY), land: true);
+        return route is { Count: > 0 } && Math.Abs(WrapDx(route[^1].X - destX)) <= WalkReach && Math.Abs(route[^1].Y - destY) <= WalkReach;
+    }
+
+    private const double WalkReach = 3;
 
     /// <summary>자동항해를 끈다. 그 자리에 세우지 않는다 — 손으로 이어서 몰 수 있게 둔다.</summary>
     public void StopAutoSail()
@@ -1923,9 +1937,9 @@ public sealed class WorldMapHost : HwndHost
     {
         if (_autoRoute is not { } route) return;
         // 도시로 가는 길이면 그 어귀에 들어선 것이 도착이다 — 거기서 입항 물음이 뜬다.
-        if (_autoCity >= 0 && !_onLand && TownsAt().Contains(_autoCity))
+        if (_autoCity >= 0 && TownsAt().Contains(_autoCity))
         {
-            CompleteAutoSail("도착했습니다. 닻을 내렸습니다");
+            CompleteAutoSail(_onLand ? "도착했습니다" : "도착했습니다. 닻을 내렸습니다");
             return;
         }
         // 빠르고 굼뜬 배는 도는 원이 커서, 바라보는 거리들을 그 원에 맞춰 늘린다 — 여느 배는 그대로다.
@@ -2591,8 +2605,10 @@ public sealed class WorldMapHost : HwndHost
                 if (_portAim is { } mouth)
                     (_targetX, _targetY) = mouth;
                 // 항해사와 나침반이 있으면 곧장 돌지 않고 바닷길의 첫 길목으로 돈다(0x0048EE2E).
+                // 커서가 항구 아닌 육지 위면 보정 없이 커서 쪽으로 곧장 간다(요청) — 길찾기는 커서에서 가장 가까운 물칸을 닿을 자리로
+                // 삼아, 그 물이 육지 반대편이면 해안을 돌아 엉뚱한 쪽으로 갔다. 원본과 다르다.
                 _assistAim = false;
-                if (PathAssist && !_onLand && NextWaypoint(_targetX, _targetY) is { } step)
+                if (PathAssist && !_onLand && (_portAim != null || !IsLand(_targetX, _targetY)) && NextWaypoint(_targetX, _targetY) is { } step)
                 {
                     _targetX = step.X;
                     _targetY = step.Y;

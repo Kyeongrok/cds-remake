@@ -1789,6 +1789,24 @@ public sealed class Player
         foreach (int city in cities ?? []) _knownCities.Add(city);
     }
 
+    private readonly HashSet<int> _heardCities = [];
+
+    /// <summary>
+    /// 항구 「마을정보」에서 <b>값을 치르고 들은 도시</b> — 목록에 표시를 단다(요청). 원본에 없는 값이다.
+    /// 항해하다 본 도시까지 드는 <see cref="KnownCities"/> 와 다르다.
+    /// </summary>
+    public IReadOnlyCollection<int> HeardCities => _heardCities;
+
+    /// <summary>항구에서 그 도시 이야기를 들었다고 적는다.</summary>
+    public void HearOfCity(int city) { if (city >= 0) _heardCities.Add(city); }
+
+    /// <summary>세이브에서 되돌린다. 이 칸 앞의 세이브는 비어 있다.</summary>
+    public void RestoreHeardCities(IEnumerable<int>? cities)
+    {
+        _heardCities.Clear();
+        foreach (int city in cities ?? []) _heardCities.Add(city);
+    }
+
     private readonly HashSet<int> _visitedCities = [];
 
     /// <summary>

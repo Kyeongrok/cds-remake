@@ -206,9 +206,17 @@ public static class OffscreenHarness
                 {
                     Log("세계지도 창을 띄운다");
                     GameSettings.ShowLiveMapMenu = true;   // 뱃길은 이 모드가 켜져 있어야 적힌다
+                    if (Environment.GetEnvironmentVariable("CDS_MAPCITY") != null) window.LoadSaveForTest();
                     window.OpenLiveMapForTest();
                     foreach (Window w in window.OwnedWindows)
                         if (w is LiveMapWindow) { w.Left = window.Left + 60; w.Top = window.Top + 60; }
+                    // CDS_MAPCITY=<도시> — 그 도시 둘레를 키워 보인다.
+                    if (int.TryParse(Environment.GetEnvironmentVariable("CDS_MAPCITY"), out int mapCity) && GameMapCoords.TryCityCell(mapCity, out double cityX, out double cityY))
+                        window.Dispatcher.BeginInvoke(() =>
+                        {
+                            foreach (Window w in window.OwnedWindows)
+                                if (w is LiveMapWindow map) map.ShowCellForTest(cityX, cityY);
+                        }, DispatcherPriority.ApplicationIdle);
                     // CDS_MAPREGION=<번호> — 그 해역 탭을 누른 것처럼(창이 다 그려진 뒤).
                     if (int.TryParse(Environment.GetEnvironmentVariable("CDS_MAPREGION"), out int region))
                         window.Dispatcher.BeginInvoke(() =>
@@ -249,7 +257,181 @@ public static class OffscreenHarness
                     }, DispatcherPriority.ApplicationIdle);
                     window.PatronInfoForTest(infoDialog["patroninfo:".Length..]);
                 }, DispatcherPriority.ApplicationIdle);
-            // CDS_DIALOG=nav — 네비게이션 창(목적지 도시 고르기)을 띄운다.
+            // CDS_DIALOG=hints:<번호>[,<번호>…] — 그 힌트들을 쥔 취득 힌트 일람(향상된 힌트 보기) — 후원자 얼굴 줄을 본다.
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") is { } hintDialog && hintDialog.StartsWith("hints:"))
+                window.Dispatcher.BeginInvoke(() =>
+                {
+                    window.Dispatcher.BeginInvoke(() =>
+                    {
+                        foreach (Window w in window.OwnedWindows)
+                            if (w is HintBrowserDialog) { w.Left = window.Left + 60; w.Top = window.Top + 60; }
+                    }, DispatcherPriority.ApplicationIdle);
+                    var pinTip = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+                    pinTip.Tick += (_, _) => { pinTip.Stop(); Application.Current.Windows.OfType<HintBrowserDialog>().FirstOrDefault()?.PinTipForTest(); };
+                    pinTip.Start();
+                    window.HintsForTest([.. hintDialog["hints:".Length..].Split(',').Select(int.Parse)]);
+                }, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=loadlist — 시험 세이브 폴더의 세이브들로 게임 로드 목록을 띄운다.
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") == "loadlist")
+                window.Dispatcher.BeginInvoke(window.LoadListForTest, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=questsave — 시험 세이브 폴더의 SAVEDATA.CDS 를 이어서 계약 진행 창을 띄운다.
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") is "questsave" or "questhint")
+                window.Dispatcher.BeginInvoke(window.QuestFromSaveForTest, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=fleetsave — 시험 폴더의 세이브를 이어서 함대정보를 띄운다.
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") == "fleetsave")
+                window.Dispatcher.BeginInvoke(window.FleetFromSaveForTest, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=cityinfo — 시험 세이브의 도시에서 항구 마을정보를 두 곳 듣는다.
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") == "cityinfo")
+                window.Dispatcher.BeginInvoke(window.CityInfoForTest, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=overlays:<도시> — 부하 · 힌트 · 계약을 갖춘 채 도시에 든다(오버레이 쪽지 그림용).
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG")?.Split(':') is ["overlays", var overlayCity, .. var overlayMore])
+            {
+                window.Dispatcher.BeginInvoke(() => Log("오버레이 — 저장했다 읽은 이야기 " + window.OverlaysForTest(int.Parse(overlayCity))), DispatcherPriority.ApplicationIdle);
+                // 뒤에 :quest 를 붙이면 Q 를 세 번 누른 것처럼 — 열고, 닫고, 다시 연다(계약 진행 창).
+                int pressed = 0;
+                var questKey = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };
+                questKey.Tick += (_, _) =>
+                {
+                    // 입항 알림이 떠 있으면 단추가 쉰다 — 먼저 닫는다.
+                    foreach (var note in Application.Current.Windows.OfType<ConfirmDialog>().ToList()) note.Close();
+                    if (++pressed < 3) return;
+                    if (pressed == 5) questKey.Stop();
+                    var all = Application.Current.Windows.OfType<Window>().Where(w => w.IsVisible).ToList();
+                    var at = all.OfType<QuestHelperDialog>().FirstOrDefault() ?? (Window?)all.OfType<CityPicView>().FirstOrDefault() ?? window;
+                    window.Dispatcher.BeginInvoke(() =>
+                    {
+                        var open = Application.Current.Windows.OfType<QuestHelperDialog>().Where(w => w.IsVisible).ToList();
+                        // 화면 밖이면 가운데 놓기가 빗나가 사람 화면에 뜬다 — 게임 창 안에 놓는다.
+                        foreach (var w in open) (w.Left, w.Top) = (window.Left + 360, window.Top + 200);
+                        Log($"Q 뒤 — 퀘스트 창 {open.Count} · 뜬 창 {string.Join(", ", Application.Current.Windows.OfType<Window>().Where(w => w.IsVisible).Select(w => $"{w.GetType().Name}({w.Left:0},{w.Top:0})"))}");
+                    }, DispatcherPriority.ApplicationIdle);
+                    // 창이 닫힐 때까지 안 돌아오니 시계 밖에서 누른다 — 안에서 누르면 다음 눈금이 안 온다.
+                    window.Dispatcher.BeginInvoke(() =>
+                    {
+                        if (overlayMore is not ["questbutton"]) { Press(at, System.Windows.Input.Key.Q); return; }
+                        if (all.OfType<QuestButton>().FirstOrDefault()?.Content is UIElement face)
+                            face.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left)
+                                { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
+                        else Log("계약 단추가 없다");
+                    }, DispatcherPriority.Input);
+                };
+                if (overlayMore is ["quest"] or ["questbutton"]) questKey.Start();
+            }
+            // CDS_DIALOG=townwalk:<도시>:<목적지> — 함대 없는 도시에서 세계지도 자동이동을 고른다.
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG")?.Split(':') is ["townwalk", var walkFrom, var walkTo])
+                window.Dispatcher.BeginInvoke(() =>
+                {
+                    ShootAndEnter(window);
+                    window.TownWalkForTest(int.Parse(walkFrom), int.Parse(walkTo), Log);
+                }, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=mates — 부하편성 창.
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") == "mates")
+                window.Dispatcher.BeginInvoke(() =>
+                {
+                    ShootAndEnter(window);
+                    // 여자 하나 · 남자 둘을 앉히고 넷째 자리는 비워 둔다.
+                    var people = window.CurrentGame.World?.People ?? [];
+                    int slot = 0;
+                    foreach (var row in people.Where(r => r.Female && r.Name.Length > 0).Take(1).Concat(people.Where(r => !r.Female && r.Name.Length > 0).Skip(5).Take(2)))
+                        window.CurrentGame.Player.SetMate(slot++, row.Name, row.Id);
+                    MateRosterDialog.Show(window, window.CurrentGame.Player, window.CurrentGame.World?.People, window.CurrentGame);
+                }, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=gift:<개수> — 술집 「선물을 보낸다」의 고르기 창을 선물감 그만큼으로 띄운다. CDS_GIFTPRESS=<줄> 이면 그 줄의 그림을 누른다.
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") is { } giftDialog && giftDialog.StartsWith("gift:"))
+                window.Dispatcher.BeginInvoke(() =>
+                {
+                    var game = window.CurrentGame;
+                    var gifts = Enumerable.Range(0, 400).Where(id => game.Items?.Find(id) is { Category: Engine.Town.Barmaids.GiftCategory })
+                                          .Take(int.Parse(giftDialog[5..])).ToList();
+                    window.Dispatcher.BeginInvoke(() =>
+                    {
+                        if (window.OwnedWindows.OfType<ChoiceDialog>().FirstOrDefault() is not { } pick) return;
+                        (pick.Left, pick.Top) = (window.Left + 40, window.Top + 40);
+                        var pictures = Pictures(pick).ToList();
+                        Log($"선물 {gifts.Count}개 · 그림 {pictures.Count}개 · 창 {pick.ActualWidth:0}x{pick.ActualHeight:0}");
+                        if (!int.TryParse(Environment.GetEnvironmentVariable("CDS_GIFTPRESS"), out int row)) return;
+                        var down = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent };
+                        pictures[row].RaiseEvent(down);
+                        Log($"누름을 삼켰나 {down.Handled}");
+                        pictures[row].RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
+                    }, DispatcherPriority.ApplicationIdle);
+                    Log($"고른 줄 {TavernMenu.PickGift(window, game, gifts, [.. gifts.Select(id => game.Items!.Find(id)!.Value.Name)])}");
+
+                    static IEnumerable<System.Windows.Controls.Image> Pictures(DependencyObject at)
+                    {
+                        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(at); i++)
+                        {
+                            var child = System.Windows.Media.VisualTreeHelper.GetChild(at, i);
+                            if (child is System.Windows.Controls.Image { Source: System.Windows.Media.Imaging.BitmapSource { PixelWidth: 120 } } image) yield return image;
+                            foreach (var deep in Pictures(child)) yield return deep;
+                        }
+                    }
+                }, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=buried — 물음창(과 그 위의 물음창)을 지도 뒤로 보냈다가 도로 올라오는지 앞뒤 순서를 적는다(버그 리포트 #167).
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") == "buried")
+                window.Dispatcher.BeginInvoke(() =>
+                {
+                    window.Dispatcher.BeginInvoke(() =>
+                    {
+                        var first = window.OwnedWindows.OfType<ConfirmDialog>().First(w => w.IsVisible);
+                        Log($"뜬 뒤 {GameWindow.OrderNote()}");
+                        first.BuryForTest();
+                        Log($"묻은 뒤 {GameWindow.OrderNote()}");
+                        Log($"올린 수 {GameWindow.RaiseOver(window)} — {GameWindow.OrderNote()}");
+                        window.Dispatcher.BeginInvoke(() =>
+                        {
+                            var second = first.OwnedWindows.OfType<ConfirmDialog>().First(w => w.IsVisible);
+                            second.BuryForTest();
+                            first.BuryForTest();
+                            Log($"둘 다 묻은 뒤 {GameWindow.OrderNote()}");
+                            Log($"올린 수 {GameWindow.RaiseOver(window)} — {GameWindow.OrderNote()}");
+                            second.Close();
+                            Log($"위 창을 닫는 중 올린 수 {GameWindow.RaiseOver(first)}");
+                            window.Dispatcher.BeginInvoke(() => { first.Close(); Log("아래 창도 닫음"); }, DispatcherPriority.ApplicationIdle);
+                        }, DispatcherPriority.ApplicationIdle);
+                        ConfirmDialog.Ask(first, "두 번째 물음");
+                        Log("두 번째 물음이 돌아왔다");
+                    }, DispatcherPriority.ApplicationIdle);
+                    ConfirmDialog.Ask(window, "첫 번째 물음");
+                    Log($"첫 번째 물음이 돌아왔다 · 남은 창 {GameWindow.OrderNote()} · 올릴 것 {GameWindow.RaiseOver(window)}");
+                }, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=tips — 글만 단 말풍선이 커서에서 떨어지는 값을 적는다. 띄우면 사람 화면의 커서 곁에 뜨므로 재기만 한다.
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") == "tips")
+                window.Dispatcher.BeginInvoke(() =>
+                {
+                    var tip = new System.Windows.Controls.ToolTip { Content = "경로 지우기" };
+                    tip.Measure(new Size(400, 200));
+                    var own = new System.Windows.Controls.ToolTip { Content = "제 자리", HorizontalOffset = 5 };
+                    own.Measure(new Size(400, 200));
+                    Log($"말풍선 띄움 {tip.HorizontalOffset},{tip.VerticalOffset} · 크기 {tip.DesiredSize.Width:0}x{tip.DesiredSize.Height:0} · 따로 정한 것 {own.HorizontalOffset},{own.VerticalOffset} · 자리 {tip.Placement}");
+                }, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=bookmark:<도시>[:read|:off] — 도서관 「읽을 책」 표시. 도시 -1 이면 시험 세이브를 잇는다.
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG")?.Split(':') is ["bookmark", var markCity, .. var markMore])
+                window.Dispatcher.BeginInvoke(() => window.BookMarkForTest(int.Parse(markCity), markMore is [var more] ? more : ""), DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=noble — 작위 혜택 창.
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") == "noble")
+                window.Dispatcher.BeginInvoke(() =>
+                {
+                    ShootAndEnter(window);
+                    PersonInfoDialog.ShowNobility(window, window.CurrentGame);
+                }, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=tavern:<도시>:<힌트> — 그 힌트로 계약한 채 그 도시 술집에서 「정보를 듣는다」를 누른다. 뜨는 창마다 찍고 Enter 로 넘긴다.
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") is { } tavernDialog && tavernDialog.StartsWith("tavern:"))
+                window.Dispatcher.BeginInvoke(() =>
+                {
+                    int[] at = [.. tavernDialog["tavern:".Length..].Split(':').Select(int.Parse)];
+                    ShootAndEnter(window);
+                    window.HearInfoForTest(at[0], at[1]);
+                    Log("술집 정보 듣기가 끝났다");
+                }, DispatcherPriority.ApplicationIdle);
+            // CDS_ZOOM=<걸음> — 지도 휠을 그만큼 굴린 것처럼 키우고(+) 줄인다(-). 넓은 바다를 한 장에 담을 때.
+            if (int.TryParse(Environment.GetEnvironmentVariable("CDS_ZOOM"), out int zoomSteps))
+                window.Dispatcher.BeginInvoke(() =>
+                {
+                    for (int i = 0; i < Math.Abs(zoomSteps); i++)
+                        window.MapHost.Zoom(Math.Sign(zoomSteps), new Point(window.ActualWidth / 2, window.ActualHeight / 2));
+                }, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=nav — 네비게이션 창(목적지 도시 고르기)을 띄운다. 육지면 세계지도 창이 뜬다.
             if (Environment.GetEnvironmentVariable("CDS_DIALOG") == "nav")
                 window.Dispatcher.BeginInvoke(() =>
                 {
@@ -258,7 +440,7 @@ public static class OffscreenHarness
                     window.Dispatcher.BeginInvoke(() =>
                     {
                         foreach (Window w in window.OwnedWindows)
-                            if (w is AutoSailDialog) { w.Left = window.Left + 60; w.Top = window.Top + 60; }
+                            if (w is AutoSailDialog or LiveMapWindow) { w.Left = window.Left + 60; w.Top = window.Top + 60; }
                     }, DispatcherPriority.ApplicationIdle);
                     window.NavByKey();
                     Log("네비게이션 창이 닫혔다");
@@ -296,12 +478,19 @@ public static class OffscreenHarness
             if (Environment.GetEnvironmentVariable("CDS_DIALOG") is { } modDialog && (modDialog == "mod" || modDialog.StartsWith("mod:")))
                 window.Dispatcher.BeginInvoke(() =>
                 {
-                    string? query = modDialog.Length > 4 ? modDialog[4..] : null;
+                    // mod:tab:<탭>[:<항목>] 이면 찾는 대신 그 탭을 펴고 그 줄의 설명을 낸다.
+                    string[]? tab = modDialog.StartsWith("mod:tab:") ? modDialog["mod:tab:".Length..].Split(':') : null;
+                    string? query = tab == null && modDialog.Length > 4 ? modDialog[4..] : null;
                     Log($"모드 창을 띄운다 — 찾는 말 {query ?? "(없음)"}");
                     window.Dispatcher.BeginInvoke(() =>
                     {
                         foreach (Window w in window.OwnedWindows)
-                            if (w is ModDialog) { w.Left = window.Left + 20; w.Top = window.Top + 20; }
+                            if (w is ModDialog mod)
+                            {
+                                w.Left = window.Left + 20;
+                                w.Top = window.Top + 20;
+                                if (tab != null) mod.ShowTabForTest(tab[0], tab.Length > 1 ? tab[1] : null);
+                            }
                     }, DispatcherPriority.ApplicationIdle);
                     window.OpenModForTest(query);
                     Log("모드 창이 닫혔다");
@@ -346,10 +535,33 @@ public static class OffscreenHarness
                 window.Dispatcher.BeginInvoke(() =>
                 {
                     Log($"개발 창을 띄운다 — 탭 {devDialog[4..]}");
+                    window.LoadSaveForTest();
                     window.Dispatcher.BeginInvoke(() =>
                     {
                         foreach (Window w in window.OwnedWindows)
                             if (w is DevDialog) { w.Left = window.Left + 40; w.Top = window.Top + 20; }
+                        // CDS_DEVSPOUSE=1 — 아내 고르기 단추를 누르고 목록을 옆에 놓는다. 2 면 고른 줄을 결정까지 한다.
+                        if (Environment.GetEnvironmentVariable("CDS_DEVSPOUSE") is not { } spouse
+                            || window.OwnedWindows.OfType<DevDialog>().FirstOrDefault()?.SpouseButtonForTest is not { } button) return;
+                        window.Dispatcher.BeginInvoke(() =>
+                        {
+                            if (Application.Current.Windows.OfType<ListPickDialog>().FirstOrDefault() is not { } list) { Log("여급 목록이 안 떴다"); return; }
+                            (list.Left, list.Top) = (window.Left + 640, window.Top + 180);
+                            Log("여급 목록이 떴다");
+                            if (spouse == "2") { Press(list, System.Windows.Input.Key.Down); Press(list, System.Windows.Input.Key.Enter); Log($"아내 → {window.CurrentGame.Player.Spouse} {window.CurrentGame.Player.SpouseId}"); }
+                        }, DispatcherPriority.ApplicationIdle);
+                        button.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left)
+                            { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
+                    }, DispatcherPriority.ApplicationIdle);
+                    var opening = System.Diagnostics.Stopwatch.StartNew();
+                    window.Dispatcher.BeginInvoke(() =>
+                    {
+                        Log($"개발 창이 뜨기까지 {opening.ElapsedMilliseconds}ms");
+                        if (Environment.GetEnvironmentVariable("CDS_DEVTABS") == "1" && window.OwnedWindows.OfType<DevDialog>().FirstOrDefault() is { } dev)
+                            foreach (string line in dev.PressTabsForTest().ToList()) Log("탭 " + line);
+                        // CDS_DEVPAGE=다음,다음,=글,전체 — 쪽 넘기기 · 찾기를 차례로 해 본다.
+                        if (Environment.GetEnvironmentVariable("CDS_DEVPAGE") is { Length: > 0 } turns && window.OwnedWindows.OfType<DevDialog>().FirstOrDefault() is { } paged)
+                            foreach (string turn in turns.Split(',')) Log("쪽 " + paged.PageForTest(turn));
                     }, DispatcherPriority.ApplicationIdle);
                     window.OpenDevForTest(devDialog[4..]);
                     Log("개발 창이 닫혔다");
@@ -368,6 +580,9 @@ public static class OffscreenHarness
                                 (w.Left, w.Top) = (window.Left + 10, window.Top + 10);
                                 if (Environment.GetEnvironmentVariable("CDS_ITEMPIC") is { Length: > 0 } picture)
                                     Log($"아이템 그림 올리기 — {found.LoadItemPicture(picture)}");
+                                // CDS_USERSORT=0,1,2,3 — 목록 차례를 차례로 바꿔 본다.
+                                if (Environment.GetEnvironmentVariable("CDS_USERSORT") is { Length: > 0 } orders)
+                                    foreach (string order in orders.Split(',')) Log("정렬 " + found.SortForTest(int.Parse(order)));
                             }
                     }, DispatcherPriority.ApplicationIdle);
                     window.OpenUserDiscoveriesForTest(tab);
@@ -840,7 +1055,7 @@ public static class OffscreenHarness
             if (tries <= 0) { Log("목록 창을 못 찾았다"); return; }
             // 도시에 들 때 뜨는 그림 · 쪽지 창이 막고 있으면 Enter 로 넘긴다(도시 커맨드 길).
             var blocking = Application.Current.Windows.OfType<Window>()
-                .LastOrDefault(w => w.IsVisible && w is not WorldMapWindow && w is not CityPicView && w.GetType().Name != "FleetLabelWindow");
+                .LastOrDefault(w => w.IsVisible && w is not WorldMapWindow && w is not CityPicView && w.GetType().Name is not ("FleetLabelWindow" or "QuestButton"));
             Log($"목록 창을 기다린다 — 떠 있는 창 {string.Join(",", Application.Current.Windows.OfType<Window>().Where(w => w.IsVisible).Select(w => w.GetType().Name))}"
                 + (blocking != null ? $" · {blocking.GetType().Name} 에 Enter" : ""));
             if (blocking != null) Press(blocking, System.Windows.Input.Key.Enter);
@@ -904,6 +1119,51 @@ public static class OffscreenHarness
             steps[k++].Act();
         };
         timer.Start();
+    }
+
+    /// <summary>새로 뜨는 창마다 글을 기록에 적고 <c>창-&lt;번호&gt;.png</c>(기록 폴더)로 찍은 뒤 Enter 를 보낸다.</summary>
+    private static void ShootAndEnter(WorldMapWindow window)
+    {
+        var seen = new HashSet<Window>();
+        int shot = 0;
+        var watch = new DispatcherTimer(DispatcherPriority.Normal, window.Dispatcher) { Interval = TimeSpan.FromMilliseconds(400) };
+        watch.Tick += (_, _) =>
+        {
+            var w = Application.Current.Windows.OfType<Window>().LastOrDefault(
+                x => x.IsVisible && x is not WorldMapWindow && x is not CityPicView && x.GetType().Name is not ("FleetLabelWindow" or "QuestButton") && !seen.Contains(x));
+            if (w == null) return;
+            seen.Add(w);
+            if (w is LiveMapWindow)
+            {
+                // 지도는 다 그려지고 이름이 켜진 참 · 꺼진 참을 다 담게 잇달아 찍고 닫는다.
+                int frame = 0;
+                var film = new DispatcherTimer(DispatcherPriority.Normal, window.Dispatcher) { Interval = TimeSpan.FromMilliseconds(470) };
+                film.Tick += (_, _) =>
+                {
+                    SavePng(w, Path.Combine(Environment.GetEnvironmentVariable("CDS_SHOT_DIR") ?? AppContext.BaseDirectory, $"map-{++frame}.png"));
+                    if (frame < 4) return;
+                    film.Stop();
+                    if (Environment.GetEnvironmentVariable("CDS_MAPSAIL") == "1") Log($"지도에서 자동이동 → [{((LiveMapWindow)w).SailToBlinkForTest()}]");
+                    else w.Close();
+                };
+                film.Start();
+                Log("세계지도가 떴다");
+                return;
+            }
+            Log($"창 {++shot} {w.GetType().Name} — {System.Windows.Automation.AutomationProperties.GetName(w)} {TextOf(w)}");
+            SavePng(w, Path.Combine(Environment.GetEnvironmentVariable("CDS_SHOT_DIR") ?? AppContext.BaseDirectory, $"dlg-{shot}.png"));
+            // 「세계지도를 본다」가 달린 창이면 그 단추로 옮겨 누르고, 지도가 닫힌 뒤 「확인」으로 넘긴다.
+            if (System.Windows.Automation.AutomationProperties.GetName(w).Contains("비슷한 소문"))
+                window.Dispatcher.BeginInvoke(() =>
+                {
+                    Press(w, System.Windows.Input.Key.Right);
+                    Press(w, System.Windows.Input.Key.Enter);
+                    Press(w, System.Windows.Input.Key.Left);
+                    Press(w, System.Windows.Input.Key.Enter);
+                });
+            else window.Dispatcher.BeginInvoke(() => Press(w, System.Windows.Input.Key.Enter));
+        };
+        watch.Start();
     }
 
     /// <summary>창 하나만 PNG 로 적는다.</summary>

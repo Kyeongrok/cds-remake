@@ -30,7 +30,6 @@ public sealed class FleetLabelWindow : Window
     /// <summary>배 속도 쪽지의 처음 자리 — 지도 창 왼쪽에서, 아래 끝에서(아래 띠를 비킨다) 띄우는 거리.</summary>
     private const double SpeedInset = 16, SpeedBottom = 60;
 
-
     /// <summary>
     /// 주인 창 왼쪽 위에서 잰 쪽지 자리. 끌어 옮긴 자리는 설정에 적어 게임을 다시 켜도 그대로다
     /// (<see cref="Local.Settings.GameSettings.NotePlace"/>) — 예전에는 앱이 도는 동안만 기억해 다시 켜면 제자리로 돌아갔다.
@@ -46,7 +45,8 @@ public sealed class FleetLabelWindow : Window
     }
 
     /// <summary>
-    /// 쪽지 갈래 — 갈래마다 옮긴 자리를 따로 기억한다. 셋 다 도시 창 곁이 처음 자리다(발견물 수는 오른쪽 아래).
+    /// 쪽지 갈래 — 갈래마다 옮긴 자리를 따로 기억한다. 도시 창 곁이 처음 자리고(발견물 수는 오른쪽 아래),
+    /// 배 속도는 지도 창 안이다.
     /// </summary>
     public enum Slot { Fleet, Hint, Found, Speed }
 
@@ -97,7 +97,10 @@ public sealed class FleetLabelWindow : Window
             Child = _text,
         };
 
-        // 아무 데나 눌러 끈다. 놓으면 새 자리를 적어 두고 초점을 도시 창에 돌려준다.
+        // 제목 줄만 끌 수 있고 나머지 클릭은 뒤로 넘긴다 — 쪽지가 커서 지도 클릭을 먹었다.
+        OverlayNotes.PassClicks(this, 8 + fontSize * 1.4);
+
+        // 눌러 끈다. 놓으면 새 자리를 적어 두고 초점을 도시 창에 돌려준다.
         MouseLeftButtonDown += (_, _) =>
         {
             DragMove();
@@ -145,6 +148,8 @@ public sealed class FleetLabelWindow : Window
     {
         // 주인 창을 닫으며 딸린 창을 먼저 닫은 뒤에도 주인이 활성화되며 이리로 올 수 있다 — 닫힌 창은 못 띄운다.
         if (IsClosed) return;
+        bool grown = text != _set || detail != _setDetail;
+        (_set, _setDetail) = (text, detail);
         if (string.IsNullOrEmpty(detail)) _text.Text = text;
         else
         {
@@ -155,7 +160,14 @@ public sealed class FleetLabelWindow : Window
         }
         _wanted = text.Length > 0;
         Apply();
+        if (!grown || !_wanted) return;
+        // 감춘 동안 글이 바뀌면 다시 띄워도 옛 크기 그대로라 글이 잘린다 — 크기를 다시 재게 한다.
+        SizeToContent = SizeToContent.Manual;
+        SizeToContent = SizeToContent.WidthAndHeight;
     }
+
+    /// <summary>마지막에 적은 글.</summary>
+    private string? _set, _setDetail;
 
     /// <summary>보여야 하는지 — 글이 있고 사건으로 감추지 않았을 때다. 동영상이 도는 동안에는 이것과 상관없이 감춘다.</summary>
     private bool _wanted;
@@ -202,7 +214,9 @@ public sealed class FleetLabelWindow : Window
         {
             // 지도 창 안쪽 왼쪽 아래 — 아래 띠를 비켜 얹는다. 옮기기 전에는 창 크기가 바뀌면 따라간다.
             dx = SpeedInset;
-            dy = _anchor.ActualHeight - height - SpeedBottom;
+            // 「계약 (Q)」 단추가 그 밑에 서면 그만큼 올려 비킨다.
+            dy = _anchor.ActualHeight - height - SpeedBottom
+                 - (Local.Settings.GameSettings.ShowQuestHelper ? QuestButton.Tall + 13 : 0);
         }
         else if (_slot == Slot.Found)
         {
@@ -221,7 +235,7 @@ public sealed class FleetLabelWindow : Window
             double right = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth;
             if (_anchor.Left + dx + width > right) dx = -(width + Gap);
             if (_slot == Slot.Hint) dy = _anchor.ActualHeight + Gap;
-            Moved[_slot] = (dx, dy);
+            // 여기서 자리를 굳히지 않는다 — 도시 창이 펼쳐지는 동안 처음 불리면 덜 펼쳐진 폭으로 굳어 쪽지가 그림을 덮는다.
         }
 
         (Left, Top) = OverlayNotes.OnScreen(_anchor.Left + dx, _anchor.Top + dy, width, height);

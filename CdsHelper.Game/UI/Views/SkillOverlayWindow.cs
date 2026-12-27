@@ -66,7 +66,10 @@ public sealed class SkillOverlayWindow : Window
         };
         Content = _frame;
 
-        // 아무 데나 눌러 끈다. 놓으면 새 자리를 적어 두고 초점을 도시 창에 돌려준다.
+        // 제목 줄만 끌 수 있고 나머지 클릭은 뒤로 넘긴다.
+        OverlayNotes.PassClicks(this, 4 + fontSize * 1.4);
+
+        // 눌러 끈다. 놓으면 새 자리를 적어 두고 초점을 도시 창에 돌려준다.
         MouseLeftButtonDown += (_, _) =>
         {
             DragMove();
@@ -314,7 +317,7 @@ public sealed class SkillOverlayWindow : Window
             if (width <= 0) return;   // 크기를 알고 나서 자리를 정한다(SizeChanged 가 다시 부른다)
             _dx = -(width + Gap);
             _dy = 0;
-            if (_anchor.Left + _dx < SystemParameters.VirtualScreenLeft) _dx = _anchor.ActualWidth + Gap;
+            if (_anchor.Left + _dx < SystemParameters.VirtualScreenLeft && !CdsHelper.Support.Local.Helpers.OffscreenTest.Enabled) _dx = _anchor.ActualWidth + Gap;
         }
 
         (Left, Top) = OverlayNotes.OnScreen(_anchor.Left + _dx, _anchor.Top + _dy, width, ActualHeight);

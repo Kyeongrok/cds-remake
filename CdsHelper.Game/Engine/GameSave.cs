@@ -114,6 +114,10 @@ public static class GameSave
     /// </remarks>
     public static string SuspendPath => UserDataFolder.Combine("SAVEDATA.TMP");
 
+    /// <summary>세이브 목록의 「도시」 칸 — 도시 이름, 도시 밖이면 배에서 내려 있던 세이브는 「육지」, 아니면 「바다」.</summary>
+    public static string PlaceOf(Data d) =>
+        !string.IsNullOrEmpty(d.CityName) ? d.CityName : d.AshoreX != null ? "육지" : "바다";
+
     /// <summary>열려는 파일이 중단저장 자리인지.</summary>
     public static bool IsSuspendFile(string? file) =>
         !string.IsNullOrEmpty(file)
@@ -484,7 +488,7 @@ public static class GameSave
         List<string?>? AccSeats = null,
         List<Player.Conquest>? Conquests = null,
         Dictionary<int, int>? GoodsSold = null,
-        int? CityInfoTipMonth = null)
+        int? CityInfoTipMonth = null, List<int>? HeardCities = null)
     {
         /// <summary>읽을 때 봉인을 대 본 결과 — 맞으면 참, 안 맞거나 없으면 거짓, 따지지 않는 앞 판이면 null. 파일에는 안 적는다.</summary>
         [JsonIgnore] public bool? SealOk { get; init; }
@@ -499,7 +503,7 @@ public static class GameSave
     public sealed record Deal(
         int Hint, string Sponsor, string City, int Amount, DateTime SignedOn, int Years,
         List<int>? Found = null, string Inspector = "", bool ShipsLent = false,
-        bool LoanAnnounced = false, bool BribeOpen = true);
+        bool LoanAnnounced = false, bool BribeOpen = true, List<Contract.Clue>? Clues = null);
 
     /// <summary>지금 상태를 적는다. 실패하면 까닭을 돌려준다(성공이면 빈 문자열).</summary>
     /// <param name="suspended">
@@ -708,7 +712,9 @@ public static class GameSave
                             // 도시마다 판 교역품 개수(모드 「교역품별 시세」). 이 칸 앞의 세이브는 하나도 안 판 것으로 연다.
                             GoodsSold: player.GoodsSold.Count > 0 ? player.GoodsSold.ToDictionary(e => e.Key, e => e.Value) : null,
                             // 부관이 「마을정보」를 귀띔한 달. 이 칸 앞의 세이브는 아직 안 한 것으로 연다.
-                            CityInfoTipMonth: player.CityInfoTipMonth > 0 ? player.CityInfoTipMonth : null);
+                            CityInfoTipMonth: player.CityInfoTipMonth > 0 ? player.CityInfoTipMonth : null,
+                            // 「마을정보」에서 들은 도시. 이 칸 앞의 세이브는 하나도 안 들은 것으로 연다.
+                            HeardCities: player.HeardCities.Count > 0 ? [.. player.HeardCities] : null);
         try
         {
             // 중단은 제 자리(SAVEDATA.TMP)에만 적는다 — 일반 세이브와 손으로 적은 칸은 그대로 둔다(0x00479447~0x0047946F).
@@ -774,7 +780,7 @@ public static class GameSave
     private static Deal? DealOf(Player player) =>
         player.Contract is not { } c ? null
         : new Deal(c.Hint, c.Sponsor, c.City, c.Amount, c.SignedOn, c.Years, [.. c.Found],
-                   c.Inspector, c.ShipsLent, c.LoanAnnounced, c.BribeOpen);
+                   c.Inspector, c.ShipsLent, c.LoanAnnounced, c.BribeOpen, [.. c.Clues]);
 
     /// <summary>적어 둔 계약을 게임 쪽 모델로. 없으면 null.</summary>
     public static Contract? ContractOf(Data saved)
@@ -787,6 +793,7 @@ public static class GameSave
         contract.ShipsLent = d.ShipsLent;
         contract.BribeOpen = d.BribeOpen;
         contract.LoanAnnounced = d.LoanAnnounced;
+        foreach (var clue in d.Clues ?? []) contract.Note(clue);
         return contract;
     }
 
