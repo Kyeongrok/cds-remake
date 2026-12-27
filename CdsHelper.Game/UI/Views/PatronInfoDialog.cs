@@ -32,6 +32,8 @@ namespace CdsHelper.Game.UI.Views;
 /// <b>「파산」은 원본에서도 안 뜬다</b> — 창(<c>0x004700A3</c>)은 객체 <c>+0x28</c> 의 비트 12 를 보지만
 /// (<c>0x004ADAE0(0xC)</c>), 그 낱말의 비트를 세우는 <c>0x004ADAA0</c> 은 13 · 14 · 15 로만 불리고 달리 쓰는 곳은
 /// 세이브 되읽기(<c>0x004AD97C</c>)뿐이라 비트 12 는 늘 꺼져 있다. 그래서 안 찍는다.
+///
+/// 정보 등급이 「상세」면 취향 밑에 원본이 감춰 둔 값(<see cref="Secrets"/>)을 더 찍고 그만큼 창을 늘린다(요청).
 /// </remarks>
 public sealed class PatronInfoDialog : GameWindow
 {
@@ -75,8 +77,30 @@ public sealed class PatronInfoDialog : GameWindow
     /// <summary>초상화가 놓이는 자리. 글줄이 <see cref="LineX"/> 에서 시작하니 그 앞이다.</summary>
     private const double FaceX = 8, FaceY = 8;
 
+    /// <summary>정보 등급 「상세」에서만 보이는 값 — 원본 화면에는 안 나온다.</summary>
+    /// <param name="Eye">안목. 이야기의 등급을 알아보는 눈이다.</param>
+    /// <param name="Generosity">인심. 보고 평가와 모조품 판별이 갈린다. 플레이어와의 친밀도와는 딴 값이다.</param>
+    /// <param name="MeetFame">설득하러 갔을 때 집사가 그냥 들여보내 주는 명성.</param>
+    /// <param name="Wealth">재력(닢).</param>
+    /// <param name="Purse">지갑에 지금 남은 돈(닢).</param>
+    /// <param name="Languages">하는 말 이름들.</param>
+    /// <param name="Grade">자금을 내줄 수 있는 이야기의 가장 높은 등급(1~5).</param>
+    /// <param name="Reign">재임 해 — 「1495 ~ 1506」.</param>
+    /// <param name="ReignYear">재임 몇 년째인지. 자리에 없으면 0.</param>
+    /// <param name="Building">앉는 건물 이름.</param>
+    /// <param name="Before">같은 자리의 앞사람. 없으면 빈 글.</param>
+    /// <param name="After">같은 자리의 뒷사람. 없으면 빈 글.</param>
+    /// <param name="Zodiac">별자리 · <paramref name="Blood"/> 혈액형 — 제독과의 성미가 여기서 갈린다.</param>
+    public sealed record Secrets(int Eye, int Generosity, int MeetFame, int Wealth, int Purse,
+                                 IReadOnlyList<string> Languages, int Grade, string Reign, int ReignYear,
+                                 string Building, string Before, string After, string Zodiac, string Blood);
+
+    /// <summary>상세 값의 첫 줄 자리 · 둘째 칸 자리 · 언어 줄 하나에 드는 칸 수.</summary>
+    private const double SecretY = 184, SecretX2 = 248;
+    private const int LanguageCells = 40;
+
     private PatronInfoDialog(Patron patron, string name, string job, int closeness,
-                             int face, bool female, string gameDirectory)
+                             int face, bool female, string gameDirectory, Secrets? secrets)
     {
         Title = "후원자 정보";
         WindowStyle = WindowStyle.None;
@@ -86,7 +110,10 @@ public sealed class PatronInfoDialog : GameWindow
         ShowInTaskbar = false;
         Background = Back;
 
-        var board = new Canvas { Width = BoardWidth, Height = BoardHeight };
+        // 상세 값이 들어갈 줄 수만큼 창을 늘린다 — 언어가 많은 후원자는 언어 줄이 두셋이 된다.
+        var tongues = secrets == null ? [] : LanguageLines(secrets.Languages);
+        double height = secrets == null ? BoardHeight : SecretY + LineGap * (8 + tongues.Count) + 48;
+        var board = new Canvas { Width = BoardWidth, Height = height };
 
         if (Portrait(face, female, gameDirectory) is { } portrait)
         {
@@ -108,10 +135,38 @@ public sealed class PatronInfoDialog : GameWindow
             Put(board, LikeX + LikeStepX * (i / 2), LikeY + LikeStepY * (i % 2), Categories[i]);
         }
 
+        if (secrets is { } s)
+        {
+            Put(board, LikeX, SecretY, "상세 정보");
+            double y = SecretY + LineGap;
+            Put(board, LikeX, y, $"{Lang.T("안목")}  {s.Eye}");
+            Put(board, SecretX2, y, $"{Lang.T("인심")}  {s.Generosity}");
+            y += LineGap;
+            Put(board, LikeX, y, $"{Lang.T("재력")}  {s.Wealth}");
+            Put(board, SecretX2, y, $"{Lang.T("남은 자금")}  {s.Purse}");
+            y += LineGap;
+            Put(board, LikeX, y, $"{Lang.T("필요 명성")}  {s.MeetFame}");
+            Put(board, SecretX2, y, $"{Lang.T("이야기 등급")}  ~ {s.Grade}");
+            y += LineGap;
+            Put(board, LikeX, y, $"{Lang.T("재임")}  {s.Reign}"
+                                 + (s.ReignYear > 0 ? "  " + string.Format(Lang.T("{0}년째"), s.ReignYear) : ""));
+            Put(board, SecretX2, y, $"{Lang.T("건물")}  {Lang.T(s.Building)}");
+            y += LineGap;
+            Put(board, LikeX, y, $"{Lang.T("전임")}  {Lang.T(s.Before.Length > 0 ? s.Before : "없음")}");
+            Put(board, SecretX2, y, $"{Lang.T("후임")}  {Lang.T(s.After.Length > 0 ? s.After : "없음")}");
+            y += LineGap;
+            Put(board, LikeX, y, $"{Lang.T("별자리")}  {Lang.T(s.Zodiac)}");
+            Put(board, SecretX2, y, $"{Lang.T("혈액형")}  {s.Blood}");
+            string head = Lang.T("언어") + "  ";
+            for (int i = 0; i < tongues.Count; i++)
+                Put(board, LikeX, y + LineGap * (i + 1),
+                    (i == 0 ? head : new string(' ', GameUi.Cells(head))) + tongues[i]);
+        }
+
         var cancel = new GameButton("취소", Close);
         // 오른쪽 끝(386 + 48 = 434)에 맞춘다 — 왼쪽 끝을 박으면 일본어 「キャンセル」처럼 긴 이름이 창 밖으로 삐져나간다.
         Canvas.SetRight(cancel, BoardWidth - 434);
-        Canvas.SetTop(cancel, 188);
+        Canvas.SetTop(cancel, height - 44);
         board.Children.Add(cancel);
 
         var frame = GameUi.InfoFrame(board, Back, Line);
@@ -149,6 +204,19 @@ public sealed class PatronInfoDialog : GameWindow
         };
     }
 
+    /// <summary>언어 이름을 한 줄에 들어가는 만큼씩 끊어 잇는다. 없으면 「없음」 한 줄이다.</summary>
+    private static List<string> LanguageLines(IReadOnlyList<string> languages)
+    {
+        var lines = new List<string>();
+        foreach (string word in languages.Select(Lang.T))
+        {
+            if (lines.Count > 0 && GameUi.Cells(lines[^1]) + 1 + GameUi.Cells(word) <= LanguageCells) lines[^1] += " " + word;
+            else lines.Add(word);
+        }
+        if (lines.Count == 0) lines.Add(Lang.T("없음"));
+        return lines;
+    }
+
     /// <summary>원본의 <c>%-10s</c> 처럼 바이트로 세어 채운다.</summary>
     private static string Pad(string text, int width) => GameUi.Pad(text, width);
 
@@ -177,12 +245,13 @@ public sealed class PatronInfoDialog : GameWindow
     /// <param name="face">얼굴 번호. 모르면 −1 이고 그때는 초상화를 안 세운다.</param>
     /// <param name="female">여자 후원자인지 — 얼굴 벌이 갈린다.</param>
     /// <param name="gameDirectory">얼굴을 못 찾았을 때 물러설 게임 폴더.</param>
+    /// <param name="secrets">정보 등급 「상세」에서 더 보일 값. null 이면 원본 창 그대로다.</param>
     public static void Show(Window owner, Patron patron, string? name = null, string? job = null,
                             int closeness = 0, int face = -1, bool female = false,
-                            string gameDirectory = "") =>
+                            string gameDirectory = "", Secrets? secrets = null) =>
         new PatronInfoDialog(patron,
                              string.IsNullOrEmpty(name) ? patron.Name : name,
                              string.IsNullOrEmpty(job) ? patron.Occupation : job,
-                             closeness, face, female, gameDirectory)
+                             closeness, face, female, gameDirectory, secrets)
         { Owner = owner }.ShowDialog();
 }

@@ -2083,7 +2083,7 @@
     "discernment": 90,
     "occupation": "국왕",
     "appearYear": 1480,
-    "retireYear": null,
+    "retireYear": 1495,
     "preferences": {
       "geography": true,
       "treasure": false,
@@ -2097,7 +2097,7 @@
     "fame": 9000,
     "wealth": 600000,
     "power": "A",
-    "note": "원본에 없는 후원자 — 조선 9대 임금 성종(1457~1494). 『동국여지승람』(1481)과 『동국통감』(1485)을 엮게 하고 『경국대전』을 펴냈다. 얼굴은 철종 어진(1861)을 참고로 그린 그림(asset/face/male-9006.png)."
+    "note": "원본에 없는 후원자 — 조선 9대 임금 성종(1457~1494). 『동국여지승람』(1481)과 『동국통감』(1485)을 엮게 하고 『경국대전』을 펴냈다. 1494년 말에 세상을 떠나 1495년부터 연산군이 뒤를 잇는다. 얼굴은 철종 어진(1861)을 참고로 그린 그림(asset/face/male-9006.png)."
   },
   {
     "id": 84,
@@ -2298,5 +2298,55 @@
     "wealth": 1000000,
     "power": "B",
     "note": "원본에 없는 후원자 — 무갈 제국 2대 황제 후마윤(재위 1530~1540, 1555~1556). 별자리와 점성술에 빠져 요일마다 옷 색을 바꿨다고 하며, 책을 아껴 서재 계단에서 떨어져 죽었다. 1540년 수르 왕조에 쫓겨 페르시아로 피했다가 1555년 델리를 되찾았다. 게임에서는 1530년부터 델리 왕궁에 앉고 물러나지 않는다. 얼굴은 무굴 세밀화 차림(터번 · 짧은 수염)을 그려 넣은 그림(asset/face/male-9015.png)."
+  },
+  {
+    "id": 92,
+    "name": "연산군",
+    "nationality": "조선 왕조",
+    "city": "한양",
+    "supportRate": "45%",
+    "discernment": 80,
+    "occupation": "국왕",
+    "appearYear": 1495,
+    "retireYear": 1506,
+    "preferences": {
+      "geography": false,
+      "treasure": true,
+      "tradeGoods": true,
+      "creature": true,
+      "history": false,
+      "religion": false,
+      "superstition": false,
+      "ethnicity": false
+    },
+    "fame": 8000,
+    "wealth": 700000,
+    "power": "B",
+    "note": "원본에 없는 후원자 — 조선 10대 임금 연산군(1476~1506, 재위 1494~1506). 성종의 맏아들로, 두 차례 사화로 선비들을 내쳤고 사치품과 사냥, 진기한 짐승을 좋아했다. 1506년 중종반정으로 쫓겨났다. 게임에서는 1495년부터 경복궁에 앉고 1506년에 중종이 뒤를 잇는다. 얼굴은 조선 임금 차림(익선관 · 붉은 곤룡포)을 그려 넣은 그림(asset/face/male-9016.png)."
+  },
+  {
+    "id": 93,
+    "name": "중종",
+    "nationality": "조선 왕조",
+    "city": "한양",
+    "supportRate": "65%",
+    "discernment": 75,
+    "occupation": "국왕",
+    "appearYear": 1506,
+    "retireYear": null,
+    "preferences": {
+      "geography": true,
+      "treasure": false,
+      "tradeGoods": false,
+      "creature": false,
+      "history": true,
+      "religion": true,
+      "superstition": false,
+      "ethnicity": false
+    },
+    "fame": 7500,
+    "wealth": 500000,
+    "power": "B",
+    "note": "원본에 없는 후원자 — 조선 11대 임금 중종(1488~1544, 재위 1506~1544). 성종의 아들로, 1506년 반정으로 연산군의 뒤를 이었다. 조광조를 등용해 유교 정치를 펴려 했고, 1530년 『신증동국여지승람』을 펴냈다. 게임에서는 1506년부터 경복궁에 앉고 물러나지 않는다. 얼굴은 조선 임금 차림(익선관 · 붉은 곤룡포)을 그려 넣은 그림(asset/face/male-9017.png)."
   }
 ]

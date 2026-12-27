@@ -57,7 +57,7 @@
         "Appear": 0,
         "Zodiac": 4,
         "Wealth": 600000,
-        "Retire": 0
+        "Retire": 1495
       },
       {
         "Index": 84,
@@ -210,9 +210,47 @@
         "Zodiac": 0,
         "Wealth": 1000000,
         "Retire": 0
+      },
+      {
+        "Index": 92,
+        "Name": "연산군",
+        "Face": 9016,
+        "IsFemale": false,
+        "JobCode": 14,
+        "Eye": 80,
+        "Closeness": 45,
+        "Tastes": 84,
+        "Nation": 70,
+        "Blood": 0,
+        "Languages": 8320,
+        "City": 190,
+        "Building": 2,
+        "Appear": 15,
+        "Zodiac": 8,
+        "Wealth": 700000,
+        "Retire": 1506
+      },
+      {
+        "Index": 93,
+        "Name": "중종",
+        "Face": 9017,
+        "IsFemale": false,
+        "JobCode": 14,
+        "Eye": 75,
+        "Closeness": 65,
+        "Tastes": 11,
+        "Nation": 70,
+        "Blood": 0,
+        "Languages": 8320,
+        "City": 190,
+        "Building": 2,
+        "Appear": 26,
+        "Zodiac": 0,
+        "Wealth": 500000,
+        "Retire": 0
       }
     ]
   },
   "Source": "더한 후원자",
-  "Version": 15
+  "Version": 16
 }

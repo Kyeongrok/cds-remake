@@ -2838,6 +2838,9 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
     /// <summary>스폰서 일람 너비 — 오른쪽에 권력·친밀도·도시(「권력 A  친밀도 100   세비야」)를 달아 여느 목록(264)보다 넓힌다.</summary>
     private const double StatsListWidth = 520;
 
+    /// <summary>「1495 ~ 1506」의 칸 수 — 비키는 해가 없는 사람도 이만큼 채워 줄을 맞춘다.</summary>
+    private const int ReignCells = 11;
+
     public void ShowPatrons() => ShowPatrons(_view);
 
     /// <summary>스폰서 일람을 그 창 위에 낸다 — 바다 「정보」와 단축키는 도시 창이 없어 주인을 따로 준다.</summary>
@@ -2882,6 +2885,15 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
                                           + (cityLen > 0 ? "   " + cities[i] + new string(' ', (cityLen - cities[i].Length) * 2) : ""))
                         .ToList();
 
+        // 정보 등급 「상세」면 맨 오른쪽에 재임 기간을 붙이고 그만큼 넓힌다(요청).
+        double statsWidth = StatsListWidth;
+        if (table != null && Local.Settings.GameSettings.Shows(Local.Settings.GameSettings.InfoDetailed))
+        {
+            stats = [.. stats.Select((text, i) => text + "  "
+                        + (mine[i].Row is { } r ? table.ReignOf(r).Years : "").PadRight(ReignCells))];
+            statsWidth += (ReignCells + 2) * 8;
+        }
+
         // 고르면 상세를 띄우고 닫으면 목록으로 돌아온다 — 원본도 그렇다(0x0049348E 가
         // 목록 짓는 데로 되돌아간다).
         // <b>도시 그림 창에 얹는다.</b> 부르는 쪽(CityPicView)이 도시 명령 창을 먼저
@@ -2894,15 +2906,49 @@ internal sealed class PatronMenu(Window view, Engine.Game game, string cityName,
             int row = Local.Settings.GameSettings.PatronListEnhanced
                 ? ListPickDialog.Pick(owner, names, "스폰서 일람",
                                       "아는 스폰서가 없습니다", faces: faces,
-                                      subtitles: likes, rightTexts: stats, listWidth: StatsListWidth)
+                                      subtitles: likes, rightTexts: stats, listWidth: statsWidth)
                 : ListPickDialog.Pick(owner, names, "스폰서 일람", "아는 스폰서가 없습니다");
             if (row < 0 || row >= mine.Count) return;
 
             var (patron, sponsor) = mine[row];
-            PatronInfoDialog.Show(owner, patron, sponsor?.Name, sponsor?.Job,
-                                  _player.ClosenessOf(patron.Name),
-                                  sponsor?.Face ?? -1, sponsor?.IsFemale ?? false,
-                                  _game.Directory);
+            ShowInfo(owner, patron, sponsor);
         }
+    }
+
+    /// <summary>후원자 정보 창 하나를 띄운다.</summary>
+    private void ShowInfo(Window owner, Patron patron, SponsorTable.Sponsor? sponsor) =>
+        PatronInfoDialog.Show(owner, patron, sponsor?.Name, sponsor?.Job,
+                              _player.ClosenessOf(patron.Name),
+                              sponsor?.Face ?? -1, sponsor?.IsFemale ?? false,
+                              _game.Directory, SecretsOf(patron, sponsor));
+
+    /// <summary>화면 밖 시험(<c>CDS_DIALOG=patroninfo:&lt;이름&gt;</c>) — 일람을 거치지 않고 그 사람의 정보 창을 띄운다.</summary>
+    internal void ShowInfoForTest(Window owner, string name)
+    {
+        if (LoadPatrons().FirstOrDefault(p => p.Name == name) is not { } patron) return;
+        var row = _game.Sponsors?.FindByName(name);
+        ShowInfo(owner, Edited(patron, row), row);
+    }
+
+    /// <summary>후원자 정보 창이 정보 등급 「상세」에서 더 보일 값. 등급이 낮거나 표에 없는 사람이면 null.</summary>
+    private PatronInfoDialog.Secrets? SecretsOf(Patron patron, SponsorTable.Sponsor? row)
+    {
+        if (row is not { } s
+            || _game.Sponsors is not { } table
+            || !Local.Settings.GameSettings.Shows(Local.Settings.GameSettings.InfoDetailed)) return null;
+        var reign = table.ReignOf(s);
+        int year = _player.Date.Year, seat = SponsorTable.SeatOf(s);
+        // 일람에는 만난 사람만 서므로 첫 만남의 문간(CityPicView.PassFameGate)은 이미 지났다 — 설득할 때마다 집사가 보는
+        // 명성(안목 x 100 − 1500, Palace.Admitted)을 보인다.
+        int meet = s.HasMeetFame ? s.MeetFame : s.Eye * 100 - Palace.DoorBonus;
+        int wealth = WealthOf(patron);
+        return new PatronInfoDialog.Secrets(
+            s.Eye, s.Closeness, Math.Max(0, meet), wealth, _player.PurseOf(patron.Name, wealth),
+            [.. Skill.Languages.Where((_, i) => (s.Languages & (1 << i)) != 0)],
+            Enumerable.Range(1, 5).Last(g => g == 1 || Persuasion.Grasps(s.Eye, g)),
+            reign.Years, year >= reign.From && (reign.Until <= 0 || year < reign.Until) ? year - reign.From + 1 : 0,
+            _game.Buildings?.InCity(s.City).FirstOrDefault(b => b.Code == seat).Name ?? "",
+            reign.Before?.Name ?? "", reign.After?.Name ?? "",
+            s.Zodiac >= 0 ? Player.Zodiacs[s.Zodiac % 12] : "", Player.BloodTypes[Math.Clamp(s.Blood, 0, 3)]);
     }
 }

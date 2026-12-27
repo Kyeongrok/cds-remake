@@ -35,6 +35,7 @@ namespace CdsHelper.Game.UI.Testing;
 ///   대사 중 출항   CDS_DIALOG=navgreet:&lt;도시&gt;:&lt;목적지&gt;[:sea|calm] — 걸어서(sea · calm 이면 배로, calm 은 대사 없이) 도시에 들어 부관 대사가 떠 있는 채로 네비게이션처럼 출항한다.
 ///   매매 창       CDS_DIALOG=trade:&lt;도시&gt; — 그 도시 교역소 매매 창을 짐 셋을 실은 채 띄운다.
 ///   스폰서 일람    CDS_DIALOG=patrons[:&lt;명&gt;][:story:&lt;명&gt;][:year:&lt;해&gt;][:city:&lt;도시&gt;] — 후원자를 만난 것으로 두고 일람을 띄워 휠 · 글쇠 · 굴림대로 굴려 본다.
+///   후원자 정보    CDS_DIALOG=patroninfo:&lt;이름&gt; — 그 후원자의 정보 창을 띄우고 patroninfo.png 로 찍는다.
 ///   도서관 서가    CDS_DIALOG=library:&lt;도시&gt;[:menu[:&lt;글쇠&gt;]] — 서가를 띄우고, menu 면 오른쪽 단추로 「서적 선택」을 낸다.
 ///   미니 게임 프레임 CDS_DIALOG=minigame:&lt;fish|cube|none&gt;[:city:&lt;도시&gt;][:secs:&lt;초&gt;] — 미니 게임을 띄워 두고 WPF · 지도 프레임과 그림이 바뀐 틈을 잰다.
 ///   커서 조타     CDS_DIALOG=steer:&lt;도시&gt;[:dir:&lt;0~7&gt;][:dist:&lt;칸&gt;][:assist:&lt;0|1&gt;][:speed:&lt;곱&gt;] — 커서를 항구 위에 둔 것처럼 몰아 입항 물음까지 걸린 초를 잰다.
@@ -234,6 +235,19 @@ public static class OffscreenHarness
                     else if (priceDialog[10..].Split(':') is [var cityText, var kindText] && int.TryParse(cityText, out int srcCity) && int.TryParse(kindText, out int srcKind))
                         window.CityPriceForTest(srcCity, sourcesOf: srcKind);   // cityprice:<도시>:<교역품> — 그 교역품을 파는 도시
                     else if (int.TryParse(priceDialog[10..], out int city)) window.CityPriceForTest(city);
+                }, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=patroninfo:<이름> — 후원자 정보 창 하나(정보 등급은 시험 폴더 game-settings.json 의 InfoLevel).
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") is { } infoDialog && infoDialog.StartsWith("patroninfo:"))
+                window.Dispatcher.BeginInvoke(() =>
+                {
+                    window.Dispatcher.BeginInvoke(() =>
+                    {
+                        if (window.OwnedWindows.OfType<PatronInfoDialog>().FirstOrDefault() is not { } shown) { Log("후원자 정보 창이 안 떴다"); return; }
+                        shown.Left = window.Left + 60;
+                        shown.Top = window.Top + 40;
+                        SavePng(shown, Path.Combine(OffscreenTest.OutputFolder, "patroninfo.png"));
+                    }, DispatcherPriority.ApplicationIdle);
+                    window.PatronInfoForTest(infoDialog["patroninfo:".Length..]);
                 }, DispatcherPriority.ApplicationIdle);
             // CDS_DIALOG=nav — 네비게이션 창(목적지 도시 고르기)을 띄운다.
             if (Environment.GetEnvironmentVariable("CDS_DIALOG") == "nav")

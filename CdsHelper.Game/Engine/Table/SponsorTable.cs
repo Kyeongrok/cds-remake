@@ -240,6 +240,30 @@ public sealed class SponsorTable
     public bool IsSeated(Sponsor sponsor, int year) =>
         SeatedAt(sponsor.City, SeatOf(sponsor), year)?.Name == sponsor.Name;
 
+    /// <summary>그 사람의 재임 — 자리에 앉는 해와 비키는 해(안 정해졌으면 0), 앞사람과 뒷사람.</summary>
+    public readonly record struct Reign(int From, int Until, Sponsor? Before, Sponsor? After)
+    {
+        /// <summary>「1495 ~ 1506」. 비키는 해가 없으면 「1506 ~」.</summary>
+        public string Years => Until > 0 ? $"{From} ~ {Until}" : $"{From} ~";
+    }
+
+    /// <summary>
+    /// 그 사람의 재임을 셈한다. 원본 81명은 물러나는 해가 없으므로, 같은 자리에 더 늦게 나오는 첫 사람의 해가 비키는 해다
+    /// (<see cref="SeatedAt"/>). 더한 사람은 적어 둔 해(<see cref="Sponsor.Retire"/>)가 먼저 오면 그 해다.
+    /// </summary>
+    public Reign ReignOf(Sponsor s)
+    {
+        int seat = SeatOf(s), from = FirstYear + s.Appear, until = s.Retire;
+        foreach (var other in _sponsors)
+        {
+            int year = FirstYear + other.Appear;
+            if (other.City == s.City && SeatOf(other) == seat && year > from && other.Serves(year)
+                && (until <= 0 || year < until)) until = year;
+        }
+        return new Reign(from, until, from > FirstYear ? SeatedAt(s.City, seat, from - 1) : null,
+                         until > 0 ? SeatedAt(s.City, seat, until) : null);
+    }
+
     /// <summary>
     /// 앉는 건물 — 표 값(<c>+0x28</c>)에 우리가 고친 자리를 덮는다.
     /// </summary>

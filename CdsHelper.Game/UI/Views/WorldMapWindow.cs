@@ -3755,6 +3755,10 @@ public sealed class WorldMapWindow : Window
     private void ShowPatrons(Window owner) =>
         new PatronMenu(owner, _game, "", CommandMenu, CommandMenu, 0, 0, -1).ShowPatrons(owner);
 
+    /// <summary>화면 밖 시험(<c>CDS_DIALOG=patroninfo:&lt;이름&gt;</c>) — 그 후원자의 정보 창. 닫힐 때까지 돌아오지 않는다.</summary>
+    internal void PatronInfoForTest(string name) =>
+        new PatronMenu(this, _game, "", CommandMenu, CommandMenu, 0, 0, -1).ShowInfoForTest(this, name);
+
     /// <summary>햄버거 「릴리즈 노트」 — 가장 새 두 판의 노트를 다시 띄운다.</summary>
     /// <summary>
     /// 더해 넣은 발견물의 출처 — 설명 · 힌트 · 대사는 위키백과 문서(CC BY-SA 4.0)를 바탕으로 썼고, 그림은
