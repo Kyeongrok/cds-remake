@@ -37,7 +37,7 @@ public sealed class QuestHelperDialog : GameWindow
         if (Engine.GameInfo.QuestOf(game) is { } quest)
         {
             foreach (var (name, value) in quest.Rows) body.Children.Add(Row(name, value));
-            if (quest.Done) MarkDone((Grid)body.Children[^1]);   // 찾았으면 마지막 줄이 「찾은 것」이다
+            if (quest.Done) MarkDone((Grid)body.Children[0]);
 
             var head = Line("술집에서 들은 이야기", bold: true);
             head.Margin = new Thickness(0, 14, 0, 4);
@@ -118,13 +118,18 @@ public sealed class QuestHelperDialog : GameWindow
         return row;
     }
 
-    /// <summary>「찾은 것」 줄 끝에 발견 완료 표시를 붙인다(요청).</summary>
-    private static void MarkDone(Grid row) =>
-        ((TextBlock)row.Children[1]).Inlines.Add(new System.Windows.Documents.Run("   ✓ " + Local.Helpers.Lang.T("발견 완료"))
-        {
-            Foreground = DoneText,
-            FontWeight = FontWeights.Bold,
-        });
+    /// <summary>첫 줄 오른쪽 끝(창의 오른쪽 위)에 발견 완료 표시를 붙인다(요청). 칸을 따로 두어 힌트 이름이 길어도 안 겹친다.</summary>
+    private static void MarkDone(Grid row)
+    {
+        var mark = Line("발견 완료", bold: true);
+        mark.Text = "✓ " + mark.Text;
+        mark.Foreground = DoneText;
+        mark.TextWrapping = TextWrapping.NoWrap;
+        mark.Margin = new Thickness(12, 0, 0, 0);
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(mark, 2);
+        row.Children.Add(mark);
+    }
 
     /// <summary>발견 완료 글씨 — 창 바탕에 어울리는 차분한 금빛.</summary>
     private static readonly Brush DoneText = new SolidColorBrush(Color.FromRgb(0xE2, 0xBC, 0x6A));
