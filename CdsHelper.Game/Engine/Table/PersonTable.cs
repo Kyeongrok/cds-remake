@@ -272,6 +272,26 @@ public sealed class PersonTable
         return null;
     }
 
+    private static PersonTable? _shared;
+    private static int _sharedRevision;
+
+    /// <summary>
+    /// <b>읽기만</b> 할 때 쓰는 한 벌 — 표가 고쳐질 때(<see cref="Revision"/>)만 다시 읽는다. 도시 창처럼 창이 앞에 올 때마다
+    /// 부하 줄을 보는 자리에서 <see cref="Open"/> 을 부르면 그때마다 파일을 통째로 풀어 버벅거렸다(제보). 고칠 표는 <see cref="Open"/> 으로 연다.
+    /// </summary>
+    public static PersonTable Shared
+    {
+        get
+        {
+            if (_shared != null && _sharedRevision == Revision) return _shared;
+            int revision = Revision;
+            var table = Open();
+            if (table.IsEmpty) return table;   // 못 읽은 것은 담아 두지 않는다
+            _sharedRevision = revision;
+            return _shared = table;
+        }
+    }
+
     /// <summary>
     /// 표를 연다. 적어 둔 <c>인물표.json</c> 을 먼저 보고, 없으면 세이브에서 한 번 굽는다.
     /// </summary>

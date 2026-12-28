@@ -87,7 +87,7 @@ internal sealed class LibraryReader(Player player, BookTable books, CityBuilding
     {
         if (_mateRows != null) return _mateRows;
         // 인물 번호로 찾는다 — 더한 인물(황형 따위)도 든다. 원본 표에서 이름으로만 찾아 그 부하의 언어를 못 읽어 책이 다 가려졌다(제보).
-        _mateRows = PersonTable.Open().MateRows(_player);
+        _mateRows = PersonTable.Shared.MateRows(_player);
         return _mateRows;
     }
 

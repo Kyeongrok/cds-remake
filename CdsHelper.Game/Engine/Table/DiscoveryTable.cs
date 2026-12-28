@@ -261,10 +261,30 @@ public sealed class DiscoveryTable
     /// 발견물 수에 드는 줄 — 「다른 길로 얻는 것」(<see cref="Record.Indirect"/>)은 뺀다. 모조품 스물여덟 · 인물 · 사건(돌고래 따위) ·
     /// 비보 여덟이 그렇다 — 원본이 장소 이벤트를 걸 칸이 발견물 표뿐이라 빌려 쓴 줄이다. 백과사전도 같은 줄을 뺀다(요청).
     /// </summary>
-    public int CountedTotal => Discoveries.Count(r => !r.Indirect);
+    /// <remarks>도시 창이 앞에 올 때마다 센다 — 줄을 다 짓지 않는다(사람이 지은 줄은 지을 때마다 그림 · 동영상 파일이 있는지 본다).</remarks>
+    public int CountedTotal
+    {
+        get
+        {
+            var edits = DiscoveryEdits.All;
+            int count = _rows.Count(row => Counted(row.Id));
+            if (!Local.Settings.GameSettings.ExtraDiscoveries) return count;
+            return count + edits.Count(e => (e.Key < 0 || e.Key >= _rows.Length) && !e.Value.Indirect) + UserDiscoveries.Count;
+        }
+    }
+
+    /// <summary><see cref="Find"/> 로 찾은 줄이 있고 <see cref="Record.Indirect"/> 가 아닌지 — 줄은 안 짓는다.</summary>
+    private bool Counted(int id)
+    {
+        if (CdsHelper.Support.Local.Models.Player.RemovedDiscoveries.Contains(id)) return false;
+        bool original = id >= 0 && id < _rows.Length;
+        if (!original && !Local.Settings.GameSettings.ExtraDiscoveries) return false;
+        if (DiscoveryEdits.Of(id) is { } edited) return !edited.Indirect;
+        return original ? !_rows[id].Indirect : UserDiscoveries.Has(id);
+    }
 
     /// <summary>그 주인공이 찾은 것 가운데 발견물 수에 드는 것(<see cref="CountedTotal"/> 과 같은 거름).</summary>
-    public int CountedFound(IEnumerable<int> found) => found.Distinct().Count(id => Find(id) is { Indirect: false });
+    public int CountedFound(IEnumerable<int> found) => found.Distinct().Count(Counted);
 
     /// <summary>그 번호의 이름. 표 밖이면 번호로 물러선다.</summary>
     public string NameOf(int id) => Find(id)?.Name ?? $"발견물 {id}";

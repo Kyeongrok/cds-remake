@@ -68,10 +68,17 @@ public sealed class GameShipReader : IDisposable
 
     public bool IsAttached => _handle != IntPtr.Zero;
 
+    /// <summary>원본을 다시 찾아볼 때(<see cref="Environment.TickCount64"/>).</summary>
+    private long _nextLook;
+
     /// <summary>원본이 떠 있으면 붙는다. 이미 붙어 있으면 그대로 true.</summary>
     public bool TryAttach()
     {
         if (_handle != IntPtr.Zero) return true;
+        // 찾기는 PC 의 프로세스를 다 훑어 몇 ms 가 든다 — 지도가 프레임마다 불러 늘 화면을 잡아먹었다(제보). 2초에 한 번만 찾는다.
+        long now = Environment.TickCount64;
+        if (now < _nextLook) return false;
+        _nextLook = now + 2000;
         var p = Process.GetProcessesByName(ProcessName).FirstOrDefault();
         if (p == null) return false;
         _handle = OpenProcess(ProcessVmRead | ProcessQueryInformation, false, p.Id);

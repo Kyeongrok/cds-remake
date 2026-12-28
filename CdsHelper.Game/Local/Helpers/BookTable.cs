@@ -113,27 +113,28 @@ public sealed class BookTable
     /// <summary>
     /// 책 전부 — 원본 257권에 <see cref="BookEdits"/> 로 더하거나 갈아 끼운 것을 얹은 것.
     /// </summary>
-    public IReadOnlyList<Book> Books
+    public IReadOnlyList<Book> Books => Merge(null);
+
+    /// <summary>책을 얹는다. <paramref name="keep"/> 를 주면 그 책만 — 커스텀 힌트를 싣기 전에 걸러 257권을 다 안 짓는다.</summary>
+    private List<Book> Merge(Func<Book, bool>? keep)
     {
-        get
+        var edits = BookEdits.All;
+        // 모드 「추가 발견물」을 끄면 원본에 없던 힌트(번호가 힌트 조건 표 밖)를 책에서 빼고, 더한 책도 안 낸다.
+        bool extras = Settings.GameSettings.ExtraDiscoveries;
+        var merged = new List<Book>(_books.Count + edits.Count);
+        foreach (var b in _books)
         {
-            var edits = BookEdits.All;
-            // 모드 「추가 발견물」을 끄면 원본에 없던 힌트(번호가 힌트 조건 표 밖)를 책에서 빼고, 더한 책도 안 낸다.
-            bool extras = Settings.GameSettings.ExtraDiscoveries;
-            var merged = new List<Book>(_books.Count + edits.Count);
-            foreach (var b in _books)
-            {
-                var book = edits.TryGetValue(b.Index, out var edited) ? edited : b;
-                if (!extras && book.Hints.Any(h => h >= _hintNeeds.Length))
-                    book = book with { Hints = [.. book.Hints.Where(h => h < _hintNeeds.Length)] };
-                merged.Add(extras ? WithUserHints(book) : book);
-            }
-            if (!extras) return merged;
-            // 더한 책에도 싣는다 — 불러온 PC 에서는 책에 커스텀 힌트 번호가 없고(만든 PC 번호라 뺀다) 제목으로만 이어진다.
-            foreach (var (id, b) in edits)
-                if (_books.All(o => o.Index != id)) merged.Add(WithUserHints(b));
-            return merged;
+            var book = edits.TryGetValue(b.Index, out var edited) ? edited : b;
+            if (keep?.Invoke(book) == false) continue;
+            if (!extras && book.Hints.Any(h => h >= _hintNeeds.Length))
+                book = book with { Hints = [.. book.Hints.Where(h => h < _hintNeeds.Length)] };
+            merged.Add(extras ? WithUserHints(book) : book);
         }
+        if (!extras) return merged;
+        // 더한 책에도 싣는다 — 불러온 PC 에서는 책에 커스텀 힌트 번호가 없고(만든 PC 번호라 뺀다) 제목으로만 이어진다.
+        foreach (var (id, b) in edits)
+            if (keep?.Invoke(b) != false && _books.All(o => o.Index != id)) merged.Add(WithUserHints(b));
+        return merged;
     }
 
     /// <summary>
@@ -183,14 +184,7 @@ public sealed class BookTable
     /// 그 도시 도서관 서가에 꽂히는 책. 그 도시에 놓였고 <paramref name="year"/> 까지
     /// 나온 것만 고른다. 원본도 들어갈 때마다 이렇게 훑는다(색인을 안 만든다).
     /// </summary>
-    public List<Book> InLibrary(int cityId, int year)
-    {
-        var got = new List<Book>();
-        foreach (var b in Books)
-            if (b.Year <= year && b.Cities.Contains(cityId))
-                got.Add(b);
-        return got;
-    }
+    public List<Book> InLibrary(int cityId, int year) => Merge(b => b.Year <= year && b.Cities.Contains(cityId));
 
     /// <summary>게임 폴더의 CDS_95.EXE 에서 읽는다. 못 읽으면 null.</summary>
     /// <summary>

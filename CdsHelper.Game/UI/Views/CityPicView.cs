@@ -2530,12 +2530,12 @@ public sealed class CityPicView : GameWindow, ITownScreen, IGateStage
             : "");
         // 발견물 수 — 찾은 것 / 발견물 표 전체. 들어낸 노예와, 모조품 · 인물 · 사건 · 비보처럼 발견물 표를 빌린 줄은
         // 안 센다(DiscoveryTable.CountedTotal) — 예전에는 그것까지 넣어 273 이었다.
+        // 꺼 두었으면 안 센다 — 창이 앞에 올 때마다 불리는데 표를 통째로 훑어 버벅거렸다(제보).
+        if (!GameSettings.ShowDiscoveryCount) { _foundNote?.Set(""); return; }
         var table = _game.Discoveries?.Table;
         int total = table?.CountedTotal ?? 0;
         int found = table?.CountedFound(_player.Discoveries) ?? _player.Discoveries.Distinct().Count();
-        _foundNote?.Set(GameSettings.ShowDiscoveryCount
-            ? total > 0 ? $"발견물 {found} / {total}" : $"발견물 {found}"
-            : "");
+        _foundNote?.Set(total > 0 ? $"발견물 {found} / {total}" : $"발견물 {found}");
     }
 
     /// <summary>

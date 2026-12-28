@@ -508,6 +508,12 @@ public static class UserDiscoveries
     /// <summary>발견물 표 줄들(모드를 켰을 때).</summary>
     public static IEnumerable<DiscoveryTable.Record> Records => On ? All.Select(ToRecord) : [];
 
+    /// <summary>발견물 표에 얹히는 줄 수(모드를 껐으면 0).</summary>
+    public static int Count => On ? All.Count : 0;
+
+    /// <summary>그 번호로 지은 발견물이 있는지(모드를 켰을 때).</summary>
+    public static bool Has(int id) => ById(id) != null;
+
     /// <summary>그 번호의 발견물 줄. 없으면 null.</summary>
     public static DiscoveryTable.Record? Record(int id) => ById(id) is { } l ? ToRecord(l) : null;
 

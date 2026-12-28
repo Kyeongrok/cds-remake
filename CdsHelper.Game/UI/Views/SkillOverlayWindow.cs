@@ -109,7 +109,7 @@ public sealed class SkillOverlayWindow : Window
     /// <summary>지금 제독·부하 값으로 판을 다시 짓는다(술집에서 부하를 들이고 돌아왔을 때 따위).</summary>
     public void Refresh(Engine.Game game)
     {
-        var people = PersonTable.Open();
+        var people = PersonTable.Shared;
         string? hint = GameSettings.ShowContractHintOverlay
             ? game.Player.Contract is { } contract ? game.HintName(contract.Hint) : "없음"
             : null;
