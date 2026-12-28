@@ -22,6 +22,8 @@ namespace CdsHelper.Game.UI.Views;
 /// <code>
 ///   모서리 단추   왼쪽 (21,280) 그림 12 — i &gt; 0 일 때만 보인다
 ///                 오른쪽 (510,280) 그림 11 — i &lt; 7 이고 칸 i+1 이 있을 때만 보인다(0x004649C0)
+///                 (i &lt; 7 은 원본 책 표가 여덟 칸이라서다. 여기서는 추가 발견물의 힌트가
+///                 뒤에 더 붙으므로 여덟에서 끊지 않는다 — 버그 리포트 #170)
 ///   ← / →        켜진 단추를 누른 것과 같다(0x00465230)
 ///   창 몸통 클릭  오른쪽 반이면 다음, 왼쪽 반이면 앞(0x004654E0)
 ///   마우스 올림   창 아래 모서리 밖에 96x24 「다음장」/「앞장」(0x00465360)
@@ -46,9 +48,6 @@ public sealed class OpenBookDialog : GameWindow
     /// <param name="Text">본문. 제목과 같이 비운다.</param>
     public readonly record struct Spread(bool HasHint, int Illustration, bool Yellow,
                                          string Title, string Text);
-
-    /// <summary>책 한 권의 힌트 칸 수 — 펼침면도 이만큼이다.</summary>
-    public const int MaxSpreads = 8;
 
     /// <summary>제목 칸 (288,16) 224x32 — <c>0x005AA488</c>.</summary>
     private const double TitleX = 288, TitleY = 16, TitleHeight = 32;
@@ -105,7 +104,7 @@ public sealed class OpenBookDialog : GameWindow
     {
         _art = art;
         _scale = scale;
-        _count = Math.Clamp(count, 0, MaxSpreads);
+        _count = Math.Max(count, 0);
         _firstPage = firstPage;
         _spreadAt = spreadAt;
         _shown = shown;
@@ -177,14 +176,14 @@ public sealed class OpenBookDialog : GameWindow
     private bool CanGoBack => _index > 0;
 
     /// <summary>다음장으로 갈 수 있는지 — 다음 칸이 차 있어야 한다.</summary>
-    private bool CanGoOn => _index < MaxSpreads - 1 && _index + 1 < _count;
+    private bool CanGoOn => _index + 1 < _count;
 
     /// <summary>
     /// 면을 넘긴다 — 말풍선 치우기, 단추 갱신, 다시 그리기, 힌트 주기 차례다(<c>0x00465303</c>).
     /// </summary>
     private void Turn(int to)
     {
-        if (to == _index || to < 0 || to >= MaxSpreads) return;
+        if (to == _index || to < 0) return;
         if (to < _index ? !CanGoBack : !CanGoOn) return;
 
         _hover.IsOpen = false;
@@ -380,7 +379,7 @@ public sealed class OpenBookDialog : GameWindow
     /// <summary>
     /// 책 한 권을 편다(<c>0x00471EA0</c>). 창을 닫을 때까지 돌아오지 않는다. 그림을 못 읽으면 false.
     /// </summary>
-    /// <param name="count">힌트 칸 수(0~8). 0 이면 빈 칸 하나짜리 면만 보인다.</param>
+    /// <param name="count">힌트 칸 수. 원본 책은 0~8 이고, 추가 발견물이 붙으면 더 많다. 0 이면 빈 칸 하나짜리 면만 보인다.</param>
     /// <param name="spreadAt">면 <c>i</c> 에 그릴 것.</param>
     /// <param name="shown">
     /// 면 <c>i</c> 가 화면에 나왔을 때 — 펼 때 한 번, 넘길 때마다 한 번(<c>0x00464A30</c>).

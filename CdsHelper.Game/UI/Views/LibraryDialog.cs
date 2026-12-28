@@ -415,11 +415,10 @@ public sealed class LibraryDialog : GameWindow
     /// </remarks>
     private void Read(BookTable.Book book, Image image, BitmapSource[] spines)
     {
-        int count = Math.Min(book.Hints.Count, OpenBookDialog.MaxSpreads);
         _hovering = false;      // 펴는 동안 난 띠 말은 책등에서 쥐가 벗어나도 안 지운다
 
         // 그림을 못 읽으면 첫 면만 편 셈 치고 힌트 주기와 띠 말만 낸다.
-        if (!OpenBookDialog.Read(this, _book, count, i => SpreadAt(book, i), i => Shown(book, i)))
+        if (!OpenBookDialog.Read(this, _book, book.Hints.Count, i => SpreadAt(book, i), i => Shown(book, i)))
             Shown(book, 0);
 
         image.Source = spines[SpineColor(book)];   // 읽고 나면 색이 바뀐다
