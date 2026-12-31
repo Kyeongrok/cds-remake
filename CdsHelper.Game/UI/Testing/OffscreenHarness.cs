@@ -397,6 +397,27 @@ public static class OffscreenHarness
                     ConfirmDialog.Ask(window, "첫 번째 물음");
                     Log($"첫 번째 물음이 돌아왔다 · 남은 창 {GameWindow.OrderNote()} · 올릴 것 {GameWindow.RaiseOver(window)}");
                 }, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=minimized — 최소화한 채 물음을 내면 도로 펼 때까지 안 뜨는지 적는다(버그 리포트 #168).
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") == "minimized")
+                window.Dispatcher.BeginInvoke(() =>
+                {
+                    int Shown() => window.OwnedWindows.OfType<ConfirmDialog>().Count(w => w.IsVisible);
+                    void After(double secs, Action act)
+                    {
+                        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(secs) };
+                        t.Tick += (_, _) => { t.Stop(); act(); };
+                        t.Start();
+                    }
+                    window.WindowState = WindowState.Minimized;
+                    After(2, () => { Log($"최소화한 동안 뜬 물음 {Shown()}"); window.WindowState = WindowState.Normal; });
+                    After(3, () =>
+                    {
+                        Log($"도로 편 뒤 뜬 물음 {Shown()} · {GameWindow.OrderNote()}");
+                        window.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault(w => w.IsVisible)?.Close();
+                    });
+                    ConfirmDialog.Ask(window, "최소화 물음");
+                    Log("최소화 물음이 돌아왔다");
+                }, DispatcherPriority.ApplicationIdle);
             // CDS_DIALOG=tips — 글만 단 말풍선이 커서에서 떨어지는 값을 적는다. 띄우면 사람 화면의 커서 곁에 뜨므로 재기만 한다.
             if (Environment.GetEnvironmentVariable("CDS_DIALOG") == "tips")
                 window.Dispatcher.BeginInvoke(() =>
@@ -582,6 +603,12 @@ public static class OffscreenHarness
                                 (w.Left, w.Top) = (window.Left + 10, window.Top + 10);
                                 if (Environment.GetEnvironmentVariable("CDS_ITEMPIC") is { Length: > 0 } picture)
                                     Log($"아이템 그림 올리기 — {found.LoadItemPicture(picture)}");
+                                // CDS_LINEUP=줄[,복제] — 「함대」 탭의 편성 줄을 고르고, 복제까지 해 본다.
+                                if (Environment.GetEnvironmentVariable("CDS_LINEUP") is { Length: > 0 } lineup && found.FleetsForTest is { } fleets)
+                                    Log("편성 " + fleets.LineupForTest(int.Parse(lineup.Split(',')[0]), lineup.EndsWith(",복제")));
+                                // CDS_SHIPTEST=1 — 「선박」 탭에서 복제 · 고침 · 저장 · 함대에 넣기 · 지우기를 해 본다.
+                                if (Environment.GetEnvironmentVariable("CDS_SHIPTEST") == "1" && found.ShipsForTest is { } ships)
+                                    Log("선박 " + ships.RunForTest());
                                 // CDS_USERSORT=0,1,2,3 — 목록 차례를 차례로 바꿔 본다.
                                 if (Environment.GetEnvironmentVariable("CDS_USERSORT") is { Length: > 0 } orders)
                                     foreach (string order in orders.Split(',')) Log("정렬 " + found.SortForTest(int.Parse(order)));
@@ -597,9 +624,40 @@ public static class OffscreenHarness
                     window.Dispatcher.BeginInvoke(() =>
                     {
                         foreach (Window w in window.OwnedWindows)
+                        {
                             if (w is FleetDialog or SeaBattlePickerDialog) (w.Left, w.Top) = (window.Left + 10, window.Top + 10);
+                            // fleet:만들기 — 고르는 창. CDS_FLEETWAY=<단추 글> 이면 그 단추를 누르고 뜬 함대 창을 본다.
+                            if (w is FleetStartDialog ask)
+                            {
+                                (w.Left, w.Top) = (window.Left + 10, window.Top + 10);
+                                if (Environment.GetEnvironmentVariable("CDS_FLEETWAY") is { Length: > 0 } way)
+                                {
+                                    window.Dispatcher.BeginInvoke(() =>
+                                    {
+                                        foreach (Window made in window.OwnedWindows)
+                                            if (made is FleetDialog) (made.Left, made.Top) = (window.Left + 10, window.Top + 10);
+                                    }, DispatcherPriority.ApplicationIdle);
+                                    ask.PressForTest(way);
+                                }
+                                break;
+                            }
+                            // CDS_PICKJOB=<직업> — 제독 표를 그 직업으로 거르고 무력 머리글을 한 번(CDS_PICKSORT 번) 누른다.
+                            if (w is SeaBattlePickerDialog pick && Environment.GetEnvironmentVariable("CDS_PICKJOB") is { Length: > 0 } job)
+                                Log("제독 표 — " + pick.SortForTest(job, int.TryParse(Environment.GetEnvironmentVariable("CDS_PICKSORT"), out int n) ? n : 1));
+                        }
                     }, DispatcherPriority.ApplicationIdle);
                     Log($"함대 창이 닫혔다 — {(fleetDialog.StartsWith("fleet") ? window.OpenFleetForTest(null, fleetDialog.Length > 6 ? fleetDialog[6..] : null) : window.OpenFleetForTest(fleetDialog.Length > 8 ? fleetDialog[8..] : ""))}");
+                }, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=seascene:<해전 줄> — 발견물 장면의 「[해전]」 줄로 실제 해전 판을 연다.
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") is { } seaScene && seaScene.StartsWith("seascene:"))
+                window.Dispatcher.BeginInvoke(() =>
+                {
+                    window.Dispatcher.BeginInvoke(() =>
+                    {
+                        foreach (Window w in window.OwnedWindows)
+                            if (w is SeaCombatDialog) { (w.Left, w.Top) = (window.Left + 10, window.Top + 10); Log($"해전 판이 떴다 {w.ActualWidth:0}x{w.ActualHeight:0}"); }
+                    }, DispatcherPriority.ApplicationIdle);
+                    Log($"해전 판이 닫혔다 — {window.SeaSceneForTest(seaScene[9..], Log)}");
                 }, DispatcherPriority.ApplicationIdle);
             // CDS_DIALOG=duelpick[:<일기토 줄>] — 일기토 넣기 창을 띄운다.
             if (Environment.GetEnvironmentVariable("CDS_DIALOG") is { } duelPick && duelPick.StartsWith("duelpick"))

@@ -492,7 +492,7 @@ public sealed partial class DevDialog : GameWindow
         };
         var line = new StackPanel { Orientation = Orientation.Horizontal, Children = { pick } };
         if (editor != null)
-            line.Children.Add(GameUi.PushButton("함대 짓기…", () =>
+            line.Children.Add(GameUi.PushButton("함대 만들기…", () =>
             {
                 var now = (pick.SelectedItem as ComboBoxItem)?.Tag as Fleet;
                 if (Window.GetWindow(page) is { } window) editor(window, now?.Name);

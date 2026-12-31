@@ -76,6 +76,7 @@ options : "실행한다"   — 앱을 닫고 다시 구워 띄운다
 | `CDS_MAPCITY=<도시>` | `CDS_DIALOG=livemap` 과 함께 — 시험 폴더의 세이브가 있으면 잇고, 세계지도를 그 도시 둘레 `CDS_MAPREACH` 칸(기본 70)으로 키워 보인다(이름표 겹침 따위) |
 | `CDS_DIALOG=townwalk:<도시>:<목적지>` | `CDS_START` 와 함께 — 함대 없는 도시에서 세계지도로 그 도시 자동이동을 고르고 2초마다 자리를 적는다(모드 「뭍 자동이동」을 켜 둔 설정이라야 걷는다) |
 | `CDS_DIALOG=mates` | `CDS_START` 와 함께 — 부하편성 창을 띄워 `CDS_SHOT_DIR` 에 찍는다 |
+| `CDS_DIALOG=minimized` | `CDS_START` 와 함께 — 게임 창을 최소화한 채 물음을 내 도로 펼 때까지 안 뜨는지 로그에 적는다(#168) |
 | `CDS_DIALOG=noble` | `CDS_START` 와 함께 — 작위 혜택 창을 띄운다 |
 | `CDS_DIALOG=tavern:<도시>:<힌트>` | `CDS_START` 와 함께 — 그 힌트로 계약한 채 그 도시 술집에서 「정보를 듣는다」. `CDS_MAPSAIL=1` 이면 「세계지도를 본다」 지도에서 그 도시 자동이동까지 고른다. 뜨는 창마다 `CDS_SHOT_DIR` 에 `dlg-<번호>.png` 로 찍고 Enter 로 넘긴다(`noble` 도 같다) |
 | `CDS_DIALOG=mod:tab:<탭>[:<항목>]` | `CDS_START` 와 함께 — 모드 창의 그 탭을 펴고 그 줄의 설명 · 그림을 낸다(`mod:tab:오버레이:바람·해류 화살표`) |
@@ -97,7 +98,8 @@ options : "실행한다"   — 앱을 닫고 다시 구워 띄운다
 | `CDS_DIALOG=gift:<개수>` | 술집 선물 고르기 창을 선물감 그만큼으로 띄운다. `CDS_GIFTPRESS=<줄>` 이면 그 줄의 그림을 누른다. |
 | `CDS_DIALOG=buried` | 물음창을 지도 창 뒤로 보냈다가 도로 올라오는지 앞뒤 순서를 기록에 적는다(#167). |
 | `CDS_DIALOG=bookmark:<도시>[:read\|:off]` | 도서관 「읽을 책」 표시를 본다. 도시가 `-1` 이면 시험 폴더의 세이브를 잇는다. `read` 는 다 읽은 뒤, `off` 는 모드를 끈 뒤. |
-| `CDS_DIALOG=fleet[:<함대>]` · `CDS_DIALOG=seapick[:<해전 줄>]` | 함대 창 · 「[해전]」 줄을 짓는 창(`seapick:터키 해군 배 갤리온,다우x2`)을 띄운다. 내 함대는 `CDS_SAVEDIR` 의 `fleets.json` 에서 읽는다 |
+| `CDS_DIALOG=fleet[:<함대>]` · `CDS_DIALOG=seapick[:<해전 줄>]` | 함대 창 · 「[해전]」 줄을 짓는 창(`seapick:터키 해군 배 갤리온,다우x2`)을 띄운다. `fleet:만들기 해적` 이면 만드는 길을 고르는 창이고, `CDS_FLEETWAY=이 함대로 만들기` 면 그 단추까지 누른다. 내 함대는 `CDS_SAVEDIR` 의 `fleets.json` 에서 읽는다. `CDS_PICKJOB=해적` · `CDS_PICKSORT=2` 면 제독 표를 거르고 무력 머리글을 그만큼 누른다 |
+| `CDS_DIALOG=seascene:<해전 줄>` | `CDS_START=sea:…` 와 함께 — 발견물 장면의 「[해전]」 줄(`seascene:사략 함대 3`)을 구워 실제 해전 판을 연다 |
 | `CDS_DIALOG=duelpick[:<일기토 줄>]` | 「[일기토]」 줄을 짓는 창(`duelpick:207 무대 모래`)을 띄운다 |
 | `CDS_DIALOG=userdiscovery[:<탭>]` | 도시락 「추가 발견물」처럼 커스텀 발견물 창을 그 탭(`userdiscovery:아이템`)으로 띄운다. `CDS_USERSORT=1,2` 면 목록 차례를 바꿔 본다. `CDS_ITEMPIC=<그림>` 이면 고른 아이템의 그림 칸에 그 그림을 올린다(120x120 에 통째로 맞춘 첫 자리). 지은 아이템 · 발견물은 `CDS_SAVEDIR` 의 `items` · `discoveries` 에서 읽는다 |
 | `CDS_TITLE=Down,Enter` | 타이틀에서 그 글쇠들을 1초 간격으로 누른다(LOAD GAME = `Down,Enter`, CONTINUE = `Down,Down,Enter`). 기록에 세이브 자리 요약(`GameSave.Census`)과 1초마다 화면 · 마지막 불러오기 결과를 적는다 |

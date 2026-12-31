@@ -79,9 +79,8 @@ public sealed class DuelPickerDialog : GameWindow
     {
         _list.Items.Clear();
         string want = _find.Text.Trim();
-        foreach (var row in PersonTable.Open().People)
+        foreach (var row in SeaTerms.People())
         {
-            if (row.Name.Length == 0 || SeaTerms.IsMonster(row.Id)) continue;
             if (want.Length > 0 && !row.Name.Contains(want, StringComparison.OrdinalIgnoreCase) && row.Id.ToString() != want) continue;
             string job = _game.PersonTemplates?.Find(row.Id)?.JobName is { Length: > 0 } j ? $"  [{j}]" : "";
             var item = new ListBoxItem { Content = $"{row.Id,3}  {row.Name}{job}  무력 {FleetView.CaptainOf(_game, row.Id).Might - 1}", Tag = row };

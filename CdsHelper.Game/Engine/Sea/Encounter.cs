@@ -52,7 +52,7 @@ public readonly record struct Captain(
 /// <summary>붙은 무리 하나.</summary>
 /// <param name="Ships">
 /// 교섭 창의 척수(<c>0x004435B0</c> — <c>무력/14</c> + 해적 2 · 군인·정복자 1). 요구액과 도망 셈이
-/// 여기 걸린다. <b>해전에 실제로 나오는 척수와 다르다</b>(<see cref="EnemyFleet.CountOf"/>).
+/// 여기 걸린다. <b>해전에 실제로 나오는 척수와 다르다</b>(<see cref="EnemyFleet.CountsOf"/>).
 /// </param>
 /// <param name="Sum">적장 능력 넷의 합에 1 을 더한 값(<c>0x00455A36</c>).</param>
 /// <param name="Leader">적장. 없으면(옛 호출) 해전이 조우 인물 262 로 갈음한다.</param>

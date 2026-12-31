@@ -1,3 +1,4 @@
+using CdsHelper.Game.Local.Helpers;
 using CdsHelper.Support.Local.Models;
 
 namespace CdsHelper.Game.Engine.Sea;
@@ -65,14 +66,14 @@ public static class EnemyFleet
     private static int Rand(Random rng, int n) => n < 2 ? 0 : rng.Next(n);
 
     /// <summary>
-    /// 해전에 나오는 척수(<c>0x00440D90</c> 4절).
+    /// 해전에 나올 수 있는 척수(<c>0x00440D90</c> 4절) — 하나나 둘이고, 둘이면 반반이다.
     /// </summary>
     /// <remarks>교섭 창의 척수(<see cref="Enemy.Ships"/>)와 달리 굴림이 있고 덤이 작다.</remarks>
-    public static int CountOf(in Captain leader, Random rng)
+    public static int[] CountsOf(in Captain leader)
     {
         int n = leader.Might / 14;
-        if (leader.Job is PirateJob or SoldierJob or ConquerorJob) n += Rand(rng, 2);
-        return Math.Clamp(n, 1, SeaBattle.PerSide);
+        int least = Math.Clamp(n, 1, SeaBattle.PerSide), most = Math.Clamp(n + 1, 1, SeaBattle.PerSide);
+        return leader.Job is PirateJob or SoldierJob or ConquerorJob ? [least, most] : [least];
     }
 
     /// <summary>나라 → 갈래 0~9(바이트 표 <c>0x00441968</c>). 표 밖은 9 다.</summary>
@@ -148,15 +149,107 @@ public static class EnemyFleet
         }
     }
 
-    /// <summary>승원 덤 X(직업별, <c>0x004419E0</c>).</summary>
-    private static int ExtraCrew(in Captain c, Random rng) => c.Job switch
+    /// <summary>승원 덤 X(직업별, <c>0x004419E0</c>) — 밑값과 <c>rand(n)</c> 의 n.</summary>
+    private static (int Base, int Roll) ExtraCrew(in Captain c) => c.Job switch
     {
-        ExplorerJob => Rand(rng, 5) + c.Might / 4 + c.Charm / 5 + 1,
-        ConquerorJob or SoldierJob => c.Might * 4 / 5 + Rand(rng, 10) + 1,
-        PirateJob => c.Might + Rand(rng, 20) + 1,
-        MissionaryJob or MerchantJob => Rand(rng, 2) + (c.Faith + 1) / 7 + c.Charm / 7 + 1,
-        _ => 0,
+        ExplorerJob => (c.Might / 4 + c.Charm / 5 + 1, 5),
+        ConquerorJob or SoldierJob => (c.Might * 4 / 5 + 1, 10),
+        PirateJob => (c.Might + 1, 20),
+        MissionaryJob or MerchantJob => ((c.Faith + 1) / 7 + c.Charm / 7 + 1, 2),
+        _ => (0, 0),
     };
+
+    /// <summary>편성의 배 한 척 — 선박(<see cref="ShipDesign"/>)이 정해져 있고, 문수와 승원만 이 사이에서 굴린다.</summary>
+    /// <param name="ShipId">선박 id(<see cref="ShipTable.IdOf"/>).</param>
+    public sealed record Slot(string ShipId, int Hull, int Gun, int GunsLeast, int GunsMost, int CrewLeast, int CrewMost);
+
+    /// <summary>편성 하나 — <paramref name="From"/>~<paramref name="To"/> 해에 나오는 배들. 첫 척이 기함이다.</summary>
+    /// <param name="From">첫 해. 앞이 트였으면 <see cref="int.MinValue"/>.</param>
+    /// <param name="To">마지막 해. 뒤가 트였으면 <see cref="int.MaxValue"/>.</param>
+    public sealed record Lineup(int From, int To, IReadOnlyList<Slot> Slots)
+    {
+        public bool Covers(int year) => year >= From && year <= To;
+    }
+
+    /// <summary>선체 · 대포 규칙이 바뀌는 해가 모두 이 사이에 있다 — 앞뒤 해는 양 끝과 같다.</summary>
+    private const int FirstYear = 1480, LastYear = 1540;
+
+    /// <summary>
+    /// 그 적장이 이끌고 나올 수 있는 <b>모든 편성</b> — 연도 구간 x 척수. 해전은 그 해에 맞는 것 가운데 하나를 뽑는다(<see cref="Build"/>).
+    /// </summary>
+    /// <remarks>
+    /// 원본은 싸울 때마다 배를 짜지만, 선체 · 대포는 나라 · 해 · 척수 · 몇 번째 배인지로만 갈려 몇 가지뿐이다. 그래서 미리 다 편다.
+    /// 이어진 해에 편성이 같으면 한 구간으로 묶는다. 한 해에는 척수마다 하나씩이고, 뽑힐 확률이 같다.
+    /// </remarks>
+    /// <param name="nation">선체 · 대포표를 고를 나라. −1 이면 적장의 나라다.</param>
+    public static List<Lineup> LineupsOf(in Captain leader, int nation = -1)
+    {
+        var all = new List<Lineup>();
+        if (leader.Id is >= FirstMonster and <= LastMonster) return all;
+        if (nation < 0) nation = leader.Nation;
+        foreach (int count in CountsOf(leader).Distinct())
+        {
+            int from = int.MinValue;
+            List<Slot>? run = null;
+            for (int year = FirstYear; year <= LastYear; year++)
+            {
+                var hulls = new int[count];
+                for (int i = 0; i < count; i++) hulls[i] = HullOf(nation, year, i);
+                var slots = SlotsOf(leader, nation, year, hulls);
+                if (run != null && !run.SequenceEqual(slots))
+                {
+                    all.Add(new Lineup(from, year - 1, run));
+                    from = year;
+                }
+                run = slots;
+            }
+            all.Add(new Lineup(from, int.MaxValue, run!));
+        }
+        return [.. all.OrderBy(l => l.From).ThenBy(l => l.Slots.Count)];
+    }
+
+    /// <summary>선체 목록에 대포와 문수 · 승원 범위를 붙인다.</summary>
+    private static List<Slot> SlotsOf(in Captain leader, int nation, int year, int[] hulls)
+    {
+        var (a, b) = GunTable[GunGroups[GroupOf(nation)]][EraOf(year)];
+        int better = hulls.Length - a * hulls.Length / 100 - 1;
+        var (extra, roll) = ExtraCrew(leader);
+        var slots = new List<Slot>();
+        for (int i = 0; i < hulls.Length; i++)
+        {
+            var spec = Hull.Table[hulls[i]];
+            int m = spec.Crew;
+            // 대포 — 앞 슬롯(기함 쪽)이 좋은 포를 받는다. 수는 위값으로 자른다.
+            var (least, most) = CrewRange(m, i, extra, roll);
+            int gun = better > i ? (b + 2) / 2 : (b - 1) / 2;
+            slots.Add(new Slot(ShipTable.IdOf(spec.Id, gun), spec.Id, gun,
+                               GunsOf(leader, spec, 0), GunsOf(leader, spec, Math.Max(0, leader.Gunnery - 1)),
+                               least, most));
+        }
+        return slots;
+    }
+
+    /// <summary>대포 수 — <paramref name="roll"/> 은 rand(포술)이다.</summary>
+    private static int GunsOf(in Captain leader, Hull.Spec spec, int roll) =>
+        Math.Min((spec.GunsMin + 2) * (leader.Might + leader.Mind) / 200 + roll + 1, spec.GunsMax);
+
+    /// <summary>
+    /// 승원 — 기함은 덤 X 를 다 받고, 호위는 열에 일곱과 rand(4) 를 받는다. 필요승원의 다섯 배에서 자른다.
+    /// </summary>
+    /// <remarks>호위는 넘는지 볼 때(<paramref name="check"/>)와 넣을 때(<paramref name="add"/>) rand(4) 를 따로 굴린다(<c>0x004417A2</c>).</remarks>
+    private static int CrewOf(int m, int slot, int x, int check, int add) =>
+        slot == 0 ? Math.Min(m + x, 5 * m)
+        : m + x * 7 / 10 + check > 5 * m ? 5 * m : m + x * 7 / 10 + add;
+
+    /// <summary>승원이 나올 수 있는 범위.</summary>
+    private static (int Least, int Most) CrewRange(int m, int slot, int extra, int roll)
+    {
+        var all = from x in Enumerable.Range(extra, Math.Max(1, roll))
+                  from check in new[] { 0, 3 }
+                  from add in new[] { 0, 3 }
+                  select CrewOf(m, slot, x, check, add);
+        return (all.Min(), all.Max());
+    }
 
     /// <summary>
     /// 적 함대를 짓는다. 괴물이면 빈 목록이다.
@@ -182,28 +275,33 @@ public static class EnemyFleet
         else designs = null;
         if (nation < 0) nation = leader.Nation;
 
-        int count = hulls is { Length: > 0 } ? Math.Min(hulls.Length, SeaBattle.PerSide) : CountOf(leader, rng);
-        var (a, b) = GunTable[GunGroups[GroupOf(nation)]][EraOf(year)];
-        int better = count - a * count / 100 - 1;
-        int x = ExtraCrew(leader, rng);
-
-        for (int i = 0; i < count; i++)
+        // 정해 준 배가 없으면 그 해에 나올 수 있는 편성 가운데 하나를 뽑는다.
+        IReadOnlyList<Slot> slots;
+        if (hulls is { Length: > 0 }) slots = SlotsOf(leader, nation, year, [.. hulls.Take(SeaBattle.PerSide)]);
+        else
         {
-            var spec = Hull.Table[hulls is { Length: > 0 } ? hulls[i] : HullOf(nation, year, i)];
+            int[] counts = CountsOf(leader);
+            int count = counts[Rand(rng, counts.Length)];
+            slots = LineupsOf(leader, nation).First(l => l.Covers(year) && l.Slots.Count == count).Slots;
+            // 편성이 가리키는 선박이 나온다. 문수 · 승원만은 원본처럼 적장 능력으로 굴린다.
+            designs = [.. slots.Select(s => ShipTable.Find(s.ShipId)?.Ship with { Guns = null, Crew = null } ?? new FleetShip(Hull.Rows[s.Hull].Key, Gun: s.Gun))];
+        }
+        var (extra, roll) = ExtraCrew(leader);
+        int x = extra + Rand(rng, roll);
 
-            // 대포 — 앞 슬롯(기함 쪽)이 좋은 포를 받는다. 수는 위값으로 자른다.
-            int gun = better > i ? (b + 2) / 2 : (b - 1) / 2;
-            int guns = (spec.GunsMin + 2) * (leader.Might + leader.Mind) / 200
-                       + Rand(rng, leader.Gunnery) + 1;
-            guns = Math.Min(guns, spec.GunsMax);
-
-            // 승원 — 호위는 넘는지 볼 때와 넣을 때 rand(4) 를 따로 굴린다(0x004417A2).
+        for (int i = 0; i < slots.Count; i++)
+        {
+            var spec = Hull.Table[slots[i].Hull];
             int m = spec.Crew;
+            int gun = slots[i].Gun;
+            int guns = GunsOf(leader, spec, Rand(rng, leader.Gunnery));
             int crew;
-            if (i == 0)
-                crew = Math.Min(m + x, 5 * m);
+            if (i == 0) crew = CrewOf(m, i, x, 0, 0);
             else
-                crew = m + x * 7 / 10 + Rand(rng, 4) > 5 * m ? 5 * m : m + x * 7 / 10 + Rand(rng, 4);
+            {
+                int check = Rand(rng, 4);
+                crew = m + x * 7 / 10 + check > 5 * m ? 5 * m : CrewOf(m, i, x, check, Rand(rng, 4));
+            }
 
             // 함대가 배를 정했으면 적은 칸만 갈아 끼운다. 값의 한계는 조선소 개조와 같다(FleetShip.ToShip).
             if (designs?[i] is { } design && design.ToShip() is { } built)
@@ -211,7 +309,7 @@ public static class EnemyFleet
                 gun = design.Gun ?? gun;
                 guns = gun < 0 ? 0 : Math.Clamp(design.Guns ?? guns, 0, spec.GunsMax);
                 if (guns == 0) gun = -1;
-                crew = Math.Clamp(design.Crew ?? crew, 1, FleetShip.CrewLimit * m);
+                if (design.Crew is { } fixedCrew) crew = Math.Clamp(fixedCrew, 1, FleetShip.CrewLimit * m);
                 ships.Add(new Ship(spec.Id, spec.Name, built.MaxSpeed, built.MaxHp, built.Capacity,
                                    crew, m, gun, guns, [.. built.Sails], built.Figurehead));
                 continue;

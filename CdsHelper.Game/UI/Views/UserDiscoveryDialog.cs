@@ -112,6 +112,13 @@ public sealed class UserDiscoveryDialog : GameWindow
     private string? _newMovie;
     private readonly TextBlock _movie = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Width = 320 };
 
+    // ── 맨 위 탭 ──
+    private readonly TabControl _top = new() { Margin = new Thickness(6, 6, 6, 6) };
+    private readonly TabItem _fleetTab = new() { Header = "함대" };
+    private readonly TabItem _shipTab = new() { Header = "선박" };
+    private FleetPanel? _fleets;
+    private ShipPanel? _ships;
+
     // ── 「아이템」 탭 ──
     private readonly TabControl _tabs = new() { Margin = new Thickness(6, 10, 10, 4) };
     private readonly ListBox _itemList = new() { Width = 170, Margin = new Thickness(0, 0, 10, 0) };
@@ -196,8 +203,8 @@ public sealed class UserDiscoveryDialog : GameWindow
             Margin = new Thickness(90, 0, 0, 6), Foreground = Brushes.DimGray, TextWrapping = TextWrapping.Wrap, Width = 720,
             HorizontalAlignment = HorizontalAlignment.Left,
             Text = "한 줄에 하나 — 「부관: 제독！ 저기를 보십시오．」 · 「아이누 촌장(남 123): 잘 오셨소．」(초상화를 붙인 화자 — 아래 「초상화 고르기…」로 보면서 고릅니다) · 「[그림]」 · 「[동영상]」 · 「[발견]」(뒤에 글을 붙이면 그 글로 알립니다, 비우면 「~을 발견했다！」)\n"
-                   + "싸우려면 「[육상전] 인물 이름 상대 100~139 아군 70 그림 3」(아래 「육상전 넣기…」로 짓습니다)이나"
-                   + " 「[해전] 터키 해군 제독 인물 이름 배 갤리온,다우x2」(아래 「해전 넣기…」로 짓습니다. 제독 · 배는 빼도 되고, 바다 괴물도 됩니다)이나 「[일기토] 인물 이름 무대 모래」(아래 「일기토 넣기…」로 짓습니다) — 그 아래 줄은 이겼을 때,"
+                   + "싸우려면 「[육상전] 인물 이름 상대 100~139 아군 70 그림 3」(아래 「육상전 넣기…」로 만듭니다)이나"
+                   + " 「[해전] 터키 해군 제독 인물 이름 배 갤리온,다우x2」(아래 「해전 넣기…」로 만듭니다. 제독 · 배는 빼도 되고, 바다 괴물도 됩니다)이나 「[일기토] 인물 이름 무대 모래」(아래 「일기토 넣기…」로 만듭니다) — 그 아래 줄은 이겼을 때,"
                    + " 「[놓쳤을 때]」 아래 줄은 졌을 때입니다. 놓치면 다음에 또 만나고, 「[게임 오버]」를 두면 게임이 끝납니다."
                    + " 「[아이템] 이름」은 아이템을 줍니다(아래 「아이템 넣기…」로 고릅니다). 「[그림]」 · 「[동영상]」은 위에서 올린 것을 띄웁니다."
                    + " 「[효과음] 번호」는 효과음을 냅니다(아래 「효과음 넣기…」로 들어 보고 고릅니다)."
@@ -276,7 +283,23 @@ public sealed class UserDiscoveryDialog : GameWindow
         page.Children.Add(_status);
         page.Children.Add(bar);
         page.Children.Add(body);
-        Content = page;
+        // 맨 위 탭 — 발견물 · 함대 · 선박을 만드는 화면(요청). 함대 · 선박 칸은 처음 펼칠 때 만든다.
+        _top.Items.Add(new TabItem { Header = "발견물", Content = page });
+        _top.Items.Add(_fleetTab);
+        _top.Items.Add(_shipTab);
+        _top.SelectionChanged += (_, e) => { if (e.OriginalSource != _top) return; if (_fleetTab.IsSelected) ShowFleets(); else if (_shipTab.IsSelected) ShowShips(); };
+        Content = _top;
+        Closing += (_, e) =>
+        {
+            if (_fleets is { Dirty: true })
+            {
+                _fleetTab.IsSelected = true;
+                if (e.Cancel = !_fleets.MayLeave()) return;
+            }
+            if (_ships is not { Dirty: true }) return;
+            _shipTab.IsSelected = true;
+            e.Cancel = !_ships.MayLeave();
+        };
 
         _list.SelectionChanged += (_, _) => { if (!_sorting && _list.SelectedItem is ListBoxItem { Tag: string uuid }) Show(uuid); };
         _book.TextChanged += (_, _) => ShowBookNo();
@@ -1539,15 +1562,39 @@ public sealed class UserDiscoveryDialog : GameWindow
         _tabs.SelectedIndex = 0;
     }
 
+    /// <summary>화면 밖 시험이 「함대」 탭의 칸을 만진다.</summary>
+    internal FleetPanel? FleetsForTest => _fleets;
+
+    /// <summary>「함대」 탭을 채운다. 이미 있으면 목록만 다시 읽는다 — 해전 넣기 창에서 만든 함대가 보이게.</summary>
+    private void ShowFleets()
+    {
+        if (_fleets != null) _fleets.Reload();
+        else if (_game != null) _fleetTab.Content = _fleets = new FleetPanel(_game);
+        else _fleetTab.Content = new TextBlock { Text = "함대 표를 읽지 못했습니다 — 게임 안에서 열어 주세요.", Margin = new Thickness(12) };
+    }
+
+    /// <summary>「선박」 탭을 채운다.</summary>
+    private void ShowShips()
+    {
+        if (_ships != null) _ships.ShowUsers();
+        else if (_game != null) _shipTab.Content = _ships = new ShipPanel(_game);
+        else _shipTab.Content = new TextBlock { Text = "함대 표를 읽지 못했습니다 — 게임 안에서 열어 주세요.", Margin = new Thickness(12) };
+    }
+
+    /// <summary>화면 밖 시험이 「선박」 탭의 칸을 만진다.</summary>
+    internal ShipPanel? ShipsForTest => _ships;
+
     /// <summary>창을 띄운다.</summary>
-    /// <param name="tab">처음 보일 탭 이름(「아이템」 따위). null 이면 「발견물」.</param>
+    /// <param name="tab">처음 보일 탭 이름(「아이템」 · 「함대」 따위). null 이면 「발견물」.</param>
     /// <param name="pick">처음 고를 발견물의 UUID. null 이면 지어 둔 첫 것.</param>
     public static void Show(Window? owner, Func<DiscoveryAreaPicker.Map?>? map, Engine.Game? game = null, string? tab = null,
                             string? pick = null)
     {
         var window = new UserDiscoveryDialog(map, game) { _startPick = pick };
         if (owner != null) window.Owner = owner;
-        if (tab != null)
+        if (tab == "함대") window._fleetTab.IsSelected = true;
+        else if (tab == "선박") window._shipTab.IsSelected = true;
+        else if (tab != null)
             window._tabs.SelectedItem = window._tabs.Items.OfType<TabItem>().FirstOrDefault(t => (string)t.Header == tab) ?? window._tabs.Items[0];
         window.ShowDialog();
     }

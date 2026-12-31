@@ -182,6 +182,9 @@ public class NumericSpinner : Control
             SyncText();
     }
 
+    /// <summary>치던 글자를 지금 값으로 삼는다 — 칸을 떠나기 전에 <see cref="Value"/> 를 읽어야 할 때 부른다.</summary>
+    public void Commit() => CommitText();
+
     private void Nudge(double delta) =>
         SetCurrentValue(ValueProperty, Math.Round(Value + delta, DecimalPlaces));
 

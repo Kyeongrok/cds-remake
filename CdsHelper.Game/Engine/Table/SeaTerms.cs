@@ -70,6 +70,11 @@ public static class SeaTerms
         return new Terms(person, fleet?.Nation ?? -1, ships, fleet, admiral, shipsText, null);
     }
 
+    /// <summary>고를 수 있는 인물 — 원본 표 뒤에 더한 인물(<see cref="AddedPersons"/>)을 붙인다. 이름 없는 줄과 바다 괴물은 뺀다.</summary>
+    public static IEnumerable<PersonTable.Row> People() =>
+        PersonTable.Open().People.Concat(AddedPersons.All.Select((e, i) => AddedPersons.RowOf(e, AddedPersons.FirstId + i)))
+                   .Where(p => p.Name.Length > 0 && !IsMonster(p.Id)).DistinctBy(p => p.Id);
+
     /// <summary>인물 이름(가운뎃점은 빼도 된다)이나 번호를 번호로. 없으면 −1.</summary>
     public static int PersonOf(string who)
     {
@@ -78,7 +83,7 @@ public static class SeaTerms
         // 표의 이름은 「우르그·백」처럼 가운뎃점이 든다 — 손으로 적은 「우르그백」 · 「우르그 백」도 받는다.
         static string Bare(string name) => name.Replace("·", "").Replace(" ", "");
         string bare = Bare(who);
-        return bare.Length == 0 ? -1 : table.People.FirstOrDefault(p => Bare(p.Name) == bare)?.Id ?? -1;
+        return bare.Length == 0 ? -1 : People().FirstOrDefault(p => Bare(p.Name) == bare)?.Id ?? -1;
     }
 
     /// <summary>「갤리온,다우x2」를 배들로. 못 풀면 null 이고 까닭은 <paramref name="error"/>.</summary>
@@ -90,9 +95,14 @@ public static class SeaTerms
         {
             var m = Hulls.Match(piece);
             string name = m.Groups["name"].Value;
-            if (Hull.Rows.FirstOrDefault(r => r.Name == name || r.Key == name) is not { } row)
+            // 줄에는 앱에 실린 선박만 쓴다 — 내가 만든 선박은 받은 분에게 없으니 함대에 담아 보낸다.
+            // 「갤리온」처럼 선체 이름만 적으면 그 선체의 기본 배다.
+            var ship = ShipTable.Base.FirstOrDefault(s => s.Name == name || s.Id == name)?.Ship
+                       ?? (Hull.Rows.FirstOrDefault(r => r.Name == name || r.Key == name) is { } hull ? ShipTable.Stock(hull.Id) : null);
+            if (ship == null)
             {
-                error = $"배 「{name}」 — 그런 선체가 없습니다({string.Join(" · ", Hull.Rows.Select(r => r.Name))})";
+                error = ShipTable.FindByName(name) != null ? $"「{name}」 — 내가 만든 선박은 함대에 넣어서 써 주세요"
+                    : $"배 「{name}」 — 그런 선박이 없습니다. 「갤리온」이나 「전투용 코구」처럼 적어 주세요";
                 return null;
             }
             int count = 1;
@@ -102,7 +112,7 @@ public static class SeaTerms
                 error = $"배는 1~{Fleet.MaxShips}척까지입니다";
                 return null;
             }
-            for (int i = 0; i < count; i++) ships.Add(new FleetShip(row.Key));
+            for (int i = 0; i < count; i++) ships.Add(ship);
         }
         if (ships.Count > 0) return ships;
         error = "배를 적어 주세요";
@@ -110,11 +120,11 @@ public static class SeaTerms
     }
 
     /// <summary>줄의 글을 짓는다 — 빈 칸은 안 적는다.</summary>
-    public static string Write(string who, string admiral = "", IReadOnlyList<int>? hulls = null)
+    public static string Write(string who, string admiral = "", IReadOnlyList<string>? ships = null)
     {
         string text = who.Trim();
         if (admiral.Trim().Length > 0) text += $" 제독 {admiral.Trim()}";
-        if (hulls is { Count: > 0 }) text += $" 배 {string.Join(",", hulls.Select(h => Hull.Rows[h].Name))}";
+        if (ships is { Count: > 0 }) text += $" 배 {string.Join(",", ships)}";
         return text;
     }
 

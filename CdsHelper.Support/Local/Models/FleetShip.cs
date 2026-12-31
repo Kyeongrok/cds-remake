@@ -18,10 +18,12 @@ namespace CdsHelper.Support.Local.Models;
 /// <param name="Guns">대포 문수.</param>
 /// <param name="Crew">탄 사람 수.</param>
 /// <param name="Figurehead">선수상 번호(0~35).</param>
+/// <param name="ShipId">이 배가 나온 선박(<see cref="ShipDesign"/>)의 id. 대본에서 되돌린 배처럼 선박이 없으면 null.</param>
 public sealed record FleetShip(
     [property: JsonPropertyName("Hull")] string HullKey,
     int? Hp = null, int? Speed = null, int? Capacity = null, int[]? Sails = null,
-    int? Gun = null, int? Guns = null, int? Crew = null, int? Figurehead = null)
+    int? Gun = null, int? Guns = null, int? Crew = null, int? Figurehead = null,
+    [property: JsonPropertyName("Ship")] string? ShipId = null)
 {
     /// <summary>필요승원의 몇 배까지 태우는지 — 원본 적 배의 상한이다(<c>0x004417A2</c>).</summary>
     public const int CrewLimit = 5;
@@ -30,7 +32,7 @@ public sealed record FleetShip(
     [JsonIgnore] public int HullId => Array.FindIndex(Hull.Rows, r => r.Key == HullKey);
 
     /// <summary>선체 이름.</summary>
-    [JsonIgnore] public string HullName => HullId is >= 0 and var id ? Hull.Rows[id].Name : HullKey;
+    [JsonIgnore] public string HullName => HullId is >= 0 and var id ? Hull.Rows[id].Name : HullKey ?? "";
 
     /// <summary>선체 기본값에서 하나라도 갈아 끼웠는지.</summary>
     [JsonIgnore] public bool Customized =>

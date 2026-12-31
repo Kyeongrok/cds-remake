@@ -151,6 +151,7 @@ public static class WindowNames
         ["MotionMakerDialog"] = "동작 만들기",
         ["MonsterMotionDialog"] = "괴물 관리",
         ["FleetDialog"] = "함대",
+        ["FleetStartDialog"] = "함대 만들기",
         ["SeaBattlePickerDialog"] = "해전 넣기",
         ["DuelPickerDialog"] = "일기토 넣기",
         ["DisevEditorDialog"] = "이벤트 편집",

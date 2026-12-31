@@ -52,7 +52,11 @@ public static class FleetTable
     private static string UserPath => UserDataFolder.Combine(UserFile);
 
     private static IEnumerable<Fleet> Clean(IEnumerable<Fleet?> rows) =>
-        rows.OfType<Fleet>().Where(f => !string.IsNullOrWhiteSpace(f.Key) && !string.IsNullOrWhiteSpace(f.Name));
+        rows.OfType<Fleet>().Where(f => !string.IsNullOrWhiteSpace(f.Key) && !string.IsNullOrWhiteSpace(f.Name))
+            .Select(f => f.Ships is { Count: > 0 } ships ? f with { Ships = [.. ships.OfType<FleetShip>().Select(ShipTable.Resolve)] } : f);
+
+    /// <summary>읽어 둔 함대를 잊는다 — 선박 표(<see cref="ShipTable"/>)가 바뀌면 배를 다시 맞춰야 한다.</summary>
+    internal static void Forget() => (_base, _mine) = (null, null);
 
     private static List<Fleet> ReadMine()
     {

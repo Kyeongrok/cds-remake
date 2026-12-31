@@ -1,0 +1,653 @@
+{
+  "Stamp": "",
+  "Data": {
+    "Ships": [
+      {
+        "Id": "cog-saker",
+        "Name": "순찰용 코구",
+        "Spec": {
+          "Hull": "cog",
+          "Hp": 30,
+          "Speed": 70,
+          "Capacity": 125,
+          "Sails": [
+            2,
+            0,
+            0
+          ],
+          "Gun": 0,
+          "Guns": 2,
+          "Crew": 50
+        },
+        "Note": "세이커포를 실은 배"
+      },
+      {
+        "Id": "cog-culverin",
+        "Name": "전투용 코구",
+        "Spec": {
+          "Hull": "cog",
+          "Hp": 30,
+          "Speed": 70,
+          "Capacity": 125,
+          "Sails": [
+            2,
+            0,
+            0
+          ],
+          "Gun": 1,
+          "Guns": 2,
+          "Crew": 50
+        },
+        "Note": "캘버린포를 실은 배"
+      },
+      {
+        "Id": "cog-perrier",
+        "Name": "돌격용 코구",
+        "Spec": {
+          "Hull": "cog",
+          "Hp": 30,
+          "Speed": 70,
+          "Capacity": 125,
+          "Sails": [
+            2,
+            0,
+            0
+          ],
+          "Gun": 2,
+          "Guns": 2,
+          "Crew": 50
+        },
+        "Note": "페리에포를 실은 배"
+      },
+      {
+        "Id": "cog-cannon",
+        "Name": "포격용 코구",
+        "Spec": {
+          "Hull": "cog",
+          "Hp": 30,
+          "Speed": 70,
+          "Capacity": 125,
+          "Sails": [
+            2,
+            0,
+            0
+          ],
+          "Gun": 3,
+          "Guns": 2,
+          "Crew": 50
+        },
+        "Note": "캐논포를 실은 배"
+      },
+      {
+        "Id": "caravel-saker",
+        "Name": "순찰용 카라벨",
+        "Spec": {
+          "Hull": "caravel",
+          "Hp": 20,
+          "Speed": 80,
+          "Capacity": 125,
+          "Sails": [
+            1,
+            0,
+            0
+          ],
+          "Gun": 0,
+          "Guns": 3,
+          "Crew": 61
+        },
+        "Note": "세이커포를 실은 배"
+      },
+      {
+        "Id": "caravel-culverin",
+        "Name": "전투용 카라벨",
+        "Spec": {
+          "Hull": "caravel",
+          "Hp": 20,
+          "Speed": 80,
+          "Capacity": 125,
+          "Sails": [
+            1,
+            0,
+            0
+          ],
+          "Gun": 1,
+          "Guns": 3,
+          "Crew": 61
+        },
+        "Note": "캘버린포를 실은 배"
+      },
+      {
+        "Id": "caravel-perrier",
+        "Name": "돌격용 카라벨",
+        "Spec": {
+          "Hull": "caravel",
+          "Hp": 20,
+          "Speed": 80,
+          "Capacity": 125,
+          "Sails": [
+            1,
+            0,
+            0
+          ],
+          "Gun": 2,
+          "Guns": 3,
+          "Crew": 61
+        },
+        "Note": "페리에포를 실은 배"
+      },
+      {
+        "Id": "caravel-cannon",
+        "Name": "포격용 카라벨",
+        "Spec": {
+          "Hull": "caravel",
+          "Hp": 20,
+          "Speed": 80,
+          "Capacity": 125,
+          "Sails": [
+            1,
+            0,
+            0
+          ],
+          "Gun": 3,
+          "Guns": 3,
+          "Crew": 61
+        },
+        "Note": "캐논포를 실은 배"
+      },
+      {
+        "Id": "large-caravel-saker",
+        "Name": "순찰용 대형카라벨",
+        "Spec": {
+          "Hull": "large-caravel",
+          "Hp": 35,
+          "Speed": 50,
+          "Capacity": 250,
+          "Sails": [
+            1,
+            1,
+            0
+          ],
+          "Gun": 0,
+          "Guns": 6,
+          "Crew": 76
+        },
+        "Note": "세이커포를 실은 배"
+      },
+      {
+        "Id": "large-caravel-culverin",
+        "Name": "전투용 대형카라벨",
+        "Spec": {
+          "Hull": "large-caravel",
+          "Hp": 35,
+          "Speed": 50,
+          "Capacity": 250,
+          "Sails": [
+            1,
+            1,
+            0
+          ],
+          "Gun": 1,
+          "Guns": 6,
+          "Crew": 76
+        },
+        "Note": "캘버린포를 실은 배"
+      },
+      {
+        "Id": "large-caravel-perrier",
+        "Name": "돌격용 대형카라벨",
+        "Spec": {
+          "Hull": "large-caravel",
+          "Hp": 35,
+          "Speed": 50,
+          "Capacity": 250,
+          "Sails": [
+            1,
+            1,
+            0
+          ],
+          "Gun": 2,
+          "Guns": 6,
+          "Crew": 76
+        },
+        "Note": "페리에포를 실은 배"
+      },
+      {
+        "Id": "large-caravel-cannon",
+        "Name": "포격용 대형카라벨",
+        "Spec": {
+          "Hull": "large-caravel",
+          "Hp": 35,
+          "Speed": 50,
+          "Capacity": 250,
+          "Sails": [
+            1,
+            1,
+            0
+          ],
+          "Gun": 3,
+          "Guns": 6,
+          "Crew": 76
+        },
+        "Note": "캐논포를 실은 배"
+      },
+      {
+        "Id": "carrack-saker",
+        "Name": "순찰용 카락",
+        "Spec": {
+          "Hull": "carrack",
+          "Hp": 30,
+          "Speed": 60,
+          "Capacity": 200,
+          "Sails": [
+            2,
+            1,
+            0
+          ],
+          "Gun": 0,
+          "Guns": 5,
+          "Crew": 66
+        },
+        "Note": "세이커포를 실은 배"
+      },
+      {
+        "Id": "carrack-culverin",
+        "Name": "전투용 카락",
+        "Spec": {
+          "Hull": "carrack",
+          "Hp": 30,
+          "Speed": 60,
+          "Capacity": 200,
+          "Sails": [
+            2,
+            1,
+            0
+          ],
+          "Gun": 1,
+          "Guns": 5,
+          "Crew": 66
+        },
+        "Note": "캘버린포를 실은 배"
+      },
+      {
+        "Id": "carrack-perrier",
+        "Name": "돌격용 카락",
+        "Spec": {
+          "Hull": "carrack",
+          "Hp": 30,
+          "Speed": 60,
+          "Capacity": 200,
+          "Sails": [
+            2,
+            1,
+            0
+          ],
+          "Gun": 2,
+          "Guns": 5,
+          "Crew": 66
+        },
+        "Note": "페리에포를 실은 배"
+      },
+      {
+        "Id": "carrack-cannon",
+        "Name": "포격용 카락",
+        "Spec": {
+          "Hull": "carrack",
+          "Hp": 30,
+          "Speed": 60,
+          "Capacity": 200,
+          "Sails": [
+            2,
+            1,
+            0
+          ],
+          "Gun": 3,
+          "Guns": 5,
+          "Crew": 66
+        },
+        "Note": "캐논포를 실은 배"
+      },
+      {
+        "Id": "large-carrack-saker",
+        "Name": "순찰용 대형카락",
+        "Spec": {
+          "Hull": "large-carrack",
+          "Hp": 40,
+          "Speed": 50,
+          "Capacity": 300,
+          "Sails": [
+            2,
+            2,
+            0
+          ],
+          "Gun": 0,
+          "Guns": 7,
+          "Crew": 81
+        },
+        "Note": "세이커포를 실은 배"
+      },
+      {
+        "Id": "large-carrack-culverin",
+        "Name": "전투용 대형카락",
+        "Spec": {
+          "Hull": "large-carrack",
+          "Hp": 40,
+          "Speed": 50,
+          "Capacity": 300,
+          "Sails": [
+            2,
+            2,
+            0
+          ],
+          "Gun": 1,
+          "Guns": 7,
+          "Crew": 81
+        },
+        "Note": "캘버린포를 실은 배"
+      },
+      {
+        "Id": "large-carrack-perrier",
+        "Name": "돌격용 대형카락",
+        "Spec": {
+          "Hull": "large-carrack",
+          "Hp": 40,
+          "Speed": 50,
+          "Capacity": 300,
+          "Sails": [
+            2,
+            2,
+            0
+          ],
+          "Gun": 2,
+          "Guns": 7,
+          "Crew": 81
+        },
+        "Note": "페리에포를 실은 배"
+      },
+      {
+        "Id": "large-carrack-cannon",
+        "Name": "포격용 대형카락",
+        "Spec": {
+          "Hull": "large-carrack",
+          "Hp": 40,
+          "Speed": 50,
+          "Capacity": 300,
+          "Sails": [
+            2,
+            2,
+            0
+          ],
+          "Gun": 3,
+          "Guns": 7,
+          "Crew": 81
+        },
+        "Note": "캐논포를 실은 배"
+      },
+      {
+        "Id": "heavy-carrack-saker",
+        "Name": "순찰용 중카락",
+        "Spec": {
+          "Hull": "heavy-carrack",
+          "Hp": 60,
+          "Speed": 35,
+          "Capacity": 400,
+          "Sails": [
+            2,
+            2,
+            1
+          ],
+          "Gun": 0,
+          "Guns": 14,
+          "Crew": 91
+        },
+        "Note": "세이커포를 실은 배"
+      },
+      {
+        "Id": "heavy-carrack-culverin",
+        "Name": "전투용 중카락",
+        "Spec": {
+          "Hull": "heavy-carrack",
+          "Hp": 60,
+          "Speed": 35,
+          "Capacity": 400,
+          "Sails": [
+            2,
+            2,
+            1
+          ],
+          "Gun": 1,
+          "Guns": 14,
+          "Crew": 91
+        },
+        "Note": "캘버린포를 실은 배"
+      },
+      {
+        "Id": "heavy-carrack-perrier",
+        "Name": "돌격용 중카락",
+        "Spec": {
+          "Hull": "heavy-carrack",
+          "Hp": 60,
+          "Speed": 35,
+          "Capacity": 400,
+          "Sails": [
+            2,
+            2,
+            1
+          ],
+          "Gun": 2,
+          "Guns": 14,
+          "Crew": 91
+        },
+        "Note": "페리에포를 실은 배"
+      },
+      {
+        "Id": "heavy-carrack-cannon",
+        "Name": "포격용 중카락",
+        "Spec": {
+          "Hull": "heavy-carrack",
+          "Hp": 60,
+          "Speed": 35,
+          "Capacity": 400,
+          "Sails": [
+            2,
+            2,
+            1
+          ],
+          "Gun": 3,
+          "Guns": 14,
+          "Crew": 91
+        },
+        "Note": "캐논포를 실은 배"
+      },
+      {
+        "Id": "galleon-saker",
+        "Name": "순찰용 갤리온",
+        "Spec": {
+          "Hull": "galleon",
+          "Hp": 70,
+          "Speed": 55,
+          "Capacity": 375,
+          "Sails": [
+            2,
+            2,
+            1
+          ],
+          "Gun": 0,
+          "Guns": 14,
+          "Crew": 86
+        },
+        "Note": "세이커포를 실은 배"
+      },
+      {
+        "Id": "galleon-culverin",
+        "Name": "전투용 갤리온",
+        "Spec": {
+          "Hull": "galleon",
+          "Hp": 70,
+          "Speed": 55,
+          "Capacity": 375,
+          "Sails": [
+            2,
+            2,
+            1
+          ],
+          "Gun": 1,
+          "Guns": 14,
+          "Crew": 86
+        },
+        "Note": "캘버린포를 실은 배"
+      },
+      {
+        "Id": "galleon-perrier",
+        "Name": "돌격용 갤리온",
+        "Spec": {
+          "Hull": "galleon",
+          "Hp": 70,
+          "Speed": 55,
+          "Capacity": 375,
+          "Sails": [
+            2,
+            2,
+            1
+          ],
+          "Gun": 2,
+          "Guns": 14,
+          "Crew": 86
+        },
+        "Note": "페리에포를 실은 배"
+      },
+      {
+        "Id": "galleon-cannon",
+        "Name": "포격용 갤리온",
+        "Spec": {
+          "Hull": "galleon",
+          "Hp": 70,
+          "Speed": 55,
+          "Capacity": 375,
+          "Sails": [
+            2,
+            2,
+            1
+          ],
+          "Gun": 3,
+          "Guns": 14,
+          "Crew": 86
+        },
+        "Note": "캐논포를 실은 배"
+      },
+      {
+        "Id": "dhow-saker",
+        "Name": "순찰용 다우",
+        "Spec": {
+          "Hull": "dhow",
+          "Hp": 30,
+          "Speed": 70,
+          "Capacity": 200,
+          "Sails": [
+            1,
+            1,
+            0
+          ],
+          "Gun": 0,
+          "Guns": 6,
+          "Crew": 71
+        },
+        "Note": "세이커포를 실은 배"
+      },
+      {
+        "Id": "dhow-culverin",
+        "Name": "전투용 다우",
+        "Spec": {
+          "Hull": "dhow",
+          "Hp": 30,
+          "Speed": 70,
+          "Capacity": 200,
+          "Sails": [
+            1,
+            1,
+            0
+          ],
+          "Gun": 1,
+          "Guns": 6,
+          "Crew": 71
+        },
+        "Note": "캘버린포를 실은 배"
+      },
+      {
+        "Id": "dhow-perrier",
+        "Name": "돌격용 다우",
+        "Spec": {
+          "Hull": "dhow",
+          "Hp": 30,
+          "Speed": 70,
+          "Capacity": 200,
+          "Sails": [
+            1,
+            1,
+            0
+          ],
+          "Gun": 2,
+          "Guns": 6,
+          "Crew": 71
+        },
+        "Note": "페리에포를 실은 배"
+      },
+      {
+        "Id": "dhow-cannon",
+        "Name": "포격용 다우",
+        "Spec": {
+          "Hull": "dhow",
+          "Hp": 30,
+          "Speed": 70,
+          "Capacity": 200,
+          "Sails": [
+            1,
+            1,
+            0
+          ],
+          "Gun": 3,
+          "Guns": 6,
+          "Crew": 71
+        },
+        "Note": "캐논포를 실은 배"
+      },
+      {
+        "Id": "galleon-reinforced",
+        "Name": "강화 갤리온",
+        "Spec": {
+          "Hull": "galleon",
+          "Hp": 100,
+          "Speed": 55,
+          "Capacity": 500,
+          "Sails": [
+            2,
+            2,
+            1
+          ],
+          "Gun": 1,
+          "Guns": 16,
+          "Crew": 95
+        },
+        "Note": "내구와 용량을 한계까지 키우고 캘버린포를 실은 갤리온"
+      },
+      {
+        "Id": "dhow-reinforced",
+        "Name": "강화 다우",
+        "Spec": {
+          "Hull": "dhow",
+          "Hp": 50,
+          "Speed": 70,
+          "Capacity": 300,
+          "Sails": [
+            1,
+            1,
+            0
+          ],
+          "Gun": 1,
+          "Guns": 6,
+          "Crew": 76
+        },
+        "Note": "내구와 용량을 한계까지 키우고 캘버린포를 실은 다우"
+      }
+    ]
+  }
+}

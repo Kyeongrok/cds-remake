@@ -4920,7 +4920,23 @@ public sealed class WorldMapWindow : Window
 
     /// <summary>화면 밖 시험(CDS_DIALOG=fleet · seapick) — 줄이 null 이면 함대 창, 아니면 그 줄로 해전 넣기 창.</summary>
     internal string? OpenFleetForTest(string? line, string? fleet = null) =>
-        line == null ? FleetDialog.Show(this, _game, fleet) : SeaBattlePickerDialog.Pick(this, _game, line);
+        line == null ? (fleet?.StartsWith("만들기") == true ? FleetDialog.Create(this, _game, fleet[3..].Trim()) : FleetDialog.Show(this, _game, fleet)) : SeaBattlePickerDialog.Pick(this, _game, line);
+
+    /// <summary>화면 밖 시험(CDS_DIALOG=seascene:&lt;해전 줄&gt;) — 그 줄을 대본 명령으로 굽고, 되돌린 적 배들로 해전 판을 연다.</summary>
+    internal string SeaSceneForTest(string line, Action<string> log)
+    {
+        var ships = new List<FleetShip>();
+        int nation = -1, person = -1;
+        foreach (var op in SeaTerms.Bake(line, null))
+        {
+            var args = op["Args"]!;
+            if ((string?)op["Call"] == "SetSeaFleet") nation = (int)args["Nation"]!;
+            else if ((string?)op["Call"] == "SeaBattle") person = (int)args["Person"]!;
+            else if (SeaTerms.ShipOf(k => (int)args[k]!) is { } ship) ships.Add(ship);
+        }
+        log($"구운 해전 — 인물 {person} · 나라 {nation} · 배 " + string.Join(", ", ships.Select(s => $"{s.HullName} 내구 {s.Hp} 대포 {s.Gun}x{s.Guns} 승원 {s.Crew}")));
+        return $"{SeaFight(person, ships, nation)}";
+    }
 
     /// <summary>화면 밖 시험(CDS_DIALOG=duelpick) — 그 줄로 일기토 넣기 창을 띄운다.</summary>
     internal string? OpenDuelPickerForTest(string line) => DuelPickerDialog.Pick(this, _game, line);
@@ -4992,7 +5008,7 @@ public sealed class WorldMapWindow : Window
         CultureOf = _game.CultureOf,
         // 「함대」 탭 — 함대마다 제독과 배를 보고 내 함대를 짓는다.
         FleetInfo = fleet => FleetView.Describe(_game, fleet.Admiral, fleet.Nation, fleet.Ships),
-        FleetEditor = (owner, name) => FleetDialog.Show(owner, _game, name),
+        FleetEditor = (owner, name) => FleetDialog.Create(owner, _game, name),
     });
 
     /// <summary>

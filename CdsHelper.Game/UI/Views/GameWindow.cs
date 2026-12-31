@@ -365,6 +365,8 @@ public class GameWindow : Window
 
         try
         {
+            WaitRestored(owner);
+            if (!frame.Continue) return _result;   // 기다리는 동안 주인이 닫혔다
             Show();
             Activate();
             Dispatcher.PushFrame(frame);
@@ -386,6 +388,23 @@ public class GameWindow : Window
             if (_wasFront && Behind(this, owner) is { } back) Local.Helpers.FocusWatch.HoldInApp(back);
         }
         return _result;
+    }
+
+    /// <summary>
+    /// 게임 창이 최소화돼 있으면 도로 펼 때까지 기다린다 — 자동항해를 걸고 최소화한 채 딴 앱을 보면 입항 물음만 그 앱 위에 뜨고,
+    /// 이어지는 도시 그림 · 명령 창은 화면 밖(-32000)에 있는 게임 창에 맞추느라 왼쪽 위 모서리에 붙었다(버그 리포트 #168).
+    /// </summary>
+    private static void WaitRestored(Window? owner)
+    {
+        if (owner == null || GameUi.RootOf(owner) is not { WindowState: WindowState.Minimized } root) return;
+        var wait = new DispatcherFrame();
+        void Changed(object? sender, EventArgs e) { if (root.WindowState != WindowState.Minimized) wait.Continue = false; }
+        void Gone(object? sender, EventArgs e) => wait.Continue = false;
+        root.StateChanged += Changed;
+        root.Closed += Gone;
+        owner.Closed += Gone;
+        try { Dispatcher.PushFrame(wait); }
+        finally { root.StateChanged -= Changed; root.Closed -= Gone; owner.Closed -= Gone; }
     }
 
     /// <summary>닫히는 중인지 — 닫히며 주인 창을 앞에 세울 때 이 상자를 도로 올리지 않게 한다.</summary>

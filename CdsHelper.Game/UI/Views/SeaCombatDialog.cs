@@ -433,7 +433,7 @@ public sealed class SeaCombatDialog : GameWindow, SeaBattle.IStage
     }
 
     /// <summary>칸 조각(48x32)의 왼쪽 위 — 원본 식 그대로다(<c>0x0044006C</c>).</summary>
-    private static (double X, double Y) ScreenOf(int x, int y) =>
+    internal static (double X, double Y) ScreenOf(int x, int y) =>
         (x * CombatArt.Cell + 0x38, (y + 1) * CombatArt.Cell + ((x & 1) == 0 ? 16 : 0));
 
     /// <summary>
@@ -444,7 +444,7 @@ public sealed class SeaCombatDialog : GameWindow, SeaBattle.IStage
     /// 육각 방향 0(위)~5 와 같은 차례라 두 장마다 한 장이다. 처음에 +6 을 먹여 180도 돌아가 있었고,
     /// 그 뒤 좌우만 뒤집어 위아래가 거꾸로 나왔다.
     /// </remarks>
-    private static int FrameOf(int way) => ((way * 2) % CombatArt.Ways + CombatArt.Ways) % CombatArt.Ways;
+    internal static int FrameOf(int way) => ((way * 2) % CombatArt.Ways + CombatArt.Ways) % CombatArt.Ways;
 
     private void Redraw()
     {
@@ -1647,7 +1647,7 @@ public sealed class SeaCombatDialog : GameWindow, SeaBattle.IStage
 
     private static readonly Dictionary<string, BitmapSource> Cache = [];
 
-    private static BitmapSource? Bitmap(string? path)
+    internal static BitmapSource? Bitmap(string? path)
     {
         if (path == null) return null;
         if (Cache.TryGetValue(path, out var hit)) return hit;

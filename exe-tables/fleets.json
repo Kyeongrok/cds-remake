@@ -11,6 +11,48 @@
         "Note": "유럽 바다에서 붙는 무리"
       },
       {
+        "Key": "privateer-2",
+        "Name": "사략 함대 2",
+        "Admiral": 290,
+        "Nation": 11,
+        "Ships": [
+          {
+            "Ship": "large-caravel-culverin"
+          },
+          {
+            "Ship": "large-caravel-saker"
+          },
+          {
+            "Ship": "large-caravel-saker"
+          },
+          {
+            "Ship": "large-caravel-saker"
+          }
+        ],
+        "Note": "사략 함대보다 강한 무리 — 대형카라벨 네 척"
+      },
+      {
+        "Key": "privateer-3",
+        "Name": "사략 함대 3",
+        "Admiral": 291,
+        "Nation": 11,
+        "Ships": [
+          {
+            "Ship": "galleon-reinforced"
+          },
+          {
+            "Ship": "galleon-reinforced"
+          },
+          {
+            "Ship": "galleon-reinforced"
+          },
+          {
+            "Ship": "galleon-reinforced"
+          }
+        ],
+        "Note": "사략 함대 2보다 강한 무리 — 한계까지 키운 갤리온 네 척"
+      },
+      {
         "Key": "pirate",
         "Name": "해적",
         "Admiral": 263,
@@ -33,6 +75,30 @@
         "Nation": 27,
         "Ships": [],
         "Note": "이슬람 바다에서 붙는 무리"
+      },
+      {
+        "Key": "arab-pirate-2",
+        "Name": "아랍 해적 2",
+        "Admiral": 292,
+        "Nation": 27,
+        "Ships": [
+          {
+            "Ship": "dhow-reinforced"
+          },
+          {
+            "Ship": "dhow-reinforced"
+          },
+          {
+            "Ship": "dhow-reinforced"
+          },
+          {
+            "Ship": "dhow-reinforced"
+          },
+          {
+            "Ship": "dhow-reinforced"
+          }
+        ],
+        "Note": "아랍 해적보다 강한 무리 — 한계까지 키운 다우 다섯 척"
       },
       {
         "Key": "islamic-fleet",

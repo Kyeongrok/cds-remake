@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using CdsHelper.Game.Local.Helpers;
 using CdsHelper.Support.Local.Models;
@@ -14,15 +16,28 @@ public sealed class SeaBattlePickerDialog : GameWindow
 {
     private readonly Engine.Game _game;
     private readonly IReadOnlyList<Fleet>? _embedded;
-    private readonly ListBox _fleets = new() { Width = 270, Margin = new Thickness(0, 4, 10, 0) };
-    private readonly ListBox _people = new() { Margin = new Thickness(0, 4, 0, 0) };
-    private readonly TextBox _find = new() { Width = 200, VerticalContentAlignment = VerticalAlignment.Center };
+    private readonly ListBox _fleets = new() { Width = 310, Margin = new Thickness(0, 4, 10, 0) };
+    /// <summary>제독 표의 한 줄. 무력은 보이는 값이다.</summary>
+    private sealed record Person(int Id, string Name, string Job, string Nation, int Might);
+
+    private const string AnyJob = "모든 직업";
+
+    private readonly DataGrid _people = new()
+    {
+        AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, CanUserDeleteRows = false, CanUserReorderColumns = false,
+        CanUserResizeRows = false, HeadersVisibility = DataGridHeadersVisibility.Column, SelectionMode = DataGridSelectionMode.Single,
+        GridLinesVisibility = DataGridGridLinesVisibility.Horizontal, HorizontalGridLinesBrush = Brushes.Gainsboro, Margin = new Thickness(0, 4, 0, 0),
+    };
+    private readonly ComboBox _job = new() { Width = 110, Margin = new Thickness(0, 0, 10, 0) };
+    private readonly ICollectionView _rows;
+    private readonly TextBox _find = new() { Width = 130, Margin = new Thickness(0, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center };
     private readonly ComboBox _hull = new() { Width = 130, Margin = new Thickness(0, 0, 6, 0) };
     private readonly TextBlock _shipText = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 };
+    private readonly FleetPicture _picture = new() { Margin = new Thickness(0, 0, 0, 8) };
     private readonly TextBlock _preview = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _shipRow;
     private readonly DockPanel _admiralSide;
-    private readonly List<int> _ships = [];
+    private readonly List<string> _ships = [];
     private int _admiral = -1;
     private bool _filling;
 
@@ -37,24 +52,50 @@ public sealed class SeaBattlePickerDialog : GameWindow
         _game = game;
         _embedded = embedded;
         Title = "해전 넣기";
-        Width = 860;
-        Height = 720;
+        Width = 940;
+        Height = 800;
         Background = Brushes.White;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var left = new DockPanel();
-        var fleetHead = new StackPanel { Orientation = Orientation.Horizontal, Children = { Label("1. 상대 함대"), Push("함대 짓기…", EditFleets) } };
+        var fleetHead = new StackPanel { Orientation = Orientation.Horizontal, Children = { Label("1. 상대 함대"), Push("함대 만들기…", EditFleets) } };
         DockPanel.SetDock(fleetHead, Dock.Top);
         left.Children.Add(fleetHead);
         left.Children.Add(_fleets);
 
         _admiralSide = new DockPanel();
-        var findRow = new StackPanel { Orientation = Orientation.Horizontal, Children = { Label("2. 제독 (안 고르면 함대의 제독)  찾기"), _find } };
+        var findRow = new StackPanel { Orientation = Orientation.Horizontal, Children = { Label("2. 제독"), Label("직업"), _job, Label("찾기"), _find, Push("함대의 제독으로", ClearAdmiral) } };
         DockPanel.SetDock(findRow, Dock.Top);
         _admiralSide.Children.Add(findRow);
         _admiralSide.Children.Add(_people);
 
-        foreach (var row in Hull.Rows) _hull.Items.Add(row.Name);
+        var people = SeaTerms.People().Select(row =>
+        {
+            var t = _game.PersonTemplates?.Find(row.Id);
+            // 능력은 날값(보이는 값 + 1)이다.
+            return new Person(row.Id, row.Name, t?.JobName ?? "", t?.Nation is { } nation ? FleetView.NationName(_game, nation) : "",
+                              row.Stats.Length > Ability.Might ? row.Stats[Ability.Might] - 1 : 0);
+        }).ToList();
+        _job.Items.Add(AnyJob);
+        foreach (string job in people.Select(p => p.Job).Where(j => j.Length > 0).Distinct().Order()) _job.Items.Add(job);
+        _job.SelectedIndex = 0;
+        void Column(string head, string path, double width) =>
+            _people.Columns.Add(new DataGridTextColumn { Header = head, Binding = new Binding(path), Width = new DataGridLength(width), SortMemberPath = path });
+        Column("번호", nameof(Person.Id), 50);
+        Column("이름", nameof(Person.Name), 190);
+        Column("직업", nameof(Person.Job), 75);
+        Column("나라", nameof(Person.Nation), 165);
+        Column("무력", nameof(Person.Might), 60);
+        _rows = new ListCollectionView(people) { Filter = o => o is Person p && Fits(p) };
+        _people.ItemsSource = _rows;
+        // 무력은 처음 누르면 센 사람부터 — 그 뒤로는 누를 때마다 뒤집힌다.
+        _people.Sorting += (_, e) =>
+        {
+            if (e.Column.SortMemberPath == nameof(Person.Might) && e.Column.SortDirection == null)
+                e.Column.SortDirection = ListSortDirection.Ascending;
+        };
+
+        foreach (var ship in ShipTable.Base) _hull.Items.Add(ship.Name);
         _hull.SelectedIndex = 0;
         _shipRow = new StackPanel
         {
@@ -62,7 +103,7 @@ public sealed class SeaBattlePickerDialog : GameWindow
             Children =
             {
                 Label("3. 배"), _hull,
-                Push("더하기", () => { if (_ships.Count < Fleet.MaxShips) _ships.Add(_hull.SelectedIndex); Show(); }),
+                Push("더하기", () => { if (_ships.Count < Fleet.MaxShips) _ships.Add((string)_hull.SelectedItem); Show(); }),
                 Push("마지막 빼기", () => { if (_ships.Count > 0) _ships.RemoveAt(_ships.Count - 1); Show(); }),
                 Push("비우기", () => { _ships.Clear(); Show(); }),
                 _shipText,
@@ -76,7 +117,7 @@ public sealed class SeaBattlePickerDialog : GameWindow
         };
         var preview = new Border
         {
-            BorderBrush = Brushes.LightGray, BorderThickness = new Thickness(1), Margin = new Thickness(10, 8, 10, 0), Padding = new Thickness(8), Height = 230,
+            BorderBrush = Brushes.LightGray, BorderThickness = new Thickness(1), Margin = new Thickness(10, 8, 10, 0), Padding = new Thickness(8), Height = 180,
             Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _preview },
         };
 
@@ -89,6 +130,8 @@ public sealed class SeaBattlePickerDialog : GameWindow
         var lists = new DockPanel { Margin = new Thickness(10, 10, 10, 0) };
         DockPanel.SetDock(left, Dock.Left);
         lists.Children.Add(left);
+        DockPanel.SetDock(_picture, Dock.Top);
+        lists.Children.Add(_picture);
         lists.Children.Add(_admiralSide);
         page.Children.Add(lists);
         Content = page;
@@ -101,19 +144,21 @@ public sealed class SeaBattlePickerDialog : GameWindow
             if (now.Monster) who = UserDiscoveries.Monsters.First(m => m.Person == now.Person).Name;
             else if (now.Fleet is { } fleet) { who = fleet.Name; if (now.AdmiralText.Length > 0) _admiral = now.Person; }
             else { who = NoFleet; _admiral = now.Person; }
-            if (now.ShipsText.Length > 0) _ships.AddRange(now.Ships.Select(s => s.HullId));
+            if (now.ShipsText.Length > 0) _ships.AddRange(now.Ships.Select(ShipTable.NameOf));
         }
         FillFleets(who);
-        FillPeople();
+        PickAdmiral();
 
         _fleets.SelectionChanged += (_, _) => { if (!_filling) Show(); };
         _people.SelectionChanged += (_, _) =>
         {
-            if (_filling || _people.SelectedItem is not ListBoxItem { Tag: int id }) return;
-            _admiral = id;
+            if (_filling || _people.SelectedItem is not Person picked) return;
+            _admiral = picked.Id;
             Show();
         };
-        _find.TextChanged += (_, _) => FillPeople();
+        _find.TextChanged += (_, _) => Refilter();
+        _job.SelectionChanged += (_, _) => Refilter();
+        Loaded += (_, _) => PickAdmiral();
         Show();
     }
 
@@ -133,55 +178,64 @@ public sealed class SeaBattlePickerDialog : GameWindow
         _filling = true;
         _fleets.Items.Clear();
         void Head(string text) => _fleets.Items.Add(new ListBoxItem { Content = text, IsEnabled = false, FontWeight = FontWeights.Bold });
-        void Add(string name, string text)
+        void Add(string name, string text, int person = -1)
         {
-            var item = new ListBoxItem { Content = text, Tag = name };
+            var item = new ListBoxItem { Content = person < 0 ? text : FleetPicture.Line(_game, person, text), Tag = name };
             _fleets.Items.Add(item);
             if (name == pick) _fleets.SelectedItem = item;
         }
         Head("함대");
-        foreach (var f in FleetTable.Base) Add(f.Name, $"{f.Name}  ({FleetView.NationName(_game, f.Nation)})");
+        foreach (var f in FleetTable.Base) Add(f.Name, $"{f.Name}  ({FleetView.NationName(_game, f.Nation)})", f.Admiral);
         var mine = FleetTable.Mine.Concat((_embedded ?? []).Where(f => FleetTable.FindByName(f.Name) == null)).ToList();
-        if (mine.Count > 0) Head("지은 함대");
-        foreach (var f in mine) Add(f.Name, f.Name);
+        if (mine.Count > 0) Head("내가 만든 함대");
+        foreach (var f in mine) Add(f.Name, f.Name, f.Admiral);
         Head("함대 없이");
-        Add(NoFleet, "제독 한 사람으로 짓기");
+        Add(NoFleet, "제독만 고르기");
         Head("바다 괴물");
-        foreach (var (name, _) in UserDiscoveries.Monsters) Add(name, name);
+        foreach (var (name, person) in UserDiscoveries.Monsters) Add(name, name, person);
         _fleets.SelectedItem ??= _fleets.Items[1];
         _fleets.ScrollIntoView(_fleets.SelectedItem);
         _filling = false;
     }
 
-    private void FillPeople()
+    /// <summary>찾기 글과 직업에 맞는 인물인지.</summary>
+    private bool Fits(Person p)
+    {
+        string want = _find.Text.Trim();
+        return (_job.SelectedItem is not string job || job == AnyJob || p.Job == job)
+               && (want.Length == 0 || p.Name.Contains(want, StringComparison.OrdinalIgnoreCase) || p.Id.ToString() == want);
+    }
+
+    /// <summary>거르기를 다시 한다. 고른 제독은 걸러져 안 보여도 그대로다.</summary>
+    private void Refilter()
     {
         _filling = true;
-        _people.Items.Clear();
-        string want = _find.Text.Trim();
-        void Add(int id, string text)
-        {
-            var item = new ListBoxItem { Content = text, Tag = id };
-            _people.Items.Add(item);
-            if (id == _admiral) _people.SelectedItem = item;
-        }
-        Add(-1, "(함대의 제독)");
-        foreach (var row in PersonTable.Open().People)
-        {
-            if (row.Name.Length == 0 || SeaTerms.IsMonster(row.Id)) continue;
-            if (want.Length > 0 && !row.Name.Contains(want, StringComparison.OrdinalIgnoreCase) && row.Id.ToString() != want) continue;
-            string job = _game.PersonTemplates?.Find(row.Id)?.JobName is { Length: > 0 } j ? $"  [{j}]" : "";
-            // 능력은 날값(보이는 값 + 1)이다.
-            string might = row.Stats.Length > Ability.Might ? $"  무력 {row.Stats[Ability.Might] - 1}" : "";
-            Add(row.Id, $"{row.Id,3}  {row.Name}{job}{might}");
-        }
-        if (_people.SelectedItem != null) _people.ScrollIntoView(_people.SelectedItem);
+        _rows.Refresh();
         _filling = false;
+        PickAdmiral();
+    }
+
+    /// <summary>고른 제독의 줄을 표에서 짚는다. 안 골랐거나 걸러졌으면 아무 줄도 안 짚는다.</summary>
+    private void PickAdmiral()
+    {
+        _filling = true;
+        _people.SelectedItem = _rows.Cast<Person>().FirstOrDefault(p => p.Id == _admiral);
+        if (_people.SelectedItem is { } row) _people.ScrollIntoView(row);
+        _filling = false;
+    }
+
+    /// <summary>고른 제독을 물려 함대의 제독으로 되돌린다.</summary>
+    private void ClearAdmiral()
+    {
+        _admiral = -1;
+        PickAdmiral();
+        Show();
     }
 
     private void EditFleets()
     {
         string now = Who;
-        string? made = FleetDialog.Show(this, _game, now);
+        string? made = FleetDialog.Create(this, _game, now);
         FillFleets(made ?? now);
         Show();
     }
@@ -195,7 +249,7 @@ public sealed class SeaBattlePickerDialog : GameWindow
         string admiral = "";
         if (_admiral >= 0 && PersonTable.Open().Find(_admiral) is { } row)
             admiral = SeaTerms.PersonOf(row.Name) == _admiral ? row.Name : $"{_admiral}";
-        if (who == NoFleet) return admiral.Length == 0 ? null : SeaTerms.Write(FleetTable.FindByName(admiral) == null ? admiral : $"{_admiral}", hulls: _ships);
+        if (who == NoFleet) return admiral.Length == 0 ? null : SeaTerms.Write(FleetTable.FindByName(admiral) == null ? admiral : $"{_admiral}", ships: _ships);
         return SeaTerms.Write(who, admiral, _ships);
     }
 
@@ -203,9 +257,11 @@ public sealed class SeaBattlePickerDialog : GameWindow
     {
         bool monster = UserDiscoveries.Monsters.Any(m => m.Name == Who);
         _admiralSide.IsEnabled = _shipRow.IsEnabled = !monster;
-        _shipText.Text = _ships.Count == 0 ? "정하지 않음 — 함대의 배 그대로" : string.Join(" · ", _ships.Select(h => Hull.Rows[h].Name));
-        if (Compose() is not { } text) { _preview.Text = "제독을 골라 주세요."; return; }
+        _shipText.Text = _ships.Count == 0 ? "정하지 않음 — 함대의 배 그대로" : string.Join(" · ", _ships);
+        if (Compose() is not { } text) { _preview.Text = "제독을 골라 주세요."; _picture.Clear(); return; }
         var t = SeaTerms.Parse(text, _embedded);
+        if (t.Error == null) _picture.Show(_game, t.Person, t.Nation, t.Ships);
+        else _picture.Clear();
         _preview.Text = $"[해전] {text}\n\n" + (t.Error ?? (monster ? "바다 괴물과 싸웁니다. 제독 · 배는 정하지 않습니다."
                                                                     : FleetView.Describe(_game, t.Person, t.Nation, t.Ships)));
     }
@@ -216,6 +272,19 @@ public sealed class SeaBattlePickerDialog : GameWindow
         if (SeaTerms.Parse(text, _embedded).Error is { } why) { MessageBox.Show(this, why, Title); return; }
         Picked = text;
         Close();
+    }
+
+    /// <summary>화면 밖 시험 — 직업을 고르고 무력 머리글을 그 횟수만큼 누른 뒤 앞 다섯 줄을 준다.</summary>
+    internal string SortForTest(string job, int clicks)
+    {
+        _job.SelectedItem = job;
+        UpdateLayout();
+        static IEnumerable<DependencyObject> Under(DependencyObject at) =>
+            Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(at)).Select(i => VisualTreeHelper.GetChild(at, i)).SelectMany(c => Under(c).Prepend(c));
+        var head = Under(_people).OfType<System.Windows.Controls.Primitives.DataGridColumnHeader>().First(h => h.Content as string == "무력");
+        for (int i = 0; i < clicks; i++)
+            typeof(System.Windows.Controls.Primitives.ButtonBase).GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(head, null);
+        return string.Join(" · ", _rows.Cast<Person>().Take(5).Select(p => $"{p.Name} {p.Job} {p.Might}"));
     }
 
     /// <summary>창을 띄워 해전 줄을 짓는다. 「[해전]」 뒤의 글, 취소했으면 null.</summary>
