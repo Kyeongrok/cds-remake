@@ -111,6 +111,12 @@ public sealed partial class DevDialog : GameWindow
         /// <summary>게임을 불러와 지도에 들었는지 — 아니면(타이틀) 「특수템추가」 탭의 단추를 끈다.</summary>
         public Func<bool> GameLoaded { get; init; } = () => false;
 
+        /// <summary>함대 풀이(제독 능력 · 나올 배) — 「함대」 탭이 보인다. 없으면 탭이 안 선다.</summary>
+        public Func<Fleet, string>? FleetInfo { get; init; }
+
+        /// <summary>함대 창(<see cref="FleetDialog"/>) — 개발 창 위에 띄운다.</summary>
+        public Action<Window, string?>? FleetEditor { get; init; }
+
         /// <summary>처음 펼칠 탭 이름 — 화면 밖 시험(CDS_DIALOG=dev:…)이 쓴다. 없으면 「일반」.</summary>
         public string? StartTab { get; init; }
     }
@@ -442,6 +448,7 @@ public sealed partial class DevDialog : GameWindow
             pages.Add(("여급", Later(() => BarmaidPage(maids, options.CityName ?? (c => $"도시 {c}"), options.Faces, options.ReloadFaces,
                                                   options.Guests, options.CultureOf))));
         pages.Add(("선박", Later(ShipsPage)));
+        if (options.FleetInfo is { } fleetInfo) pages.Add(("함대", Later(() => FleetsPage(fleetInfo, options.FleetEditor))));
         pages.Add(("도크", Later(DockPage)));
         pages.Add(("대항2", dh2));
         pages.Add(("애드온", addOns));
@@ -463,6 +470,38 @@ public sealed partial class DevDialog : GameWindow
 
         Sync();
         KeyDown += (_, e) => { if (e.Key is Key.Escape) Close(); };
+    }
+
+    /// <summary>「함대」 탭 — 함대마다 제독과 지금 연도에 나올 배를 보고, 함대 창으로 내 함대를 짓는다(요청).</summary>
+    private static FrameworkElement FleetsPage(Func<Fleet, string> info, Action<Window, string?>? editor)
+    {
+        var page = new StackPanel { Margin = new Thickness(12, 10, 12, 4), Width = 760 };
+        var pick = new ComboBox { Width = 260, FontSize = 14, Margin = new Thickness(0, 0, 10, 0) };
+        var text = new TextBlock { Foreground = GameUi.Text, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 4) };
+        void Fill(string? key)
+        {
+            pick.Items.Clear();
+            foreach (var fleet in FleetTable.All)
+                pick.Items.Add(new ComboBoxItem { Content = FleetTable.IsBase(fleet) ? fleet.Name : $"● {fleet.Name}", Tag = fleet });
+            pick.SelectedItem = pick.Items.Cast<ComboBoxItem>().FirstOrDefault(i => ((Fleet)i.Tag).Key == key) ?? pick.Items[0];
+        }
+        pick.SelectionChanged += (_, _) =>
+        {
+            if (pick.SelectedItem is ComboBoxItem { Tag: Fleet fleet })
+                text.Text = (string.IsNullOrEmpty(fleet.Note) ? "" : $"{fleet.Note}\n") + info(fleet);
+        };
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Children = { pick } };
+        if (editor != null)
+            line.Children.Add(GameUi.PushButton("함대 짓기…", () =>
+            {
+                var now = (pick.SelectedItem as ComboBoxItem)?.Tag as Fleet;
+                if (Window.GetWindow(page) is { } window) editor(window, now?.Name);
+                Fill(now?.Key);
+            }, 140));
+        page.Children.Add(line);
+        page.Children.Add(text);
+        Fill(null);
+        return page;
     }
 
     /// <summary>

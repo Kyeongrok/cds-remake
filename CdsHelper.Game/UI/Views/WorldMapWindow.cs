@@ -4924,6 +4924,10 @@ public sealed class WorldMapWindow : Window
     /// <summary>화면 밖 시험(CDS_DIALOG=shareddiscovery) — 도시락 「추가 발견물」처럼 공유 발견물 창을 띄운다.</summary>
     internal void OpenSharedDiscoveriesForTest() => SharedDiscoveryDialog.Open(this, _game, DiscoveryAreaMap);
 
+    /// <summary>화면 밖 시험(CDS_DIALOG=fleet · seapick) — 줄이 null 이면 함대 창, 아니면 그 줄로 해전 넣기 창.</summary>
+    internal string? OpenFleetForTest(string? line, string? fleet = null) =>
+        line == null ? FleetDialog.Show(this, _game, fleet) : SeaBattlePickerDialog.Pick(this, _game, line);
+
     private void ShowDevDialog() => ShowDevDialog(null);
 
     /// <summary>
@@ -4989,6 +4993,9 @@ public sealed class WorldMapWindow : Window
         ReloadFaces = () => { _game.ReloadFaces(); return _game.Faces; },
         Guests = _game.Guests,
         CultureOf = _game.CultureOf,
+        // 「함대」 탭 — 함대마다 제독과 배를 보고 내 함대를 짓는다.
+        FleetInfo = fleet => FleetView.Describe(_game, fleet.Admiral, fleet.Nation, fleet.Ships),
+        FleetEditor = (owner, name) => FleetDialog.Show(owner, _game, name),
     });
 
     /// <summary>
@@ -7928,8 +7935,10 @@ public sealed class WorldMapWindow : Window
     /// 조우 해전과 같은 길이다 — 적장을 인물 표에서 떠 오고, 판의 바람은 함대 자리의
     /// 바다 바람이다(<c>0x00441F1C</c>). 기함을 잃으면 게임이 끝난다.
     /// </remarks>
+    /// <param name="ships">대본이 정한 적 배들(<c>7D 06</c>). 없으면 적장 능력으로 짓는다.</param>
+    /// <param name="nation">적 배를 짓는 나라(<c>7D 00</c>). −1 이면 적장의 나라다.</param>
     /// <returns>이겼는지와, 져서 게임이 끝났는지.</returns>
-    internal (bool Won, bool Over) SeaFight(int person)
+    internal (bool Won, bool Over) SeaFight(int person, IReadOnlyList<FleetShip>? ships = null, int nation = -1)
     {
         var rng = _game.Random;
         var leader = CaptainOf(person) ?? Encounter.CaptainOf(person);
@@ -7953,7 +7962,7 @@ public sealed class WorldMapWindow : Window
                                                                              monster: person)
                                                 : null,
                                             SeaDuel(person, name, foeFace), _game.Bgm,
-                                            monster: monster, game: _game).Outcome;
+                                            monster: monster, game: _game, fleetShips: ships, fleetNation: nation).Outcome;
 
         if (outcome != SeaCombatDialog.Outcome.Defeated)
             return (outcome == SeaCombatDialog.Outcome.Won, false);

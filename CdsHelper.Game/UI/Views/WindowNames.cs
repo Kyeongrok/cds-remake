@@ -150,6 +150,8 @@ public static class WindowNames
         ["MenuDesignerDialog"] = "메뉴 디자이너",
         ["MotionMakerDialog"] = "동작 만들기",
         ["MonsterMotionDialog"] = "괴물 관리",
+        ["FleetDialog"] = "함대",
+        ["SeaBattlePickerDialog"] = "해전 넣기",
         ["DisevEditorDialog"] = "이벤트 편집",
         ["DiscoveryEditDialog"] = "발견물 편집",
         ["BookEditDialog"] = "책 편집",

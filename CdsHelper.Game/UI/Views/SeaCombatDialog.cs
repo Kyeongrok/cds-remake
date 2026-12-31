@@ -1707,12 +1707,15 @@ public sealed class SeaCombatDialog : GameWindow, SeaBattle.IStage
     /// 해전을 벌이고 끝의 알맹이를 낸다. 그림을 못 읽었으면 도망친 것으로 치고 값 치르기는 안 부른다.
     /// </summary>
     /// <param name="foeFace">적장 얼굴 — 끝맺음에서 적장이 말할 때 쓴다.</param>
+    /// <param name="fleetShips">함대가 정한 적 배들(<see cref="Fleet.Ships"/>). 없으면 적장 능력으로 짓는다.</param>
+    /// <param name="fleetNation">적 선체 · 대포를 고를 나라. −1 이면 적장의 나라다.</param>
     /// <param name="settle">판을 닫기 직전에 판 창을 주인으로 불러 값을 치르게 한다.</param>
     public static Report Engage(Window owner, Player player, in Enemy foe, Random rng, uint[]? face,
                                 (int Dir, int Strength)? seaWind = null, SoundBank? sfx = null,
                                 uint[]? foeFace = null, Action<Window, Report>? settle = null,
                                 Func<Window, bool?>? duel = null, BgmPlayer? bgm = null,
-                                bool monster = false, Engine.Game? game = null, int[]? hulls = null)
+                                bool monster = false, Engine.Game? game = null, int[]? hulls = null,
+                                IReadOnlyList<FleetShip>? fleetShips = null, int fleetNation = -1)
     {
         var art = CombatArt.Open();
         if (art == null)
@@ -1801,7 +1804,7 @@ public sealed class SeaCombatDialog : GameWindow, SeaBattle.IStage
         // 괴물이면 배를 짓지 않고 머리(칸 8)와 몸 여섯(칸 9~14)을 올린다(0x00440D90 · 0x00442B8E).
         if (monster) battle.PlaceMonster(battle.MonsterPerson);
         int enemyFormation = monster ? 0 : rng.Next(SeaBattle.FormationCount);
-        var fleet = monster ? [] : EnemyFleet.Build(leader, player.Date.Year, rng, hulls);
+        var fleet = monster ? [] : EnemyFleet.Build(leader, player.Date.Year, rng, hulls, fleetShips, fleetNation);
         for (int slot = 0; slot < fleet.Count; slot++)
         {
             var e = fleet[slot];
@@ -1809,7 +1812,7 @@ public sealed class SeaCombatDialog : GameWindow, SeaBattle.IStage
                          art: e.Hull, hp: e.Hp, crew: e.Crew, minCrew: e.MinCrew, gun: e.Gun,
                          // 적 배도 +0x300 은 적재 − 포탑이고, 포탑 수 [+0x54] 에는 대포 수가 든다(0x00441674).
                          hullName: e.HullName, cargo: Math.Max(0, e.Capacity - e.Guns), guns: e.Guns,
-                         formation: enemyFormation, maxHp: e.Hp);
+                         formation: enemyFormation, maxHp: e.Hp, figurehead: e.Figurehead);
         }
 
         var dialog = new SeaCombatDialog(battle, art, foe, face, ZoomFor(owner), sfx, foeFace, settle,

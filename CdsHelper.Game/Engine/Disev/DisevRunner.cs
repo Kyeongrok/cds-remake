@@ -244,6 +244,10 @@ public sealed class DisevRunner
     /// <summary>이번 대본이 새로 판매를 켠 교역품(<c>01 15</c>) — 끝난 뒤 알림을 낸다.</summary>
     private readonly List<int> _opened = [];
 
+    /// <summary>다음 해전의 적 배와 배를 짓는 나라(<c>7D 06</c> · <c>7D 00</c>). 해전을 열면 비운다.</summary>
+    private readonly List<Support.Local.Models.FleetShip> _seaShips = [];
+    private int _seaNation = -1;
+
     public static bool Run(Window owner, Game game, string cache, int partIndex, DisevEvent ev)
     {
         LastEndedInGameOver = false;
@@ -1145,12 +1149,24 @@ public sealed class DisevRunner
                 return null;
             }
 
+            // 7D 00 · 7D 06 — 다음 해전의 적 함대(원본에 없는 명령). 커스텀 발견물 · 추가 퀘스트의 「[해전]」이 굽는다.
+            case DisevCall.SetSeaFleet:
+                _seaNation = I("Nation");
+                return null;
+
+            case DisevCall.AddFleetShip:
+                if (Local.Helpers.SeaTerms.ShipOf(I) is { } foeShip) _seaShips.Add(foeShip);
+                return null;
+
             // 0D 0D [인물] — 그 인물(괴물)과 해전. 지도 창에서만 연다 — 판을 열 손이 거기 있다.
             case DisevCall.SeaBattle:
             {
                 if (_owner is not UI.Views.WorldMapWindow sea) return null;
 
-                var end = sea.SeaFight(I("Person"));
+                var (foeShips, foeNation) = (_seaShips.ToList(), _seaNation);
+                _seaShips.Clear();
+                _seaNation = -1;
+                var end = sea.SeaFight(I("Person"), foeShips, foeNation);
                 _result = end.Won;
                 if (!end.Won) LastMissedMonster = true;
                 if (end.Over)

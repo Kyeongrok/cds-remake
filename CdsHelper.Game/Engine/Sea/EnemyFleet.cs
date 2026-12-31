@@ -59,7 +59,7 @@ public static class EnemyFleet
     /// <param name="Gun">대포 갈래(0 세이커 · 1 캘버린 · 2 페리에 · 3 카논). 적은 −1 이 안 나온다.</param>
     /// <param name="Guns">대포 수.</param>
     public sealed record Ship(int Hull, string HullName, int Speed, int Hp, int Capacity,
-                              int Crew, int MinCrew, int Gun, int Guns, int[] Sails);
+                              int Crew, int MinCrew, int Gun, int Guns, int[] Sails, int Figurehead = -1);
 
     /// <summary>원본의 <c>rand(n)</c>(<c>0x004B7C0F</c>) — n 이 2 보다 작으면 0 이다.</summary>
     private static int Rand(Random rng, int n) => n < 2 ? 0 : rng.Next(n);
@@ -167,19 +167,29 @@ public static class EnemyFleet
     /// 선체도 목록 그대로다 — 척수 굴림(<c>0x0044104E</c>)과 선체 고르기(<c>0x0044135C</c>)를 건너뛴다.
     /// 대포·승원은 여느 적과 같다.
     /// </param>
-    public static List<Ship> Build(in Captain leader, int year, Random rng, int[]? hulls = null)
+    /// <param name="custom">
+    /// 함대가 정한 배들(<see cref="Fleet.Ships"/>). 있으면 척수 · 선체가 이것이고, 적은 칸은 그 값, 비운 칸은 여느 적과 같은 셈이다.
+    /// </param>
+    /// <param name="nation">선체 · 대포표를 고를 나라. −1 이면 적장의 나라다.</param>
+    public static List<Ship> Build(in Captain leader, int year, Random rng, int[]? hulls = null,
+                                   IReadOnlyList<FleetShip>? custom = null, int nation = -1)
     {
         var ships = new List<Ship>();
         if (leader.Id is >= FirstMonster and <= LastMonster) return ships;
 
+        var designs = custom?.Where(c => c.HullId >= 0).Take(SeaBattle.PerSide).ToList();
+        if (designs is { Count: > 0 }) hulls = [.. designs.Select(c => c.HullId)];
+        else designs = null;
+        if (nation < 0) nation = leader.Nation;
+
         int count = hulls is { Length: > 0 } ? Math.Min(hulls.Length, SeaBattle.PerSide) : CountOf(leader, rng);
-        var (a, b) = GunTable[GunGroups[GroupOf(leader.Nation)]][EraOf(year)];
+        var (a, b) = GunTable[GunGroups[GroupOf(nation)]][EraOf(year)];
         int better = count - a * count / 100 - 1;
         int x = ExtraCrew(leader, rng);
 
         for (int i = 0; i < count; i++)
         {
-            var spec = Hull.Table[hulls is { Length: > 0 } ? hulls[i] : HullOf(leader.Nation, year, i)];
+            var spec = Hull.Table[hulls is { Length: > 0 } ? hulls[i] : HullOf(nation, year, i)];
 
             // 대포 — 앞 슬롯(기함 쪽)이 좋은 포를 받는다. 수는 위값으로 자른다.
             int gun = better > i ? (b + 2) / 2 : (b - 1) / 2;
@@ -194,6 +204,18 @@ public static class EnemyFleet
                 crew = Math.Min(m + x, 5 * m);
             else
                 crew = m + x * 7 / 10 + Rand(rng, 4) > 5 * m ? 5 * m : m + x * 7 / 10 + Rand(rng, 4);
+
+            // 함대가 배를 정했으면 적은 칸만 갈아 끼운다. 값의 한계는 조선소 개조와 같다(FleetShip.ToShip).
+            if (designs?[i] is { } design && design.ToShip() is { } built)
+            {
+                gun = design.Gun ?? gun;
+                guns = gun < 0 ? 0 : Math.Clamp(design.Guns ?? guns, 0, spec.GunsMax);
+                if (guns == 0) gun = -1;
+                crew = Math.Clamp(design.Crew ?? crew, 1, FleetShip.CrewLimit * m);
+                ships.Add(new Ship(spec.Id, spec.Name, built.MaxSpeed, built.MaxHp, built.Capacity,
+                                   crew, m, gun, guns, [.. built.Sails], built.Figurehead));
+                continue;
+            }
 
             ships.Add(new Ship(spec.Id, spec.Name, spec.Speed, spec.Hp, spec.Capacity,
                                crew, m, gun, guns, spec.Sails));

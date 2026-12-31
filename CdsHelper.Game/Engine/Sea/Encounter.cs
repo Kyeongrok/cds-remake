@@ -469,6 +469,10 @@ public static class Encounter
     public static Captain CaptainOf(int id) =>
         (Builtins.FirstOrDefault(b => b.Who.Id == id) is { Name: not null } hit ? hit : Builtins[0]).Who;
 
+    /// <summary>붙박이 조우 인물 아홉을 함대로 — <c>fleets.json</c> 을 못 읽었을 때 쓴다(<see cref="Local.Helpers.FleetTable"/>).</summary>
+    internal static List<Fleet> BuiltinFleets =>
+        [.. Builtins.Select(b => new Fleet($"encounter-{b.Who.Id}", b.Name, b.Who.Id, b.Who.Nation))];
+
     private static string? NameOf(int id) => Builtins.FirstOrDefault(b => b.Who.Id == id).Name;
 
     /// <summary>

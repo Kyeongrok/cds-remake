@@ -1,0 +1,81 @@
+{
+  "Stamp": "",
+  "Data": {
+    "Fleets": [
+      {
+        "Key": "privateer",
+        "Name": "사략 함대",
+        "Admiral": 262,
+        "Nation": 11,
+        "Ships": [],
+        "Note": "유럽 바다에서 붙는 무리"
+      },
+      {
+        "Key": "pirate",
+        "Name": "해적",
+        "Admiral": 263,
+        "Nation": 3,
+        "Ships": [],
+        "Note": "원본 자료에만 있고 바다에서는 안 붙는다"
+      },
+      {
+        "Key": "corsair",
+        "Name": "콜세르",
+        "Admiral": 264,
+        "Nation": 16,
+        "Ships": [],
+        "Note": "원본 자료에만 있고 바다에서는 안 붙는다"
+      },
+      {
+        "Key": "arab-pirate",
+        "Name": "아랍 해적",
+        "Admiral": 265,
+        "Nation": 27,
+        "Ships": [],
+        "Note": "이슬람 바다에서 붙는 무리"
+      },
+      {
+        "Key": "islamic-fleet",
+        "Name": "이슬람 함대",
+        "Admiral": 266,
+        "Nation": 26,
+        "Ships": [],
+        "Note": "원본 자료에만 있고 바다에서는 안 붙는다"
+      },
+      {
+        "Key": "ottoman-navy",
+        "Name": "터키 해군",
+        "Admiral": 267,
+        "Nation": 37,
+        "Ships": [],
+        "Note": "원본 자료에만 있고 바다에서는 안 붙는다"
+      },
+      {
+        "Key": "bounty-hunter",
+        "Name": "상금벌기",
+        "Admiral": 268,
+        "Nation": 1,
+        "Ships": [],
+        "Note": "배신한 후원자가 보내는 추격대"
+      },
+      {
+        "Key": "private-fleet",
+        "Name": "사설 함대",
+        "Admiral": 269,
+        "Nation": 0,
+        "Ships": [],
+        "Note": "원본 자료에만 있고 바다에서는 안 붙는다"
+      },
+      {
+        "Key": "pursuit-fleet",
+        "Name": "추격 함대",
+        "Admiral": 270,
+        "Nation": 1,
+        "Ships": [],
+        "Note": "원본 자료에만 있고 바다에서는 안 붙는다"
+      }
+    ]
+  },
+  "Source": "조우 인물 262~270",
+  "Version": 1
+}

@@ -33,15 +33,19 @@ public static class UserDiscoveries
     /// <summary>
     /// 파일 모양 판. 2 부터 라이선스 · 잠금이 든다 — 잠금을 모르는 옛 판이 잠긴 발견물을 고치지 못하게 올렸다.
     /// 3 은 장면이 사람이 지은 아이템(UUID)을 주는 것 — 그런 발견물만 3 으로 적어(<see cref="VersionOf"/>), 아이템을 모르는 옛 판은
-    /// 그것만 못 불러오고 나머지는 그대로 불러온다.
+    /// 그것만 못 불러오고 나머지는 그대로 불러온다. 4 는 함대와의 해전(<see cref="SeaTerms"/>) — 모르는 옛 판은 크라켄으로 읽으므로 막는다.
     /// </summary>
-    public const int FormatVersion = 3;
+    public const int FormatVersion = 4;
+
+    /// <summary>사람이 지은 아이템을 주는 판.</summary>
+    private const int ItemVersion = 3;
 
     /// <summary>아이템 없이 적는 판 — 옛 판 앱도 불러온다.</summary>
     private const int PlainVersion = 2;
 
-    /// <summary>그 발견물을 적을 판 — 장면이 사람이 지은 아이템을 주면 3, 아니면 2.</summary>
-    public static int VersionOf(Entry e) => ItemRefs(e).Any() ? FormatVersion : PlainVersion;
+    /// <summary>그 발견물을 적을 판 — 함대와 해전을 치르면 4, 사람이 지은 아이템을 주면 3, 아니면 2.</summary>
+    public static int VersionOf(Entry e) =>
+        SeaTerms.AnyFleet(e.Lines) ? FormatVersion : ItemRefs(e).Any() ? ItemVersion : PlainVersion;
 
     /// <summary>장면이 가리키는 사람이 지은 아이템들의 UUID(겹치지 않게).</summary>
     public static IEnumerable<string> ItemRefs(Entry e) =>
@@ -74,7 +78,7 @@ public static class UserDiscoveries
     /// <summary>장면 한 줄.</summary>
     /// <param name="Kind">
     /// 「say」 대사 · 「picture」 발견물 그림 · 「movie」 발견물 동영상 · 「found」 효과음과 「~을 발견했다！」, 발견 처리 ·
-    /// 「battle」 바다 괴물과 해전(<see cref="SceneLine.Text"/> 가 괴물 이름, <see cref="Monsters"/>) ·
+    /// 「battle」 바다 괴물이나 함대와 해전(<see cref="SeaTerms"/>) ·
     /// 「land」 인물이 이끄는 무리와 육상전(<see cref="LandTerms"/>) ·
     /// 「minigame」 미니게임 한 판(<see cref="MinigameOf"/>) — 싸움처럼 이기면 아래 줄, 지면 「lose」 아래로 간다 ·
     /// 「lose」 싸움 · 미니게임에서 지거나 놓쳤을 때의 갈래가 여기서부터다 · 「item」 아이템을 준다(글이 아이템 번호) · 「gameover」 게임 오버 ·
@@ -160,7 +164,11 @@ public static class UserDiscoveries
         int[] RumorCities, string RumorText, string Book, string Description,
         int Chance, List<SceneLine> Lines, string Credit = "", string Author = "", int Version = FormatVersion,
         string License = DefaultLicense, string Lock = "", bool HasHint = true, List<RumorEntry>? Rumors = null,
-        string BookId = "");
+        string BookId = "",
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        List<Support.Local.Models.Fleet>? Fleets = null);
+
+    // Fleets: 「[해전]」 줄이 쓰는 사람이 지은 함대 — 저장할 때 베껴 담는다(SeaTerms.Embed). 받은 PC 에 그 함대가 없어도 싸울 수 있다.
 
     // BookId: 힌트를 실을 책이 사람이 더한 책이면 그 책의 고유 번호(BookTable.Book.Uuid) — 제목은 보이는 이름일 뿐이고
     // 이것으로 잇는다(책 이름을 고쳐도, 다른 PC 로 불러가도 이어진다). 원본 책이거나 예전에 지은 것은 비어 있고 제목으로 잇는다.
@@ -676,7 +684,7 @@ public static class UserDiscoveries
         }
 
         /// <summary>
-        /// 싸움 한 줄 — 해전이면 0D 0D 괴물, 육상전이면 그림 벌 · 병력을 맞춘 뒤 2F 0D 인물, 미니게임이면 0E 04
+        /// 싸움 한 줄 — 해전이면 적 함대와 0D 0D(SeaTerms), 육상전이면 그림 벌 · 병력을 맞춘 뒤 2F 0D 인물, 미니게임이면 0E 04
         /// (코인 게임 · 발라몬의 탑은 원본처럼 0E 14)다. 셋 다 이겼는지를 「마지막 결과」에 둔다.
         /// </summary>
         void Fight(SceneLine line)
@@ -691,9 +699,7 @@ public static class UserDiscoveries
             }
             if (line.Kind == "battle")
             {
-                int monster = Monsters.FirstOrDefault(m => m.Name == line.Text.Trim()) is { Name: not null } hit
-                    ? hit.Person : Engine.Sea.EnemyFleet.Kraken;
-                body.Add(new JsonObject { ["OpCode"] = "0D 0D", ["Call"] = "SeaBattle", ["Args"] = new JsonObject { ["Person"] = monster } });
+                foreach (var op in SeaTerms.Bake(line.Text, e.Fleets)) body.Add(op);
                 return;
             }
             var t = LandTerms(line.Text);
@@ -807,6 +813,7 @@ public static class UserDiscoveries
         {
             string dir = Path.Combine(Folder, entry.Uuid);
             Directory.CreateDirectory(dir);
+            entry = entry with { Fleets = SeaTerms.Embed(entry.Lines ?? [], entry.Fleets) };
             File.WriteAllText(Path.Combine(dir, EntryFile), JsonSerializer.Serialize(Normalized(entry) with { Version = VersionOf(entry) }, Pretty));
             if (picture is var (bgra, w, h)) SavePng(bgra, w, h, Path.Combine(dir, PictureFile));
             if (movie is { Length: > 0 })

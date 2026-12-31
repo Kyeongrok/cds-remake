@@ -39,7 +39,7 @@ public enum DisevCall
     MoveEventTarget, DestroyNation, SetPlayerNation, SetNationEntry, SetCultureEntry, SetJob,
 
     // ── 판정·전투·미니게임·시간 ───────────────────────────────
-    AbilityCheck, Duel, SetDuelSet, LandBattle, LandBattleCity, SeaBattle, Minigame, PuzzleMinigame, PuzzleMinigame1A,
+    AbilityCheck, Duel, SetDuelSet, LandBattle, LandBattleCity, SetSeaFleet, AddFleetShip, SeaBattle, Minigame, PuzzleMinigame, PuzzleMinigame1A,
     Wait, AdvanceDays,
 
     // ── 끝 ───────────────────────────────────────────────────
@@ -149,6 +149,11 @@ public static class DisevCalls
         S(DisevCall.LandBattle, "2F 0D u16", "Person"),
         S(DisevCall.LandBattleCity, "2F 08 u16", "City"),
         S(DisevCall.SeaBattle, "0D 0D u16", "Person"),
+        // 7D 00 [나라] · 7D 06 [배] — 원본에 없는 꼴. 바로 다음 해전(0D 0D)의 적 함대를 짓는 나라와 배를 정한다.
+        // 배 칸은 FleetShip 이고 0xFFFF 는 「저절로」다(SeaTerms).
+        S(DisevCall.SetSeaFleet, "7D 00 u16", "Nation"),
+        S(DisevCall.AddFleetShip, "7D 06 u16 u16 u16 u16 u16 u16 u16 u16 u16",
+          "Hull", "Hp", "Speed", "Capacity", "Sails", "Gun", "Guns", "Crew", "Figurehead"),
 
         S(DisevCall.AddGold, "19 14 u32", "Amount"),
         S(DisevCall.SubGold, "1A 14 u32", "Amount"),

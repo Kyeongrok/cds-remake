@@ -29,6 +29,7 @@ namespace CdsHelper.Game.UI.Testing;
 ///   내 리포트 창   CDS_DIALOG=mybugs — 버그 리포트의 「내 리포트」 창을 띄운다(받는 곳은 CDS_STATS_URL).
 ///   개발 창       CDS_DIALOG=dev:&lt;탭&gt; — 개발 창을 그 탭(「에디터」 따위)으로 띄운다.
 ///   추가 발견물   CDS_DIALOG=userdiscovery[:&lt;탭&gt;] — 커스텀 발견물 창을 그 탭(「아이템」 따위)으로 띄운다. CDS_ITEMPIC=&lt;그림&gt; 이면 아이템 그림 칸에 올린다.
+///   함대 창       CDS_DIALOG=fleet[:&lt;함대&gt;] · seapick[:&lt;해전 줄&gt;] — 함대 창 · 「[해전]」 줄 짓는 창을 띄운다.
 ///   모드 창       CDS_DIALOG=mod[:찾는 말] — 모드 창을 띄우고 찾기 칸에 그 말을 넣는다.
 ///   누적 캐릭터    CDS_DIALOG=acc[:del:&lt;자리&gt;][,hide:&lt;자리&gt;] — 누적 캐릭터를 등장시킨 게임으로 두고 누적 캐릭터 창을 띄운다(지우기 · 등장 안 함).
 ///   인물 이동 성문 CDS_DIALOG=personmove-gate:&lt;도시&gt; — 도시에 들어가 인물 이동 창을 띄운 채 성문으로 나서고 닫는다(묻는 중 · 멈춤이 남는지).
@@ -587,6 +588,17 @@ public static class OffscreenHarness
                     }, DispatcherPriority.ApplicationIdle);
                     window.OpenUserDiscoveriesForTest(tab);
                     Log("커스텀 발견물 창이 닫혔다");
+                }, DispatcherPriority.ApplicationIdle);
+            // CDS_DIALOG=fleet[:<함대>] · seapick[:<해전 줄>] — 함대 창 · 해전 넣기 창을 띄운다.
+            if (Environment.GetEnvironmentVariable("CDS_DIALOG") is { } fleetDialog && (fleetDialog.StartsWith("fleet") || fleetDialog.StartsWith("seapick")))
+                window.Dispatcher.BeginInvoke(() =>
+                {
+                    window.Dispatcher.BeginInvoke(() =>
+                    {
+                        foreach (Window w in window.OwnedWindows)
+                            if (w is FleetDialog or SeaBattlePickerDialog) (w.Left, w.Top) = (window.Left + 10, window.Top + 10);
+                    }, DispatcherPriority.ApplicationIdle);
+                    Log($"함대 창이 닫혔다 — {(fleetDialog.StartsWith("fleet") ? window.OpenFleetForTest(null, fleetDialog.Length > 6 ? fleetDialog[6..] : null) : window.OpenFleetForTest(fleetDialog.Length > 8 ? fleetDialog[8..] : ""))}");
                 }, DispatcherPriority.ApplicationIdle);
             // CDS_DIALOG=shareddiscovery — 도시락 「추가 발견물」을 누르면 먼저 뜨는 공유 발견물 창을 띄운다(목록은 CDS_STATS_URL 에서 받는다).
             if (Environment.GetEnvironmentVariable("CDS_DIALOG") == "shareddiscovery")

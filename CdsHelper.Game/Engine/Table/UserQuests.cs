@@ -66,9 +66,12 @@ public static class UserQuests
 
     /// <summary>퀘스트 한 벌.</summary>
     /// <param name="Summary">공유 목록 · 일지에 보일 줄거리.</param>
+    /// <param name="Fleets">「[해전]」 줄이 쓰는 사람이 지은 함대 — 저장할 때 베껴 담는다(<see cref="SeaTerms.Embed"/>).</param>
     public sealed record Quest(
         string Uuid, string Title, string Summary, List<Step> Steps,
-        string Author = "", string License = UserDiscoveries.DefaultLicense, int Version = FormatVersion);
+        string Author = "", string License = UserDiscoveries.DefaultLicense, int Version = FormatVersion,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        List<Support.Local.Models.Fleet>? Fleets = null);
 
     /// <summary>모아 둔 자리.</summary>
     public static string Folder => UserDataFolder.Combine("quests");
@@ -347,7 +350,7 @@ public static class UserQuests
                 }
                 case "battle" or "land":
                 {
-                    Fight(body, line, op);
+                    Fight(body, line, op, q.Fleets);
                     string label = $"L{++labels}";
                     body.Add(new JsonObject { ["OpCode"] = "43 45", ["GotoIf"] = new JsonObject { ["Call"] = "ResultFalse" }, ["Target"] = label });
                     pending.Add(("fight", label));
@@ -423,14 +426,13 @@ public static class UserQuests
         }
     }
 
-    /// <summary>싸움 한 줄 — 해전이면 0D 0D 괴물, 육상전이면 그림 벌 · 병력을 맞춘 뒤 2F 0D 인물(커스텀 발견물과 같다).</summary>
-    private static void Fight(JsonArray body, UserDiscoveries.SceneLine line, Func<string, string, JsonObject?, JsonObject> op)
+    /// <summary>싸움 한 줄 — 해전이면 적 함대와 0D 0D(SeaTerms), 육상전이면 그림 벌 · 병력을 맞춘 뒤 2F 0D 인물(커스텀 발견물과 같다).</summary>
+    private static void Fight(JsonArray body, UserDiscoveries.SceneLine line, Func<string, string, JsonObject?, JsonObject> op,
+                              IReadOnlyList<Support.Local.Models.Fleet>? fleets)
     {
         if (line.Kind == "battle")
         {
-            int monster = UserDiscoveries.Monsters.FirstOrDefault(m => m.Name == line.Text.Trim()) is { Name: not null } hit
-                ? hit.Person : Engine.Sea.EnemyFleet.Kraken;
-            body.Add(op("0D 0D", "SeaBattle", new JsonObject { ["Person"] = monster }));
+            foreach (var fight in SeaTerms.Bake(line.Text, fleets)) body.Add(fight);
             return;
         }
         var t = UserDiscoveries.LandTerms(line.Text);
@@ -489,6 +491,7 @@ public static class UserQuests
         {
             string dir = Path.Combine(Folder, q.Uuid);
             Directory.CreateDirectory(dir);
+            q = q with { Fleets = SeaTerms.Embed(q.Steps.SelectMany(s => s.Lines), q.Fleets) };
             File.WriteAllText(Path.Combine(dir, EntryFile), JsonSerializer.Serialize(q with { Version = FormatVersion }, Pretty));
             Forget();
             return null;
