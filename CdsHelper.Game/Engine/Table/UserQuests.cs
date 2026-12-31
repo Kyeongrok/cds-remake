@@ -348,7 +348,7 @@ public static class UserQuests
                     pending.Add(("ask", label));
                     continue;
                 }
-                case "battle" or "land":
+                case "battle" or "land" or "duel":
                 {
                     Fight(body, line, op, q.Fleets);
                     string label = $"L{++labels}";
@@ -426,10 +426,15 @@ public static class UserQuests
         }
     }
 
-    /// <summary>싸움 한 줄 — 해전이면 적 함대와 0D 0D(SeaTerms), 육상전이면 그림 벌 · 병력을 맞춘 뒤 2F 0D 인물(커스텀 발견물과 같다).</summary>
+    /// <summary>싸움 한 줄 — 해전이면 적 함대와 0D 0D(SeaTerms), 일기토면 0C 0D(DuelTerms), 육상전이면 그림 벌 · 병력을 맞춘 뒤 2F 0D 인물(커스텀 발견물과 같다).</summary>
     private static void Fight(JsonArray body, UserDiscoveries.SceneLine line, Func<string, string, JsonObject?, JsonObject> op,
                               IReadOnlyList<Support.Local.Models.Fleet>? fleets)
     {
+        if (line.Kind == "duel")
+        {
+            foreach (var duel in DuelTerms.Bake(line.Text)) body.Add(duel);
+            return;
+        }
         if (line.Kind == "battle")
         {
             foreach (var fight in SeaTerms.Bake(line.Text, fleets)) body.Add(fight);

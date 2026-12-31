@@ -856,6 +856,18 @@ public sealed class Game
     public uint[]? PersonFace(int id) =>
         PersonTemplates?.Find(id) is { } t ? Faces?.TryGetBgra(t.Face, t.Female) : null;
 
+    /// <summary>
+    /// 그 인물이 일기토 상대로 설 때의 몸짓 그림 벌(1~8) — 나라 → 수도 → 그 도시 문화권으로 고른다(<c>0x004A88EA</c>).
+    /// 나라 · 수도를 모르면 1(유럽)이다.
+    /// </summary>
+    public int DuelSetOf(int person)
+    {
+        int nation = PersonTemplates?.Find(person)?.Nation ?? -1;
+        int capital = nation >= 0 && Nations?.Find(nation) is { } n ? n.Capital : -1;
+        int culture = capital >= 0 ? CityRows?.CultureOf(capital) ?? -1 : -1;
+        return culture >= 0 ? Local.Helpers.FighterSprites.SetForCulture(culture) : 1;
+    }
+
     /// <summary>인물표 한 줄의 초상 — 얼굴 번호와 여자 얼굴 칸을 그 줄에서 같이 읽는다.</summary>
     public uint[]? PersonFace(PersonTable.Row who) => Faces?.TryGetBgra(who.Face, who.Female);
 

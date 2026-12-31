@@ -25,9 +25,6 @@ public sealed class LandBattlePickerDialog : GameWindow
     /// <summary>지은 줄의 글(「[육상전]」 뒤). 안 지었으면 null.</summary>
     public string? Picked { get; private set; }
 
-    /// <summary>일기토 무대 이름(<see cref="DuelArt.ForStage"/> 의 0~6).</summary>
-    private static readonly string[] SetNames = ["갑판", "초원", "숲", "모래", "술집", "모스크", "사원"];
-
     private static TextBox Box() => new() { Width = 60, Margin = new Thickness(0, 0, 6, 0), VerticalContentAlignment = VerticalAlignment.Center };
 
     private LandBattlePickerDialog(Engine.Game game, string current)
@@ -40,7 +37,7 @@ public sealed class LandBattlePickerDialog : GameWindow
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         _set.Items.Add("정하지 않음");
-        for (int i = 0; i < SetNames.Length; i++) _set.Items.Add($"{i} {SetNames[i]}");
+        for (int i = 0; i < DuelTerms.Stages.Length; i++) _set.Items.Add($"{i} {DuelTerms.Stages[i]}");
         _set.SelectedIndex = 0;
 
         var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 10, 10, 0) };
@@ -82,7 +79,7 @@ public sealed class LandBattlePickerDialog : GameWindow
         var now = UserDiscoveries.LandTerms(current);
         if (now.FoeFrom >= 0) { _foeFrom.Text = $"{now.FoeFrom}"; if (now.FoeTo > now.FoeFrom) _foeTo.Text = $"{now.FoeTo}"; }
         if (now.Ours >= 0) _ours.Text = $"{now.Ours}";
-        if (now.DuelSet >= 0 && now.DuelSet < SetNames.Length) _set.SelectedIndex = now.DuelSet + 1;
+        if (now.DuelSet >= 0 && now.DuelSet < DuelTerms.Stages.Length) _set.SelectedIndex = now.DuelSet + 1;
 
         _find.TextChanged += (_, _) => Fill(-1);
         _list.MouseDoubleClick += (_, _) => Choose();

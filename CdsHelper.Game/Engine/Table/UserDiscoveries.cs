@@ -33,7 +33,8 @@ public static class UserDiscoveries
     /// <summary>
     /// 파일 모양 판. 2 부터 라이선스 · 잠금이 든다 — 잠금을 모르는 옛 판이 잠긴 발견물을 고치지 못하게 올렸다.
     /// 3 은 장면이 사람이 지은 아이템(UUID)을 주는 것 — 그런 발견물만 3 으로 적어(<see cref="VersionOf"/>), 아이템을 모르는 옛 판은
-    /// 그것만 못 불러오고 나머지는 그대로 불러온다. 4 는 함대와의 해전(<see cref="SeaTerms"/>) — 모르는 옛 판은 크라켄으로 읽으므로 막는다.
+    /// 그것만 못 불러오고 나머지는 그대로 불러온다. 4 는 함대와의 해전(<see cref="SeaTerms"/>)이나 일기토(<see cref="DuelTerms"/>) —
+    /// 모르는 옛 판은 크라켄으로 읽거나 싸움 없이 지나가므로 막는다.
     /// </summary>
     public const int FormatVersion = 4;
 
@@ -43,9 +44,9 @@ public static class UserDiscoveries
     /// <summary>아이템 없이 적는 판 — 옛 판 앱도 불러온다.</summary>
     private const int PlainVersion = 2;
 
-    /// <summary>그 발견물을 적을 판 — 함대와 해전을 치르면 4, 사람이 지은 아이템을 주면 3, 아니면 2.</summary>
+    /// <summary>그 발견물을 적을 판 — 함대와의 해전이나 일기토가 있으면 4, 사람이 지은 아이템을 주면 3, 아니면 2.</summary>
     public static int VersionOf(Entry e) =>
-        SeaTerms.AnyFleet(e.Lines) ? FormatVersion : ItemRefs(e).Any() ? ItemVersion : PlainVersion;
+        SeaTerms.AnyFleet(e.Lines) || (e.Lines ?? []).Any(x => x.Kind == "duel") ? FormatVersion : ItemRefs(e).Any() ? ItemVersion : PlainVersion;
 
     /// <summary>장면이 가리키는 사람이 지은 아이템들의 UUID(겹치지 않게).</summary>
     public static IEnumerable<string> ItemRefs(Entry e) =>
@@ -80,6 +81,7 @@ public static class UserDiscoveries
     /// 「say」 대사 · 「picture」 발견물 그림 · 「movie」 발견물 동영상 · 「found」 효과음과 「~을 발견했다！」, 발견 처리 ·
     /// 「battle」 바다 괴물이나 함대와 해전(<see cref="SeaTerms"/>) ·
     /// 「land」 인물이 이끄는 무리와 육상전(<see cref="LandTerms"/>) ·
+    /// 「duel」 인물과 일기토(<see cref="DuelTerms"/>) ·
     /// 「minigame」 미니게임 한 판(<see cref="MinigameOf"/>) — 싸움처럼 이기면 아래 줄, 지면 「lose」 아래로 간다 ·
     /// 「lose」 싸움 · 미니게임에서 지거나 놓쳤을 때의 갈래가 여기서부터다 · 「item」 아이템을 준다(글이 아이템 번호) · 「gameover」 게임 오버 ·
     /// 「sound」 효과음을 낸다(글이 WAVES.CDS 파트 번호, <see cref="SoundPart"/>).
@@ -249,8 +251,8 @@ public static class UserDiscoveries
         return m.Success && int.TryParse(m.Value, out int part) && part >= 0 && part < SoundParts ? part : null;
     }
 
-    /// <summary>이기고 지는 것이 갈리는 줄인지 — 해전 · 육상전 · 미니게임. 장면에 하나만 둘 수 있다.</summary>
-    public static bool IsContest(SceneLine line) => line.Kind is "battle" or "land" or "minigame";
+    /// <summary>이기고 지는 것이 갈리는 줄인지 — 해전 · 육상전 · 일기토 · 미니게임. 장면에 하나만 둘 수 있다.</summary>
+    public static bool IsContest(SceneLine line) => line.Kind is "battle" or "land" or "duel" or "minigame";
 
     /// <summary>
     /// 「[미니게임]」 줄의 글을 푼다 — 「낚시 게임」 · 「발라몬의 탑 퍼즐 6장」. 이름(띄어쓰기는 안 본다)이나 번호(0~6)로 적고,
@@ -685,7 +687,7 @@ public static class UserDiscoveries
 
         /// <summary>
         /// 싸움 한 줄 — 해전이면 적 함대와 0D 0D(SeaTerms), 육상전이면 그림 벌 · 병력을 맞춘 뒤 2F 0D 인물, 미니게임이면 0E 04
-        /// (코인 게임 · 발라몬의 탑은 원본처럼 0E 14)다. 셋 다 이겼는지를 「마지막 결과」에 둔다.
+        /// (코인 게임 · 발라몬의 탑은 원본처럼 0E 14), 일기토면 0C 0D(DuelTerms)다. 모두 이겼는지를 「마지막 결과」에 둔다.
         /// </summary>
         void Fight(SceneLine line)
         {
@@ -695,6 +697,11 @@ public static class UserDiscoveries
                 body.Add(DisevMinigameExtensions.ByPuzzleCommand(game)
                     ? new JsonObject { ["OpCode"] = "0E 14", ["Call"] = "PuzzleMinigame", ["Args"] = new JsonObject { ["Discs"] = planks, ["Game"] = (int)game } }
                     : new JsonObject { ["OpCode"] = "0E 04", ["Call"] = "Minigame", ["Args"] = new JsonObject { ["Game"] = (int)game } });
+                return;
+            }
+            if (line.Kind == "duel")
+            {
+                foreach (var op in DuelTerms.Bake(line.Text)) body.Add(op);
                 return;
             }
             if (line.Kind == "battle")
@@ -754,7 +761,8 @@ public static class UserDiscoveries
             body.Add(new JsonObject { ["Label"] = "LOSE", ["OpCode"] = "43 47", ["GotoIf"] = new JsonObject { ["Call"] = "Result" }, ["Target"] = "END" });
             Emit(missed);
             // 미니게임에 지면 원본 존왕의 술잔(낚시)처럼 결과 2(4E)로 끝낸다 — 4D 는 매듭을 지어(DiscoveryLog.Settle) 다시 못 한다.
-            body.Add(all[battle].Kind == "minigame"
+            // 일기토와 함대 해전도 같다 — 안 그러면 한 번 지고 나서 영영 못 찾는다. 바다 괴물은 모드 「괴물 다시 만나기」가 맡는다.
+            body.Add(all[battle].Kind is "minigame" or "duel" || SeaTerms.AnyFleet([all[battle]])
                 ? new JsonObject { ["OpCode"] = "4E", ["Call"] = "EndUnhandled" }
                 : new JsonObject { ["OpCode"] = "4D", ["Call"] = "EndFailed" });
             body.Add(new JsonObject { ["Label"] = "END", ["OpCode"] = "FF", ["Call"] = "End" });

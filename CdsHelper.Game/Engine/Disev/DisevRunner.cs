@@ -1538,13 +1538,7 @@ public sealed class DisevRunner
     /// 상대 몸짓 그림 벌 — 문화권 자리에 −1 이 오면 원본(<c>0x004A88EA</c>)은 그 인물의 나라 → 수도 → 그 도시
     /// 문화권으로 고른다(<see cref="FighterSprites.SetForCulture"/>). 나라 · 수도를 모르면 1(유럽)이다.
     /// </summary>
-    private int FoeSpriteSet(int person)
-    {
-        int nation = _game.PersonTemplates?.Find(person)?.Nation ?? -1;
-        int capital = nation >= 0 && _game.Nations?.Find(nation) is { } n ? n.Capital : -1;
-        int culture = capital >= 0 ? _game.CityRows?.CultureOf(capital) ?? -1 : -1;
-        return culture >= 0 ? FighterSprites.SetForCulture(culture) : 1;
-    }
+    private int FoeSpriteSet(int person) => _game.DuelSetOf(person);
 
     private LandBattle LeaderBattle(int person)
     {

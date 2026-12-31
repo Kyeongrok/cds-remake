@@ -73,6 +73,9 @@ public sealed class FighterSprites
         return Starts[at] + Math.Clamp(step, 0, Lengths[at] - 1);
     }
 
+    /// <summary>스프라이트셋 이름 — 번호가 자리다(0 은 안 쓴다).</summary>
+    public static readonly string[] SetNames = ["", "유럽", "아프리카", "아랍", "중앙아시아", "동남아시아", "중국", "일본", "아즈텍"];
+
     /// <summary>
     /// 그 문화권이 쓰는 상대 스프라이트셋(1~8). 게임 <c>0x004A88EA</c> 의 갈래 그대로다.
     /// </summary>

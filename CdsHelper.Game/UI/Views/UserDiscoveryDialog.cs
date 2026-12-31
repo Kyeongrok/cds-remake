@@ -197,7 +197,7 @@ public sealed class UserDiscoveryDialog : GameWindow
             HorizontalAlignment = HorizontalAlignment.Left,
             Text = "한 줄에 하나 — 「부관: 제독！ 저기를 보십시오．」 · 「아이누 촌장(남 123): 잘 오셨소．」(초상화를 붙인 화자 — 아래 「초상화 고르기…」로 보면서 고릅니다) · 「[그림]」 · 「[동영상]」 · 「[발견]」(뒤에 글을 붙이면 그 글로 알립니다, 비우면 「~을 발견했다！」)\n"
                    + "싸우려면 「[육상전] 인물 이름 상대 100~139 아군 70 그림 3」(아래 「육상전 넣기…」로 짓습니다)이나"
-                   + " 「[해전] 터키 해군 제독 인물 이름 배 갤리온,다우x2」(아래 「해전 넣기…」로 짓습니다. 제독 · 배는 빼도 되고, 바다 괴물도 됩니다) — 그 아래 줄은 이겼을 때,"
+                   + " 「[해전] 터키 해군 제독 인물 이름 배 갤리온,다우x2」(아래 「해전 넣기…」로 짓습니다. 제독 · 배는 빼도 되고, 바다 괴물도 됩니다)이나 「[일기토] 인물 이름 무대 모래」(아래 「일기토 넣기…」로 짓습니다) — 그 아래 줄은 이겼을 때,"
                    + " 「[놓쳤을 때]」 아래 줄은 졌을 때입니다. 놓치면 다음에 또 만나고, 「[게임 오버]」를 두면 게임이 끝납니다."
                    + " 「[아이템] 이름」은 아이템을 줍니다(아래 「아이템 넣기…」로 고릅니다). 「[그림]」 · 「[동영상]」은 위에서 올린 것을 띄웁니다."
                    + " 「[효과음] 번호」는 효과음을 냅니다(아래 「효과음 넣기…」로 들어 보고 고릅니다)."
@@ -206,14 +206,14 @@ public sealed class UserDiscoveryDialog : GameWindow
                    + " 「(예제) 파르테논 신전」을 보세요.",
         });
         // 장면에 줄을 넣는 단추들 — 장면 칸 옆에 두면 창 밖으로 잘려 아래 줄에 둔다.
-        _form.Children.Add(new StackPanel
+        _form.Children.Add(new WrapPanel
         {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(90, 0, 0, 8),
+            Margin = new Thickness(90, 0, 0, 8), Width = 720, HorizontalAlignment = HorizontalAlignment.Left,
             Children =
             {
                 // 화자 초상화 — 커서 줄의 대사에 얼굴을 붙인다(인물 표에 없는 화자도 그 얼굴 · 이름으로 선다, 요청).
                 Edit("초상화 고르기…", () => { if (PortraitPickerDialog.ApplyToLine(this, _scene, _game?.Faces) is { } said) Tell(said); }),
-                Edit("아이템 넣기…", InsertItem), Edit("육상전 넣기…", InsertLand), Edit("해전 넣기…", InsertSea), Edit("미니게임 넣기…", InsertMinigame), Edit("효과음 넣기…", InsertSound), Edit("날짜 경과 넣기", InsertDays),
+                Edit("아이템 넣기…", InsertItem), Edit("육상전 넣기…", InsertLand), Edit("해전 넣기…", InsertSea), Edit("일기토 넣기…", InsertDuel), Edit("미니게임 넣기…", InsertMinigame), Edit("효과음 넣기…", InsertSound), Edit("날짜 경과 넣기", InsertDays),
             },
         });
         _share.Children.Add(Line("출처", _credit));
@@ -572,6 +572,7 @@ public sealed class UserDiscoveryDialog : GameWindow
         "found" => line.Text.Length > 0 ? $"[발견] {line.Text}" : "[발견]",
         "battle" => $"[해전] {line.Text}",
         "land" => $"[육상전] {line.Text}",
+        "duel" => $"[일기토] {line.Text}",
         "minigame" => $"[미니게임] {line.Text}",
         // 아이템은 번호로 들고 이름으로 보인다 — 「[아이템] 4」로는 무엇인지 모른다.
         "item" => $"[아이템] {ItemName(line.Text) ?? line.Text}",
@@ -596,6 +597,7 @@ public sealed class UserDiscoveryDialog : GameWindow
             else if (s.StartsWith("[해전]")) lines.Add(new("battle", null, s[4..].Trim() is { Length: > 0 } monster ? monster : "크라켄"));
             else if (s == "[놓쳤을 때]") lines.Add(new("lose"));
             else if (s.StartsWith("[육상전]")) lines.Add(new("land", null, s[5..].Trim()));
+            else if (s.StartsWith("[일기토]")) lines.Add(new("duel", null, s[5..].Trim()));
             else if (s.StartsWith("[미니게임]")) lines.Add(new("minigame", null, s[6..].Trim()));
             else if (s.StartsWith("[아이템]"))
             {
@@ -759,12 +761,17 @@ public sealed class UserDiscoveryDialog : GameWindow
             Tell("힌트가 없으면 「처음부터 열림」을 켜야 게임에서 만날 수 있습니다 — 「발견물」 탭에서 켜 주세요.");
             return;
         }
-        if (e.Lines.Count(UserDiscoveries.IsContest) > 1) { Tell("「[해전]」 · 「[육상전]」 · 「[미니게임]」 줄은 모두 합쳐 하나만 둘 수 있습니다."); return; }
+        if (e.Lines.Count(UserDiscoveries.IsContest) > 1) { Tell("「[해전]」 · 「[육상전]」 · 「[일기토]」 · 「[미니게임]」 줄은 모두 합쳐 하나만 둘 수 있습니다."); return; }
         foreach (var line in e.Lines)
         {
             if (line.Kind == "battle" && SeaTerms.Parse(line.Text, e.Fleets).Error is { } trouble)
             {
                 Tell($"「[해전] {line.Text}」 — {trouble}. 「해전 넣기…」로 골라 주세요.");
+                return;
+            }
+            if (line.Kind == "duel" && DuelTerms.Parse(line.Text).Error is { } wrong)
+            {
+                Tell($"「[일기토] {line.Text}」 — {wrong}. 「일기토 넣기…」로 골라 주세요.");
                 return;
             }
             if (line.Kind == "land" && UserDiscoveries.LandTerms(line.Text).Person < 0)
@@ -1068,6 +1075,10 @@ public sealed class UserDiscoveryDialog : GameWindow
     private void InsertSea() =>
         InsertFight("[해전]", (game, now) => SeaBattlePickerDialog.Pick(this, game, now, _editing?.Fleets));
 
+    /// <summary>일기토 넣기 창을 띄워 「[일기토] …」 줄을 짓는다 — 자리는 육상전과 같다.</summary>
+    private void InsertDuel() =>
+        InsertFight("[일기토]", (game, now) => DuelPickerDialog.Pick(this, game, now));
+
     private void InsertFight(string head, Func<Engine.Game, string, string?> pick)
     {
         if (_game == null) { Tell("인물 표를 읽지 못했습니다 — 게임 안에서 개발 창을 열어 주세요."); return; }
@@ -1089,9 +1100,9 @@ public sealed class UserDiscoveryDialog : GameWindow
         Tell($"장면에 「{line}」 을 넣었습니다 — 그 아래에 이겼을 때의 줄을, 「[놓쳤을 때]」 아래에 졌을 때의 줄을 적고 「저장」을 눌러 주세요.");
     }
 
-    /// <summary>장면 글에서 이기고 지는 것이 갈리는 줄(해전 · 육상전 · 미니게임)의 자리. 없으면 -1.</summary>
+    /// <summary>장면 글에서 이기고 지는 것이 갈리는 줄(해전 · 육상전 · 일기토 · 미니게임)의 자리. 없으면 -1.</summary>
     private static int ContestRow(List<string> lines) =>
-        lines.FindIndex(l => l.TrimStart() is var s && (s.StartsWith("[육상전]") || s.StartsWith("[해전]") || s.StartsWith("[미니게임]")));
+        lines.FindIndex(l => l.TrimStart() is var s && (s.StartsWith("[육상전]") || s.StartsWith("[해전]") || s.StartsWith("[일기토]") || s.StartsWith("[미니게임]")));
 
     /// <summary>
     /// 미니게임을 골라 「[미니게임] 이름」 줄을 넣는다(버그 리포트 #150) — 육상전과 같이 이기고 지는 갈래를 만드는 줄이라 하나만 둘 수

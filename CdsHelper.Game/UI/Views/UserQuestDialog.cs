@@ -85,13 +85,13 @@ public sealed class UserQuestDialog : GameWindow
         form.Children.Add(Line("", Edit("초상화 고르기…", () =>
         {
             if (PortraitPickerDialog.ApplyToLine(this, _lines, _game?.Faces) is { } said) Tell(said);
-        }), Edit("해전 넣기…", InsertSea)));
+        }), Edit("해전 넣기…", InsertSea), Edit("일기토 넣기…", InsertDuel)));
         form.Children.Add(new TextBlock
         {
             Margin = new Thickness(90, 0, 0, 8), Foreground = Brushes.DimGray, TextWrapping = TextWrapping.Wrap, Width = 720,
             Text = "한 줄에 하나씩 적습니다 — 「화자: 대사」(화자는 부관 · 술집 · 교역소 같은 시설 이름이나 인물 이름, 비우면 해설),"
                  + " 「[물음] 화자: 질문」 아래는 「예」를 고른 길이고 「[아니오]」 아래는 거절한 길입니다(거절하면 이 단계에 머뭅니다)."
-                 + " 「[해전] …」(「해전 넣기…」로 함대 · 제독 · 배나 바다 괴물을 고릅니다) · 「[육상전] …」 아래는 이긴 길, 「[놓쳤을 때]」 아래는 진 길입니다."
+                 + " 「[해전] …」(「해전 넣기…」로 함대 · 제독 · 배나 바다 괴물을 고릅니다) · 「[육상전] …」 · 「[일기토] 인물 이름 무대 모래」(「일기토 넣기…」) 아래는 이긴 길, 「[놓쳤을 때]」 아래는 진 길입니다."
                  + " 「[금화] +1000」 · 「[금화] -500」 · 「[명성] +100」 · 「[아이템] 이름」 · 「[아이템 회수] 이름」 · 「[날짜 경과] 5~9」 · 「[효과음] 번호」 · 「[게임 오버]」 ·"
                  + " 「[실패]」(뒤에 글을 붙이면 그 글을 알리고 퀘스트가 실패합니다)."
                  + " 표지 아래 갈래가 아닌 길을 끝까지 가면 이 단계를 마치고 다음 단계로 넘어갑니다. 마지막 단계를 마치면 퀘스트가 완료됩니다.",
@@ -404,17 +404,22 @@ public sealed class UserQuestDialog : GameWindow
         return UserItems.All.FirstOrDefault(l => l.Entry.Name == what) is { } mine ? mine.Entry.Uuid : what;
     }
 
-    /// <summary>해전 넣기 창을 띄운다 — 커서 줄이 「[해전]」이면 그 줄을 고치고, 아니면 커서 줄 뒤에 넣는다.</summary>
-    private void InsertSea()
+    /// <summary>해전 넣기 창을 띄운다.</summary>
+    private void InsertSea() => InsertFight("[해전]", (game, now) => SeaBattlePickerDialog.Pick(this, game, now, _editing?.Fleets));
+
+    /// <summary>일기토 넣기 창을 띄운다.</summary>
+    private void InsertDuel() => InsertFight("[일기토]", (game, now) => DuelPickerDialog.Pick(this, game, now));
+
+    /// <summary>싸움 줄을 짓는다 — 커서 줄이 같은 싸움이면 그 줄을 고치고, 아니면 커서 줄 뒤에 넣는다.</summary>
+    private void InsertFight(string head, Func<Engine.Game, string, string?> pick)
     {
         if (_example || Others) return;
         if (_game == null) { Tell("인물 표를 읽지 못했습니다 — 게임 안에서 열어 주세요."); return; }
-        const string head = "[해전]";
         var lines = _lines.Text.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
         int row = _lines.Text[..Math.Min(_lines.CaretIndex, _lines.Text.Length)].Count(c => c == '\n');
         bool had = lines[row].TrimStart().StartsWith(head);
         string now = had ? lines[row].Trim()[head.Length..].Trim() : "";
-        if (SeaBattlePickerDialog.Pick(this, _game, now, _editing?.Fleets) is not { } terms) return;
+        if (pick(_game, now) is not { } terms) return;
         string line = $"{head} {terms}";
         if (had || lines[row].Trim().Length == 0) lines[row] = line; else lines.Insert(row + 1, line);
         _lines.Text = string.Join("\n", lines);
@@ -433,6 +438,7 @@ public sealed class UserQuestDialog : GameWindow
         "fail" => line.Text.Length > 0 ? $"[실패] {line.Text}" : "[실패]",
         "battle" => $"[해전] {line.Text}",
         "land" => $"[육상전] {line.Text}",
+        "duel" => $"[일기토] {line.Text}",
         "gameover" => "[게임 오버]",
         "days" => $"[날짜 경과] {line.Text}",
         "sound" => $"[효과음] {line.Text}",
@@ -459,6 +465,7 @@ public sealed class UserQuestDialog : GameWindow
             else if (s.StartsWith("[실패]")) lines.Add(new("fail", null, After(s, "[실패]")));
             else if (s.StartsWith("[해전]")) lines.Add(new("battle", null, After(s, "[해전]") is { Length: > 0 } m ? m : "크라켄"));
             else if (s.StartsWith("[육상전]")) lines.Add(new("land", null, After(s, "[육상전]")));
+            else if (s.StartsWith("[일기토]")) lines.Add(new("duel", null, After(s, "[일기토]")));
             else if (s == "[게임 오버]") lines.Add(new("gameover"));
             else if (s.StartsWith("[날짜 경과]")) lines.Add(new("days", null, After(s, "[날짜 경과]")));
             else if (s.StartsWith("[효과음]"))
@@ -492,6 +499,7 @@ public sealed class UserQuestDialog : GameWindow
                 string? why = line.Kind switch
                 {
                     "battle" when SeaTerms.Parse(line.Text, q.Fleets).Error is { } trouble => $"{i + 1}단계: 「[해전] {line.Text}」 — {trouble}.",
+                    "duel" when DuelTerms.Parse(line.Text).Error is { } wrong => $"{i + 1}단계: 「[일기토] {line.Text}」 — {wrong}.",
                     "item" or "take" when UserItems.Resolve(line.Text) == null => $"{i + 1}단계: 아이템 「{line.Text}」을 찾지 못했습니다.",
                     "gold" or "fame" when UserQuests.Amount(line.Text) is null or 0 => $"{i + 1}단계: 「{SceneText(line)}」 — 수를 적어 주세요.",
                     "sound" when UserDiscoveries.SoundPart(line.Text) == null => $"{i + 1}단계: 효과음 「{line.Text}」 번호를 모릅니다.",

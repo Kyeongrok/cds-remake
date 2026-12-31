@@ -98,6 +98,7 @@ options : "실행한다"   — 앱을 닫고 다시 구워 띄운다
 | `CDS_DIALOG=buried` | 물음창을 지도 창 뒤로 보냈다가 도로 올라오는지 앞뒤 순서를 기록에 적는다(#167). |
 | `CDS_DIALOG=bookmark:<도시>[:read\|:off]` | 도서관 「읽을 책」 표시를 본다. 도시가 `-1` 이면 시험 폴더의 세이브를 잇는다. `read` 는 다 읽은 뒤, `off` 는 모드를 끈 뒤. |
 | `CDS_DIALOG=fleet[:<함대>]` · `CDS_DIALOG=seapick[:<해전 줄>]` | 함대 창 · 「[해전]」 줄을 짓는 창(`seapick:터키 해군 배 갤리온,다우x2`)을 띄운다. 내 함대는 `CDS_SAVEDIR` 의 `fleets.json` 에서 읽는다 |
+| `CDS_DIALOG=duelpick[:<일기토 줄>]` | 「[일기토]」 줄을 짓는 창(`duelpick:207 무대 모래`)을 띄운다 |
 | `CDS_DIALOG=userdiscovery[:<탭>]` | 도시락 「추가 발견물」처럼 커스텀 발견물 창을 그 탭(`userdiscovery:아이템`)으로 띄운다. `CDS_USERSORT=1,2` 면 목록 차례를 바꿔 본다. `CDS_ITEMPIC=<그림>` 이면 고른 아이템의 그림 칸에 그 그림을 올린다(120x120 에 통째로 맞춘 첫 자리). 지은 아이템 · 발견물은 `CDS_SAVEDIR` 의 `items` · `discoveries` 에서 읽는다 |
 | `CDS_TITLE=Down,Enter` | 타이틀에서 그 글쇠들을 1초 간격으로 누른다(LOAD GAME = `Down,Enter`, CONTINUE = `Down,Down,Enter`). 기록에 세이브 자리 요약(`GameSave.Census`)과 1초마다 화면 · 마지막 불러오기 결과를 적는다 |
 | `CDS_AUTOKEY=Enter` | `CDS_TITLE` 과 함께 — 새로 뜬 창마다 종류 · 물음 글(ConfirmDialog 는 이름으로)을 적고 그 글쇠를 한 번 보낸다(목록은 맨 위 칸, 물음은 「예」) |

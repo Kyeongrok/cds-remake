@@ -2902,13 +2902,7 @@ public sealed class WorldMapWindow : Window
     /// 그래서 일본 장수는 일본 그림, 중국 장수는 중국 그림이다. 예전에는 1(유럽)로 박아 두어 누구든 유럽 사람으로 나왔다.
     /// 나라 · 수도를 모르면 1 이다.
     /// </summary>
-    private int FoeDuelSet(int person)
-    {
-        int nation = _game.PersonTemplates?.Find(person)?.Nation ?? -1;
-        int capital = nation >= 0 && _game.Nations?.Find(nation) is { } n ? n.Capital : -1;
-        int culture = capital >= 0 ? _game.CityRows?.CultureOf(capital) ?? -1 : -1;
-        return culture >= 0 ? FighterSprites.SetForCulture(culture) : 1;
-    }
+    private int FoeDuelSet(int person) => _game.DuelSetOf(person);
 
     /// <summary>부관을 대신 내보낼지 묻는다(<c>0x004A8611</c>) — 술집 일기토와 같은 셈·말이다.</summary>
     private Player.MateInfo? SeaSendMate(Window owner, GameRandom dice)
@@ -4927,6 +4921,9 @@ public sealed class WorldMapWindow : Window
     /// <summary>화면 밖 시험(CDS_DIALOG=fleet · seapick) — 줄이 null 이면 함대 창, 아니면 그 줄로 해전 넣기 창.</summary>
     internal string? OpenFleetForTest(string? line, string? fleet = null) =>
         line == null ? FleetDialog.Show(this, _game, fleet) : SeaBattlePickerDialog.Pick(this, _game, line);
+
+    /// <summary>화면 밖 시험(CDS_DIALOG=duelpick) — 그 줄로 일기토 넣기 창을 띄운다.</summary>
+    internal string? OpenDuelPickerForTest(string line) => DuelPickerDialog.Pick(this, _game, line);
 
     private void ShowDevDialog() => ShowDevDialog(null);
 
