@@ -234,7 +234,8 @@ public sealed class WorldMapWindow : Window
     /// <summary>바다의 비·눈 — 날마다 굴린다(<c>0x0044AFD0</c>). 그림은 <see cref="_weatherView"/> 가 그린다.</summary>
     private readonly SeaWeather _seaWeather = new();
     private readonly WeatherView _weatherView = new();
-    private Popup _weatherPopup = null!;
+    /// <summary>비·눈을 그리는 층 — 팝업이 아니다(<see cref="MapLayer"/>, 버그 리포트 #175).</summary>
+    private readonly MapLayer _weatherLayer;
     private bool _weatherLoaded;
     private WindTable? _weatherWind;
 
@@ -474,16 +475,8 @@ public sealed class WorldMapWindow : Window
 
 
 
-        // 비·눈은 지도 전체를 덮는 층이다 — 미니맵보다 먼저 연다(아래에 깔린다).
-        _weatherPopup = new Popup
-        {
-            PlacementTarget = input,
-            Placement = PlacementMode.Relative,
-            AllowsTransparency = true,
-            StaysOpen = true,
-            IsHitTestVisible = false,
-            Child = _weatherView,
-        };
+        // 비·눈은 지도 전체를 덮는 층이다 — 미니맵(늘 맨 위인 팝업) 아래에 깔린다.
+        _weatherLayer = new MapLayer(_weatherView);
 
         // 미니맵은 지도 오른쪽 아래다. 자리는 띄울 때 지도 크기로 다시 잡는다(SyncOverlay).
         // 미니맵은 손을 받는다 — 마우스를 올리면 반투명해지고, 오른쪽 위 단추로 풍향·해류를 켠다.
@@ -749,7 +742,7 @@ public sealed class WorldMapWindow : Window
         // 거기 얹어 두면 그 창이 떠 있는 동안 층을 거둘 차례가 안 와 창 위로 비가 계속 내렸다.
         _weatherTimer = new DispatcherTimerLite(TimeSpan.FromMilliseconds(100), SyncWeather);
         _weatherTimer.Start();
-        Closed += (_, _) => _weatherTimer.Stop();
+        Closed += (_, _) => { _weatherTimer.Stop(); _weatherLayer.Dispose(); };
         Loaded += OnLoaded;
 
         // 애드온(모드) — 지도 위에 Lua 패널을 띄운다. 지도가 보일 때만 뜨는 것은 SyncOverlay 가 알린다.
@@ -791,9 +784,9 @@ public sealed class WorldMapWindow : Window
         Deactivated += (_, _) =>
         {
             SyncOverlay();
-            // 비·눈 층도 곧바로 거둔다 — 팝업이라 그냥 두면 남의 앱이나 발견물·물음 창 위로 계속 내린다.
+            // 비·눈 층도 곧바로 거둔다 — 제 창이라 그냥 두면 남의 앱이나 발견물·물음 창 위로 계속 내린다.
             // 상태 시계(SyncWeather)에만 맡기면, 그 시계 안에서 창을 띄워 기다리는 동안에는 닿지 않는다.
-            _weatherPopup.IsOpen = false;
+            _weatherLayer.Hide();
             FocusWatch.After("지도창 초점 잃음");
         };
         StateChanged += (_, _) => SyncOverlay();
@@ -1932,7 +1925,7 @@ public sealed class WorldMapWindow : Window
     /// </summary>
     /// <remarks>
     /// 원본의 비는 <b>지도 그림의 일부</b>라(<c>0x0048AA6E</c>) 발견물 그림이나 물음 상자가 뜨면 그 밑에 깔린다.
-    /// 여기서는 지도 위에 얹는 팝업이라 딸린 창보다도 위에 뜨므로, 딸린 창이 하나라도 보이면 층을 통째로 거둔다 —
+    /// 여기서는 지도 위에 얹는 딴 창이라 딸린 창보다도 위에 뜨므로, 딸린 창이 하나라도 보이면 층을 통째로 거둔다 —
     /// 날씨는 그대로라 창이 닫히면 다시 내린다. 쪽지 창(배 속도 따위)은 사건 창이 아니라 세지 않는다.
     /// </remarks>
     private void SyncWeather()
@@ -1952,7 +1945,8 @@ public sealed class WorldMapWindow : Window
             _weatherView.Resize(w, h, scale);
             _weatherView.Step();
         }
-        _weatherPopup.IsOpen = show;
+        if (show) _weatherLayer.Show(_input);
+        else _weatherLayer.Hide();
     }
 
     /// <summary>
@@ -2025,6 +2019,8 @@ public sealed class WorldMapWindow : Window
         if (room) _mini.SetFlows(_miniWind ??= WindTable.Open(_game.Directory), _game.Player.Date.Month);
         SyncMiniOpacity();
         _miniPopup.IsOpen = room;
+        // 팝업은 모니터가 둘이면 딴 모니터로 밀려날 수 있다 — 비·눈과 같은 까닭(버그 리포트 #175).
+        if (room) MapLayer.Pin(_miniPopup, _input, _miniPopup.HorizontalOffset, _miniPopup.VerticalOffset);
     }
 
     /// <summary>미니맵 도시 점을 마지막으로 센 때와 그때의 도시 수.</summary>
